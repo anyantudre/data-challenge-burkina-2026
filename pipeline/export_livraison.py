@@ -45,6 +45,10 @@ feat_province_annee :
   predict = 2024 (année 2024/25, y_abandon vide).
 - Variables connues à la rentrée de t : *_lag1 / *_lag2 (années t-1, t-2), élèves, élèves par
   maître et par salle, écoles, population 5-14 ans (WorldPop, 2020 et après).
+- Satellite : ae_pc1 à ae_pc8 = 8 composantes d'une ACP des embeddings AlphaEarth par province,
+  image de l'année civile t-1 (complète avant la rentrée de t). L'ACP est apprise sur les images
+  2017-2021 seulement (années d'entraînement) : pas de fuite vers le test. 94 % de variance gardée.
+  Disponible de 2018 à 2024. À garder seulement si cela améliore la prévision de 2023.
 - Contexte (fct_contexte) :
   * ecoles_fermees / part_ecoles_fermees : écoles primaires fermées pour insécurité (annuaires
     régionaux INSD, source rapports ESU). Publié seulement pour certaines régions (au plus 15
