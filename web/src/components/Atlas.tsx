@@ -3,9 +3,10 @@
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, API_URL, type Source } from "@/lib/api";
+import { api, ApiError, API_URL, type Source } from "@/lib/api";
 import { quantileClasses } from "@/lib/classify";
-import { LEVEL_LABEL, LEVEL_LABEL_PLURAL } from "@/lib/format";
+import { LEVEL_LABEL_PLURAL, LEVEL_OPTION_LABEL } from "@/lib/format";
+import { closestAtLevel } from "@/lib/indicators";
 import { LEVELS, type GeoLevel, type Indicator, type IndicatorValues, type Level, type ValueRow } from "@/lib/types";
 import Legend from "./Legend";
 import UnitDrawer from "./UnitDrawer";
@@ -59,6 +60,8 @@ export default function Atlas() {
   const [geo, setGeo] = useState<GeoLevel | null>(null);
   const [values, setValues] = useState<IndicatorValues | null>(null);
   const [loading, setLoading] = useState<string | null>(null);
+  // Set when the API does not serve /geo/region13 yet (older API version).
+  const [region13Missing, setRegion13Missing] = useState(false);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -75,15 +78,34 @@ export default function Atlas() {
   }, [noteSource]);
 
   // ---- resolve view state from URL, with defaults ----
-  const indicator = useMemo(
+  // The 13 former regions are offered only when the API lists indicators for them.
+  const region13Available =
+    indicators == null ? null : !region13Missing && indicators.some((i) => i.levels.includes("region13"));
+  const levelOptions = LEVELS.filter((l) => l !== "region13" || region13Available !== false);
+
+  const requested = useMemo(
     () => indicators?.find((i) => i.id === params.ind) ?? indicators?.[0] ?? null,
     [indicators, params.ind],
   );
-  const level: Level = isLevel(params.level)
-    ? params.level
-    : indicator?.levels.includes("province")
-      ? "province"
-      : (LEVELS.find((l) => indicator?.levels.includes(l)) ?? "region");
+  const level13Unavailable = params.level === "region13" && region13Available === false;
+  const level: Level =
+    isLevel(params.level) && !level13Unavailable
+      ? params.level
+      : level13Unavailable
+        ? "region"
+        : requested?.levels.includes("province")
+          ? "province"
+          : (LEVELS.find((l) => requested?.levels.includes(l)) ?? "province");
+  // When the requested indicator does not exist at this level, show its closest sibling.
+  const indicator = useMemo(
+    () => (indicators ? closestAtLevel(requested, indicators, level) : null),
+    [indicators, requested, level],
+  );
+  const swapped = requested && indicator && requested.id !== indicator.id ? requested : null;
+  const levelIndicators = useMemo(
+    () => indicators?.filter((i) => i.levels.includes(level)) ?? [],
+    [indicators, level],
+  );
   const levelSupported = !!indicator?.levels.includes(level);
 
   // ---- geometry for the level (cached) ----
@@ -106,6 +128,11 @@ export default function Atlas() {
       .catch((e: unknown) => {
         if (ctrl.signal.aborted) return;
         setLoading(null);
+        // Older API without the former regions: hide the option instead of failing.
+        if (level === "region13" && e instanceof ApiError && (e.status === 404 || e.status === 422)) {
+          setRegion13Missing(true);
+          return;
+        }
         setError(e instanceof Error ? e.message : String(e));
       });
     return () => ctrl.abort();
@@ -143,7 +170,9 @@ export default function Atlas() {
   // ---- derived: years, forecast years, fixed class breaks ----
   const { years, forecastYears, classes, hasEstimated } = useMemo(() => {
     const rows = currentValues?.rows ?? [];
-    const ys = new Set<number>(indicator?.years ?? []);
+    // `indicator.years` merges every level (region13 may run a year longer than provinces):
+    // use the years of this level's rows when there are any.
+    const ys = new Set<number>(rows.length ? [] : (indicator?.years ?? []));
     const observed = new Set<number>();
     const seen = new Set<number>();
     for (const r of rows) {
@@ -211,43 +240,62 @@ export default function Atlas() {
               id="indicator"
               className={s.select}
               value={indicator?.id ?? ""}
-              disabled={!indicators}
+              disabled={!indicators || levelIndicators.length === 0}
               onChange={(e) => {
                 setPlaying(false);
                 set({ ind: e.target.value, year: null });
               }}
             >
               {!indicators && <option value="">Chargement…</option>}
-              {indicators?.map((i) => (
+              {indicators && levelIndicators.length === 0 && <option value="">Aucun indicateur à ce niveau</option>}
+              {levelIndicators.map((i) => (
                 <option key={i.id} value={i.id}>
                   {i.label}
                 </option>
               ))}
             </select>
+            {swapped && indicator && (
+              <p className={s.note} role="status">
+                « {swapped.label} » n&apos;existe pas pour les {LEVEL_LABEL_PLURAL[level].toLowerCase()} : indicateur
+                le plus proche affiché.
+              </p>
+            )}
             {indicator?.description && <p className={s.note}>{indicator.description}</p>}
           </div>
 
           <fieldset className={s.section}>
             <legend>Niveau</legend>
             <div className={s.segmented}>
-              {LEVELS.map((l) => (
+              {levelOptions.map((l) => (
                 <label key={l}>
                   <input
                     type="radio"
                     name="level"
                     value={l}
                     checked={level === l}
-                    onChange={() => set({ level: l, unit: null })}
+                    onChange={() => {
+                      setPlaying(false);
+                      set({ level: l, unit: null });
+                    }}
                   />
-                  <span>{LEVEL_LABEL_PLURAL[l]}</span>
+                  <span>{LEVEL_OPTION_LABEL[l]}</span>
                 </label>
               ))}
             </div>
-            {indicator && !levelSupported && (
+            {level === "region13" && (
               <p className={s.note}>
-                Cet indicateur n&apos;est pas disponible au niveau {LEVEL_LABEL[level].toLowerCase()} : contours
-                seuls.
+                Découpage en vigueur avant la réforme de 2025, celui du fichier statistique officiel de la DGESS.
               </p>
+            )}
+            {region13Available === false && (
+              <p className={s.note}>
+                {level13Unavailable
+                  ? "Les régions d'avant 2025 ne sont pas encore servies par l'API : affichage des régions 2025."
+                  : "Les régions d'avant 2025 (13) ne sont pas encore servies par l'API."}
+              </p>
+            )}
+            {indicators && !indicator && (
+              <p className={s.note}>Aucun indicateur n&apos;est disponible à ce niveau : contours seuls.</p>
             )}
           </fieldset>
 

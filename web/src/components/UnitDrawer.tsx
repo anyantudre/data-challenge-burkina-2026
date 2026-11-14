@@ -12,9 +12,12 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import Link from "next/link";
 import { api, type Source } from "@/lib/api";
 import { fmt, LEVEL_LABEL } from "@/lib/format";
-import type { Indicator, SeriesPoint, UnitCard } from "@/lib/types";
+import { nfAxis, toChartRows, type ChartRow } from "@/lib/series";
+import type { Indicator, UnitCard } from "@/lib/types";
+import AudioSummary from "./AudioSummary";
 import s from "./atlas.module.css";
 
 interface Props {
@@ -25,31 +28,10 @@ interface Props {
   onSource: (src: Source) => void;
 }
 
-type State = { status: "loading" } | { status: "error"; message: string } | { status: "ok"; card: UnitCard };
-
-interface ChartRow {
-  year: number;
-  obs: number | null;
-  fc: number | null;
-  band: [number, number] | null;
-  point: SeriesPoint;
-}
-
-function toChartRows(series: SeriesPoint[]): ChartRow[] {
-  const sorted = [...series].sort((a, b) => a.year - b.year);
-  const lastObsYear = Math.max(-Infinity, ...sorted.filter((p) => p.kind === "observed").map((p) => p.year));
-  return sorted.map((p) => {
-    const isFc = p.kind === "forecast";
-    return {
-      year: p.year,
-      obs: !isFc ? p.value : null,
-      // the forecast line starts at the last observed point so the two lines join
-      fc: isFc || p.year === lastObsYear ? p.value : null,
-      band: p.lo != null && p.hi != null ? [p.lo, p.hi] : p.year === lastObsYear && p.value != null ? [p.value, p.value] : null,
-      point: p,
-    };
-  });
-}
+type State =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "ok"; card: UnitCard; source: Source };
 
 function ChartTooltip({ active, payload, unit }: { active?: boolean; payload?: { payload: ChartRow }[]; unit: string }) {
   if (!active || !payload?.length) return null;
@@ -70,8 +52,6 @@ function ChartTooltip({ active, payload, unit }: { active?: boolean; payload?: {
   );
 }
 
-const nfAxis = new Intl.NumberFormat("fr-FR", { notation: "compact", maximumFractionDigits: 1 });
-
 export default function UnitDrawer({ pcode, indicator, year, onClose, onSource }: Props) {
   const [state, setState] = useState<State>({ status: "loading" });
 
@@ -82,7 +62,7 @@ export default function UnitDrawer({ pcode, indicator, year, onClose, onSource }
       .unit(pcode, ctrl.signal)
       .then((r) => {
         onSource(r.source);
-        setState({ status: "ok", card: r.data });
+        setState({ status: "ok", card: r.data, source: r.source });
       })
       .catch((err: unknown) => {
         if (ctrl.signal.aborted) return;
@@ -105,7 +85,7 @@ export default function UnitDrawer({ pcode, indicator, year, onClose, onSource }
   const rows = toChartRows(series);
   const hasFc = rows.some((r) => r.point.kind === "forecast");
   const hasBand = rows.some((r) => r.point.lo != null);
-  const former = card?.former
+  const former = card?.former && card.level !== "region13"
     ? (["region", "province"] as const)
         .map((k) => (card.former?.[k] ? `${k === "region" ? "région" : "province"} ${card.former[k]}` : null))
         .filter(Boolean)
@@ -136,6 +116,14 @@ export default function UnitDrawer({ pcode, indicator, year, onClose, onSource }
             ))}
             {former && <FactPair term="Ancien découpage" value={former} />}
           </dl>
+
+          <p className={s.drawerLinks}>
+            <Link href={`/fiche/${encodeURIComponent(card.pcode)}`} target="_blank" rel="noopener">
+              Fiche imprimable
+            </Link>
+          </p>
+
+          {card.audio?.url && state.status === "ok" && <AudioSummary audio={card.audio} source={state.source} />}
 
           <h3>{indicator?.label ?? "Indicateur"}</h3>
           <p className={s.chartSub}>

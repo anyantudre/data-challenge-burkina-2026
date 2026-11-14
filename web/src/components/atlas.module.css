@@ -95,18 +95,19 @@ fieldset.section {
   font-weight: 600;
 }
 
+/* 2 x 2 grid of hairline cells (four levels with long labels) */
 .segmented {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--rule-strong);
   border: 1px solid var(--rule-strong);
 }
 .segmented label {
-  flex: 1;
   position: relative;
   text-align: center;
   cursor: pointer;
-}
-.segmented label + label {
-  border-left: 1px solid var(--rule-strong);
+  background: #fff;
 }
 .segmented input {
   position: absolute;
@@ -118,7 +119,8 @@ fieldset.section {
 .segmented span {
   display: block;
   padding: 5px 4px;
-  font-size: 13.5px;
+  font-size: 13px;
+  line-height: 1.25;
 }
 .segmented input:checked + span {
   background: var(--accent);
@@ -514,6 +516,49 @@ fieldset.section {
 }
 .tooltip p {
   margin: 0;
+}
+
+/* ---------- drawer extras: fiche link, audio ---------- */
+.drawerLinks {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+}
+.drawerLinks a {
+  color: var(--accent-ink);
+  text-underline-offset: 2px;
+}
+.drawerLinks a:hover {
+  color: var(--ink);
+}
+.audio {
+  margin: 12px 0 4px;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--rule);
+}
+.audioCaption {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  margin-bottom: 6px;
+}
+.audioPlayer {
+  display: block;
+  width: 100%;
+  height: 36px;
+}
+.audioText {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+.audioText dt {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 6px;
+}
+.audioText dd {
+  margin: 1px 0 0;
 }
 
 /* ---------- narrow screens ---------- */

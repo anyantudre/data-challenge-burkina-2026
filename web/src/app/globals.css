@@ -105,3 +105,20 @@ select {
   filter: grayscale(1) contrast(0.85) brightness(1.08);
   opacity: 0.75;
 }
+
+/* Print: A4 portrait, 14 mm margins (printable fiche); never print map tiles. */
+@page {
+  size: A4 portrait;
+  margin: 14mm;
+}
+@media print {
+  html,
+  body {
+    height: auto;
+    background: #fff;
+  }
+  .leaflet-tile-pane,
+  .leaflet-control-container {
+    display: none;
+  }
+}

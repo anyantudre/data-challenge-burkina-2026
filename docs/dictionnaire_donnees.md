@@ -9,13 +9,13 @@ Convention : `annee` = année de début de l'année scolaire (2024 = 2024/25). C
 | Couche | Table | Lignes | Colonnes | Grain |
 |---|---|---:|---:|---|
 | gold (entrepôt) | `dim_annee_scolaire` | 18 | 3 | 1 ligne = 1 année scolaire (2013/14 à 2030/31) |
-| gold (entrepôt) | `dim_indicator` | 38 | 6 | 1 ligne = 1 indicateur |
+| gold (entrepôt) | `dim_indicator` | 42 | 6 | 1 ligne = 1 indicateur |
 | gold (entrepôt) | `dim_province` | 45 | 7 | 1 ligne = 1 ancienne province (45) |
 | gold (entrepôt) | `dim_unit` | 428 | 9 | 1 ligne = 1 unité administrative |
 | gold (entrepôt) | `fct_contexte` | 909 | 7 | 1 ligne = ancienne province × année scolaire × indicateur |
 | gold (entrepôt) | `fct_effectifs` | 8484 | 11 | 1 ligne = ancienne province × année scolaire × classe (CP1 à CM2, ENSEMBLE) × sexe |
 | gold (entrepôt) | `fct_flux_scolaire` | 6480 | 12 | 1 ligne = ancienne province × année scolaire × classe × sexe |
-| gold (entrepôt) | `fct_indicator` | 28714 | 9 | 1 ligne = unité administrative × année × indicateur × type de valeur |
+| gold (entrepôt) | `fct_indicator` | 29665 | 9 | 1 ligne = unité administrative × année × indicateur × type de valeur |
 | gold (entrepôt) | `fct_region_dgess` | 3870 | 9 | 1 ligne = ancienne région (13) ou national × année × indicateur × sexe × statut × milieu × classe |
 | gold (entrepôt) | `feat_alphaearth_commune` | 3159 | 66 | 1 ligne = commune × année |
 | gold (entrepôt) | `feat_province_annee` | 1215 | 38 | 1 ligne = ancienne province × année scolaire (2016 à 2024) × sexe |
@@ -60,7 +60,7 @@ Définition, unité et source de chaque indicateur publié dans fct_indicator.
 
 - Grain : 1 ligne = 1 indicateur
 - Source : seed dbt (dbt/seeds/dim_indicator.csv)
-- Lignes : 38
+- Lignes : 42
 
 | Colonne | Type | Unité | Description |
 |---|---|---|---|
@@ -178,13 +178,13 @@ Valeurs des indicateurs par unité administrative 2025 et par année ; lue par l
 
 - Grain : 1 ligne = unité administrative × année × indicateur × type de valeur
 - Source : OCHA/HDX, COD-PS population 2023-2024, CC BY-IGO ; WorldPop R2025A, structures par âge et sexe 100 m, CC BY 4.0 ; INSD, annuaires statistiques régionaux 2024 (chapitre éducation) ; DGESS/MEBAPLN, annuaires statistiques du primaire 2017/18 à 2024/25 (CNS 521-526, 529, 530), tableau des taux de promotion, redoublement et abandon
-- Lignes : 28714
+- Lignes : 29665
 
 | Colonne | Type | Unité | Description |
 |---|---|---|---|
 | `level` | VARCHAR |  | Niveau administratif 2025 : region, province ou commune |
 | `pcode` | VARCHAR |  | P-code HDX de l'unité (découpage 2025), voir dim_unit |
-| `year` | INTEGER | année | Année de début de l'année scolaire (indicateurs scolaires) ou année civile (population) |
+| `year` | BIGINT | année | Année de début de l'année scolaire (indicateurs scolaires) ou année civile (population) |
 | `indicator_id` | VARCHAR |  | Identifiant de l'indicateur (voir dim_indicator) |
 | `value` | DOUBLE | voir dim_indicator | Valeur de l'indicateur, dans l'unité donnée par dim_indicator.unit |
 | `lo` | DOUBLE | voir dim_indicator | Borne basse de l'intervalle de prévision (vide pour une valeur observée) |

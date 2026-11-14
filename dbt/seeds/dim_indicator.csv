@@ -37,3 +37,7 @@ ips_tba_primaire,Indice de parité du TBA,indice,"DGESS, fichier principal du ch
 ips_tbs_primaire,Indice de parité du TBS,indice,"DGESS, fichier principal du challenge",false,TBS des filles / TBS des garçons (1 = parité)
 ips_tap_primaire,Indice de parité du taux d'achèvement,indice,"DGESS, fichier principal du challenge",false,Taux d'achèvement des filles / des garçons (1 = parité)
 ecoles_primaire,Écoles primaires,écoles,"DGESS, fichier principal du challenge",false,Nombre d'écoles primaires (public et privé)
+ecoles_fermees_primaire_province,Écoles primaires fermées (province),écoles,"INSD, annuaires régionaux 2024 (rapports ESU)",true,Écoles primaires fermées pour insécurité ; publié seulement pour certaines régions
+pdi_total,Personnes déplacées internes,personnes,"CONASUR / OCHA HDX",true,Déplacés internes accueillis au plus tard le 31 octobre de l'année ; dernière situation par commune : mars 2023
+pdi_enfants,Enfants déplacés internes,enfants,"CONASUR / OCHA HDX",true,Enfants déplacés (définition CONASUR) au plus tard le 31 octobre de l'année
+incidence_pauvrete,Incidence de la pauvreté (2019),%,"INSD, profils régionaux de pauvreté",true,Part de la population pauvre en 2019 ; valeur régionale quand la province n'est pas publiée

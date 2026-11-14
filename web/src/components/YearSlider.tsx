@@ -40,8 +40,11 @@ export default function YearSlider({ years, forecastYears, year, onChange, playi
   // observed part of the track: up to the last observed year
   const split = firstFc === -1 ? 100 : firstFc === 0 ? 0 : (pos(firstFc - 1) + pos(firstFc)) / 2;
   const isFc = forecastYears.has(years[idx]);
-  // thin out labels if there are many years
-  const every = n > 12 ? Math.ceil(n / 8) : 1;
+  // thin out labels if there are many years (about 7 fit in the panel), anchored on the
+  // last year; the current year stays labelled and its close neighbours are hidden.
+  const every = n > 7 ? Math.ceil(n / 6) : 1;
+  const labelled = (i: number) =>
+    i === idx || (every === 1 ? true : (n - 1 - i) % every === 0 && Math.abs(i - idx) >= every);
 
   return (
     <div>
@@ -96,7 +99,7 @@ export default function YearSlider({ years, forecastYears, year, onChange, playi
               s.tick,
               forecastYears.has(y) ? s.fc : "",
               i === idx ? s.current : "",
-              i % every !== 0 && i !== n - 1 && i !== idx ? s.tickHidden : "",
+              labelled(i) ? "" : s.tickHidden,
             ].join(" ")}
             style={{ left: `${pos(i)}%` }}
             onClick={() => {

@@ -80,6 +80,15 @@ select level, pcode, annee, 'redoublement_primaire', redoublement, null, null, '
 from {{ ref('int_abandon_regions') }}
 where sexe = 'T'
 union all
+-- context by 2025 province: counts split with the population bridge, rates copied
+select 'province', b.province_pcode, c.annee,
+       case c.indicator_id when 'ecoles_fermees_primaire' then 'ecoles_fermees_primaire_province'
+                           else c.indicator_id end,
+       case when c.indicator_id = 'incidence_pauvrete' then c.value else round(c.value * b.poids) end,
+       null, null, 'observed', b.poids < 1 or c.depuis_region
+from {{ ref('fct_contexte') }} c
+join {{ ref('bridge_province_2025') }} b using (province_pcode_old)
+union all
 -- official DGESS file, published in the 13 former regions
 select 'region13', 'R13_' || region_pcode_old, annee,
        indicator_id || case sexe when 'F' then '_filles' when 'G' then '_garcons' else '' end,

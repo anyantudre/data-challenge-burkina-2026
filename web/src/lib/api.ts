@@ -67,6 +67,15 @@ async function get<T>(path: string, fixture: () => Promise<T>, signal?: AbortSig
 
 const fx = <T>(rel: string) => fetchJson<T>(`/fixtures/${rel}`);
 
+/**
+ * Absolute URL for a static file referenced by the API (e.g. `audio.url` = "/audio/BF6201.mp3",
+ * served by the API). Demo fixtures reference files of this front, so they stay relative.
+ */
+export function mediaUrl(url: string, source: Source): string {
+  if (/^https?:\/\//i.test(url) || source === "demo") return url;
+  return `${API_URL}${url.startsWith("/") ? "" : "/"}${url}`;
+}
+
 let unitsFixture: Promise<Record<string, UnitCard>> | null = null;
 
 export const api = {

@@ -12,12 +12,22 @@ export function fmt(v: number | null | undefined, unit?: string): string {
 
 export const LEVEL_LABEL: Record<string, string> = {
   region: "Région",
+  region13: "Ancienne région",
   province: "Province",
   commune: "Commune",
 };
 
 export const LEVEL_LABEL_PLURAL: Record<string, string> = {
   region: "Régions",
+  region13: "Anciennes régions",
   province: "Provinces",
   commune: "Communes",
+};
+
+/** Labels of the level selector (official unit counts). */
+export const LEVEL_OPTION_LABEL: Record<string, string> = {
+  region: "Régions (2025, 17)",
+  region13: "Régions (avant 2025, 13)",
+  province: "Provinces (47)",
+  commune: "Communes (351)",
 };

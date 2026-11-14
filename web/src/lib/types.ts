@@ -1,8 +1,9 @@
-// Types mirroring docs/api-contract.md (v0).
+// Types mirroring docs/api-contract.md (v0 + v1 additions).
 import type { FeatureCollection, Geometry } from "geojson";
 
-export type Level = "region" | "province" | "commune";
-export const LEVELS: Level[] = ["region", "province", "commune"];
+/** `region13`: the 13 former regions (before the 2025 reform), pcodes `R13_BFxx` (opaque ids). */
+export type Level = "region" | "region13" | "province" | "commune";
+export const LEVELS: Level[] = ["region", "region13", "province", "commune"];
 
 export type Kind = "observed" | "forecast";
 
@@ -59,4 +60,21 @@ export interface UnitCard {
   parents: { level: Level; pcode: string; name: string }[];
   former?: Partial<Record<"region" | "province", string | null>> | null;
   series: Record<string, SeriesPoint[]>;
+  /** Short audio summary (Mooré); `url` is relative to the API base. Absent when none exists. */
+  audio?: UnitAudio | null;
+  /** Risk class for provinces once forecasts exist; absent before. */
+  fiche?: UnitFiche | null;
+}
+
+export interface UnitAudio {
+  lang: string;
+  url: string;
+  text_fr?: string | null;
+  text_mos?: string | null;
+}
+
+export interface UnitFiche {
+  risk_class: string;
+  rank?: number | null;
+  n?: number | null;
 }

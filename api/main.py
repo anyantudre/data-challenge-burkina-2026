@@ -125,7 +125,7 @@ def unit(pcode: str) -> dict:
     meta = AUDIO_DIR / f"{pcode}.json"
     if meta.exists():
         a = json.loads(meta.read_text(encoding="utf-8"))
-        if (AUDIO_DIR / a["file"]).exists():
+        if a.get("file") and (AUDIO_DIR / a["file"]).exists():  # French text alone: no audio yet
             card["audio"] = {"lang": a.get("lang", "mos"), "url": f"/audio/{a['file']}",
                              "text_fr": a.get("text_fr"), "text_mos": a.get("text_mos")}
     return card
