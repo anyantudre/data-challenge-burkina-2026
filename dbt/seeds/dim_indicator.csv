@@ -21,3 +21,7 @@ tba_primaire_garcons,Taux brut d'admission au primaire (garçons),%,"INSD, annua
 taux_achevement_post_primaire,Taux d'achèvement du post-primaire,%,"INSD, annuaires régionaux 2024",false,Taux d'achèvement du post-primaire
 taux_achevement_post_primaire_filles,Taux d'achèvement du post-primaire (filles),%,"INSD, annuaires régionaux 2024",false,Taux d'achèvement du post-primaire des filles
 taux_achevement_post_primaire_garcons,Taux d'achèvement du post-primaire (garçons),%,"INSD, annuaires régionaux 2024",false,Taux d'achèvement du post-primaire des garçons
+abandon_primaire,Taux d'abandon au primaire (CP1 à CM1),%,"DGESS, annuaires statistiques du primaire 2017/18 à 2024/25",true,Moyenne des taux d'abandon publiés de CP1 à CM1 (v0 non pondérée)
+abandon_primaire_filles,Taux d'abandon au primaire (filles),%,"DGESS, annuaires statistiques du primaire 2017/18 à 2024/25",true,Moyenne des taux d'abandon publiés des filles de CP1 à CM1
+abandon_primaire_garcons,Taux d'abandon au primaire (garçons),%,"DGESS, annuaires statistiques du primaire 2017/18 à 2024/25",true,Moyenne des taux d'abandon publiés des garçons de CP1 à CM1
+redoublement_primaire,Taux de redoublement au primaire,%,"DGESS, annuaires statistiques du primaire 2017/18 à 2024/25",true,Moyenne des taux de redoublement publiés de CP1 à CM1

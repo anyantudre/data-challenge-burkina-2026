@@ -48,3 +48,21 @@ join area a using (level, pcode)
 union all
 select level, pcode, year, indicator_id, value, null, null, 'observed', is_estimated
 from {{ ref('int_insd_indicators') }}
+union all
+-- DGESS dropout by province: former provinces mapped to 2025 provinces (split ones copy
+-- the value of their former province and are flagged as estimated)
+select 'province', m.province_pcode, a.annee,
+       case a.sexe when 'T' then 'abandon_primaire' when 'F' then 'abandon_primaire_filles' else 'abandon_primaire_garcons' end,
+       a.abandon_cycle, null, null, 'observed', p.est_scindee
+from {{ ref('mart_abandon_province') }} a
+join {{ ref('dim_province') }} p using (province_pcode_old)
+join (select distinct province_pcode_old_from_commune as province_pcode_old, province_pcode
+      from {{ ref('stg_admin_commune') }}) m using (province_pcode_old)
+union all
+select 'province', m.province_pcode, a.annee, 'redoublement_primaire',
+       a.redoublement_cycle, null, null, 'observed', p.est_scindee
+from {{ ref('mart_abandon_province') }} a
+join {{ ref('dim_province') }} p using (province_pcode_old)
+join (select distinct province_pcode_old_from_commune as province_pcode_old, province_pcode
+      from {{ ref('stg_admin_commune') }}) m using (province_pcode_old)
+where a.sexe = 'T'

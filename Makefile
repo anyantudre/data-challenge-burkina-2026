@@ -1,7 +1,7 @@
 PY ?= .venv/Scripts/python
 DBT ?= ../.venv/Scripts/dbt
 
-.PHONY: setup ingest transform build test api web clean
+.PHONY: setup ingest transform build test api web clean livraison
 
 setup:
 	python -m venv .venv
@@ -11,6 +11,10 @@ setup:
 ingest:            ## bronze -> silver
 	$(PY) -m pipeline.ingest.hdx_codab
 	$(PY) -m pipeline.ingest.hdx_codps
+	$(PY) -m pipeline.ingest.insd_annuaires
+	$(PY) -m pipeline.ingest.worldpop
+	$(PY) -m pipeline.ingest.dgess_excel
+	$(PY) -m pipeline.ingest.dgess_flux
 
 transform:         ## silver -> gold (dbt models + tests)
 	cd dbt && $(DBT) build --profiles-dir .
@@ -28,3 +32,6 @@ web:
 
 clean:
 	rm -rf data/silver data/gold data/warehouse.duckdb dbt/target
+
+livraison:        ## tables de travail pour le data scientist (VERSION=v0)
+	$(PY) -m pipeline.export_livraison $(or $(VERSION),v0)
