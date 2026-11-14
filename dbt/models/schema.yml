@@ -1,0 +1,56 @@
+version: 2
+
+models:
+  - name: stg_admin_commune
+    description: Communes of the 2025 division (HDX COD-AB v03) with their former codes.
+    columns:
+      - name: commune_pcode
+        tests: [unique, not_null]
+      - name: province_pcode
+        tests: [not_null]
+      - name: region_pcode
+        tests: [not_null]
+      - name: province_pcode_old_from_commune
+        tests: [not_null]
+
+  - name: int_commune_weight_old_province
+    description: Surface share of each former province carried by each commune.
+    columns:
+      - name: commune_pcode
+        tests: [unique, not_null]
+      - name: weight
+        tests: [not_null]
+
+  - name: dim_unit
+    description: Administrative units (17 regions, 47 provinces, 351 communes).
+    columns:
+      - name: pcode
+        tests: [unique, not_null]
+      - name: level
+        tests:
+          - accepted_values:
+              arguments:
+                values: [region, province, commune]
+
+  - name: fct_indicator
+    description: Indicator values by unit and year; observed now, forecasts later.
+    columns:
+      - name: indicator_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_indicator')
+                field: indicator_id
+      - name: pcode
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_unit')
+                field: pcode
+      - name: kind
+        tests:
+          - accepted_values:
+              arguments:
+                values: [observed, forecast]

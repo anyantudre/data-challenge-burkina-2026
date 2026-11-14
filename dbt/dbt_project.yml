@@ -1,0 +1,22 @@
+name: decrochage
+version: "0.1.0"
+config-version: 2
+profile: decrochage
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+target-path: "target"
+clean-targets: ["target"]
+
+vars:
+  silver: "../data/silver"
+
+models:
+  decrochage:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: table
+    marts:
+      +materialized: table

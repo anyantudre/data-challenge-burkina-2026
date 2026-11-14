@@ -1,0 +1,24 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+data/silver/
+data/gold/
+data/*.duckdb
+data/*.duckdb.wal
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+web/node_modules/
+web/.next/
+web/out/
+.env
+.env.*
+!.env.example
+dbt/.user.yml
+
+# fichiers fournis par les organisateurs (reserves au concours)
+*.xlsx
+*.pdf
+.impeccable/

@@ -1,0 +1,50 @@
+-- One row per unit, year and indicator. Forecast rows will be appended by the model
+-- pipeline with kind = 'forecast' and a prediction interval in lo / hi.
+with pop as (
+    select level, pcode, year,
+           sum(pop_5_14) as total,
+           sum(pop_5_14) filter (where sex = 'F') as girls,
+           bool_or(is_estimated) as is_estimated
+    from {{ ref('int_population_school_age') }}
+    group by all
+),
+
+wp as (
+    select level, pcode, year,
+           sum(pop_5_14) as total,
+           sum(pop_5_14) filter (where sex = 'F') as girls
+    from {{ ref('int_worldpop_school_age') }}
+    group by all
+),
+
+area as (
+    select level, pcode, area_sqkm from {{ ref('stg_admin_area') }}
+)
+
+select level, pcode, year, 'pop_5_14' as indicator_id,
+       round(total) as value, null::double as lo, null::double as hi,
+       'observed' as kind, is_estimated
+from pop
+union all
+select level, pcode, year, 'share_girls_5_14',
+       round(100 * girls / total, 2), null, null, 'observed', is_estimated
+from pop
+union all
+select p.level, p.pcode, p.year, 'density_5_14',
+       round(p.total / a.area_sqkm, 2), null, null, 'observed', p.is_estimated
+from pop p
+join area a using (level, pcode)
+union all
+select level, pcode, year, 'wp_pop_5_14', round(total), null, null, 'observed', false
+from wp
+union all
+select level, pcode, year, 'wp_share_girls_5_14', round(100 * girls / total, 2), null, null, 'observed', false
+from wp
+union all
+select w.level, w.pcode, w.year, 'wp_density_5_14',
+       round(w.total / a.area_sqkm, 2), null, null, 'observed', false
+from wp w
+join area a using (level, pcode)
+union all
+select level, pcode, year, indicator_id, value, null, null, 'observed', is_estimated
+from {{ ref('int_insd_indicators') }}

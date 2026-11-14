@@ -1,0 +1,107 @@
+:root {
+  --bg: #ffffff;
+  --ink: #16191d;
+  --ink-2: #3b4148;
+  --muted: #5d646c;
+  --rule: #d6d9dd;
+  --rule-strong: #9aa1a8;
+  --accent: #2c5a85;
+  --accent-ink: #1f4466;
+  --tint: #f4f6f8;
+  --warn-ink: #7a4a00;
+  --warn-bg: #fff6e0;
+  --focus: #2c5a85;
+  --font-serif-stack: var(--font-serif), "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-sans-stack: var(--font-sans), "Source Sans 3", "Segoe UI", Arial, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans-stack);
+  font-size: 15px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-serif-stack);
+  font-weight: 600;
+  margin: 0;
+  color: var(--ink);
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.boot {
+  padding: 24px;
+  color: var(--muted);
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Leaflet overrides: quiet, institutional */
+.leaflet-container {
+  font-family: var(--font-sans-stack);
+  background: #f2f2f0;
+}
+.leaflet-tooltip.unit-tip {
+  border-radius: 0;
+  border: 1px solid var(--rule-strong);
+  box-shadow: none;
+  padding: 6px 8px;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.leaflet-tooltip.unit-tip .tip-name {
+  font-weight: 600;
+}
+.leaflet-tooltip.unit-tip .tip-meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+.leaflet-bar,
+.leaflet-bar a {
+  border-radius: 0 !important;
+}
+.leaflet-bar {
+  border: 1px solid var(--rule-strong) !important;
+  box-shadow: none !important;
+}
+.leaflet-control-attribution {
+  font-size: 11px;
+}
+.leaflet-tile-pane .basemap {
+  filter: grayscale(1) contrast(0.85) brightness(1.08);
+  opacity: 0.75;
+}

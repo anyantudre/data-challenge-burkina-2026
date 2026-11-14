@@ -1,0 +1,53 @@
+"""API tests against the built warehouse. Run `make build` first."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from api.main import GEO_DIR, WAREHOUSE, app
+
+pytestmark = pytest.mark.skipif(not WAREHOUSE.exists(), reason="warehouse not built")
+client = TestClient(app)
+
+
+def test_health():
+    assert client.get("/health").json()["status"] == "ok"
+
+
+@pytest.mark.parametrize("level,n", [("region", 17), ("province", 47), ("commune", 351)])
+def test_geo_counts(level, n):
+    if not (GEO_DIR / f"{level}.geojson").exists():
+        pytest.skip("geojson not built")
+    fc = client.get(f"/geo/{level}").json()
+    assert len(fc["features"]) == n
+    assert all(f["properties"]["pcode"] for f in fc["features"])
+
+
+def test_indicator_list_matches_contract():
+    rows = client.get("/indicators").json()
+    ids = {r["id"] for r in rows}
+    assert {"pop_5_14", "share_girls_5_14", "density_5_14"} <= ids
+    for r in rows:
+        assert {"label", "unit", "levels", "years", "source", "higher_is_worse"} <= r.keys()
+
+
+def test_values_cover_every_province():
+    body = client.get("/indicators/pop_5_14/values", params={"level": "province"}).json()
+    years = {r["year"] for r in body["rows"]}
+    for y in years:
+        assert len({r["pcode"] for r in body["rows"] if r["year"] == y}) == 47
+
+
+def test_unknown_indicator_is_404():
+    assert client.get("/indicators/nope/values").status_code == 404
+
+
+def test_unit_card():
+    body = client.get("/units/BF6201").json()
+    assert body["level"] == "province"
+    assert body["parents"][0]["pcode"] == "BF62"
+    assert body["former"]["region"]
+    assert "pop_5_14" in body["series"]
+
+
+def test_bad_level_is_422():
+    assert client.get("/geo/village").status_code == 422

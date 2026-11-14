@@ -1,0 +1,17 @@
+duckdb==2.0.0
+dbt-core==1.12.6
+dbt-duckdb==1.11.1
+geopandas==1.2.0
+pandas==3.1.1
+pyarrow==26.0.1
+shapely==2.2.0
+rasterio==1.5.2
+exactextract==0.3.0
+earthengine-api==1.7.52
+requests==2.34.2
+fastapi==0.162.4
+uvicorn[standard]==0.54.0
+pytest==9.2.0
+httpx==0.28.1
+pdfplumber==0.11.10
+pdfminer.six==20260107

@@ -1,0 +1,63 @@
+# Organisation de l'équipe
+
+Deux personnes, quatre rôles :
+
+| Membre | Rôles | Dossiers dont il est responsable |
+|---|---|---|
+| Membre 1 | Data Engineer, Data Architect | `pipeline/`, `dbt/`, `api/`, `web/`, `depots/`, `infra/` |
+| Membre 2 | Data Scientist, Data Analyst | `analysis/`, `modeling/`, textes des fiches, sections d'analyse de la documentation |
+
+`docs/` est partagé : chacun rédige ses sections du rapport final.
+
+## Point de contact entre les deux
+
+Le membre 1 fournit les données propres et le membre 2 renvoie les prévisions, toujours dans le même format. Ce contrat évite de se bloquer l'un l'autre.
+
+- **Entrée du membre 2.** L'entrepôt `data/warehouse.duckdb`, tables `dim_unit`, `dim_indicator`, `fct_indicator` et `feat_alphaearth_commune`, ainsi que la table DGESS régionale (à venir). Le membre 1 ne change pas une colonne sans prévenir.
+- **Sortie du membre 2.** `data/gold/forecast_<niveau>.parquet`, avec une ligne par unité, année et indicateur :
+
+| colonne | type | description |
+|---|---|---|
+| level | texte | `region`, `province` ou `commune` |
+| pcode | texte | code HDX COD-AB v03 |
+| year | entier | année de début de l'année scolaire |
+| indicator_id | texte | identifiant du `dim_indicator` (ex. `risque_decrochage`) |
+| value | réel | valeur prévue |
+| lo, hi | réel | bornes de l'intervalle de prévision |
+| model | texte | nom et version du modèle |
+
+dbt ajoute ces lignes à `fct_indicator` avec `kind = 'forecast'`. La carte et l'API les affichent sans autre changement.
+
+## Plan jour par jour
+
+| Jour | Membre 1 (Engineer, Architect) | Membre 2 (Scientist, Analyst) |
+|---|---|---|
+| **Sam. 14** | Créer le dépôt GitHub et la CI. Ingérer l'Excel DGESS (retrait des notes cachées, format long, tests). Récupérer le Data Pack et en faire l'inventaire. | Cloner le dépôt et lancer `make build`. Explorer les données DGESS et INSD (notebook). Proposer la définition de la cible : taux d'abandon apparent par cohortes, indicateurs de remplacement par région et province. |
+| **Dim. 15** | Intégrer les fichiers utiles du Data Pack. Modèles dbt DGESS et rapprochement avec les régions 2025. Dictionnaire des variables et schéma des données (dépôts Architect). | Construire l'indice de risque (accès, efficacité interne, contexte) et les références simples (persistance, tendance). Protocole de validation : backtest temporel, une région laissée de côté. |
+| **Lun. 16** | Script d'export des dépôts au format imposé, avec les `LISEZ-MOI`. Affichage des prévisions et de leur incertitude dans l'API et sur la carte. Export PDF des fiches. | LightGBM avec SHAP, modèle spatio-temporel, intervalles de prévision. Écriture de `forecast_province.parquet` selon le contrat. Mesure de la fiabilité (dépôt Scientist). |
+| **Mar. 17** | Fiches audio en mooré. Relance en une commande (`make all`, Docker). Guide de reproduction. | Lecture des résultats, choix des alertes, textes des fiches par région ou province. Graphiques du tableau de bord. |
+| **Mer. 18** | Documentation, parties 2, 3 et 7. Derniers dépôts. Contrôle de relance depuis un clone propre. | Documentation, parties 1, 4, 5 et 6. Relecture croisée de tout le rapport. Dépôt final. |
+
+Chaque soir, les deux déposent sur la plateforme ce qui est prêt : les dépôts « au fil du challenge » comptent.
+
+## Règles GitHub
+
+- On ne pousse rien directement sur `main` : tout passe par une pull request relue par l'autre membre. GitHub ne peut pas l'imposer sur un dépôt privé gratuit, c'est donc une règle d'équipe.
+- Une branche par tâche : `feat/ingest-dgess`, `feat/indice-risque`, `fix/carte-zoom`, `docs/rapport-methode`.
+- La CI lance les tests Python, `dbt build` et `npm run build` sur chaque pull request.
+- Ne jamais commiter de données : `data/` et les fichiers fournis par les organisateurs (Excel, PDF, Data Pack) restent hors du dépôt. Le règlement réserve ces données au concours, on les partage par le Drive de l'équipe.
+- Aucun nom ni texte caché venant des fichiers de données dans le code ou les livrables.
+- Messages de commit en français, courts, au présent : « Ajoute l'ingestion DGESS ».
+
+## Démarrer (membre 2)
+
+```bash
+git clone <url-du-depot>
+cd decrochage-bf
+python -m venv .venv && .venv/Scripts/pip install -r requirements.txt
+cd web && npm install && cd ..
+# copier les fichiers du challenge dans data/raw/challenge/ (Drive de l'équipe)
+make build && make test
+make api    # puis, dans un autre terminal :
+make web    # http://localhost:3017
+```

@@ -1,0 +1,23 @@
+indicator_id,label,unit,source,higher_is_worse,description
+pop_5_14,Population de 5 à 14 ans,habitants,"COD-PS 2023-2024, HDX",false,Somme des tranches 5-9 et 10-14 ans
+share_girls_5_14,Part des filles parmi les 5 à 14 ans,%,"COD-PS 2023-2024, HDX",false,Filles de 5-14 ans / population de 5-14 ans
+density_5_14,Densité des 5 à 14 ans,hab./km²,"COD-PS 2023-2024 et COD-AB v03, HDX",false,Population de 5-14 ans / surface officielle
+wp_pop_5_14,Population de 5 à 14 ans (WorldPop),habitants,"WorldPop R2025A, 100 m",false,Somme des grilles 5-9 et 10-14 ans par commune
+wp_share_girls_5_14,Part des filles parmi les 5 à 14 ans (WorldPop),%,"WorldPop R2025A, 100 m",false,Filles de 5-14 ans / population de 5-14 ans
+wp_density_5_14,Densité des 5 à 14 ans (WorldPop),hab./km²,"WorldPop R2025A et COD-AB v03",false,Population de 5-14 ans / surface officielle
+effectif_primaire,Élèves inscrits au primaire,élèves,"INSD, annuaires régionaux 2024",false,Effectif total du primaire (année scolaire commençant l'année indiquée)
+part_filles_primaire,Part des filles parmi les élèves du primaire,%,"INSD, annuaires régionaux 2024",false,Filles inscrites / effectif total du primaire
+eleves_par_maitre_primaire,Élèves par enseignant au primaire,élèves/enseignant,"INSD, annuaires régionaux 2024",true,Effectif du primaire / enseignants du primaire
+ecoles_fermees_primaire,Écoles primaires fermées,écoles,"INSD, annuaires régionaux 2024 (rapports ESU)",true,Écoles primaires fermées pour insécurité
+taux_achevement_primaire,Taux d'achèvement du primaire,%,"INSD, annuaires régionaux 2024",false,Taux d'achèvement du primaire
+taux_achevement_primaire_filles,Taux d'achèvement du primaire (filles),%,"INSD, annuaires régionaux 2024",false,Taux d'achèvement du primaire des filles
+taux_achevement_primaire_garcons,Taux d'achèvement du primaire (garçons),%,"INSD, annuaires régionaux 2024",false,Taux d'achèvement du primaire des garçons
+tbs_primaire,Taux brut de scolarisation au primaire,%,"INSD, annuaires régionaux 2024",false,Taux brut de scolarisation au primaire
+tbs_primaire_filles,Taux brut de scolarisation au primaire (filles),%,"INSD, annuaires régionaux 2024",false,TBS primaire des filles
+tbs_primaire_garcons,Taux brut de scolarisation au primaire (garçons),%,"INSD, annuaires régionaux 2024",false,TBS primaire des garçons
+tba_primaire,Taux brut d'admission au primaire,%,"INSD, annuaires régionaux 2024",false,Taux brut d'admission en première année du primaire
+tba_primaire_filles,Taux brut d'admission au primaire (filles),%,"INSD, annuaires régionaux 2024",false,TBA primaire des filles
+tba_primaire_garcons,Taux brut d'admission au primaire (garçons),%,"INSD, annuaires régionaux 2024",false,TBA primaire des garçons
+taux_achevement_post_primaire,Taux d'achèvement du post-primaire,%,"INSD, annuaires régionaux 2024",false,Taux d'achèvement du post-primaire
+taux_achevement_post_primaire_filles,Taux d'achèvement du post-primaire (filles),%,"INSD, annuaires régionaux 2024",false,Taux d'achèvement du post-primaire des filles
+taux_achevement_post_primaire_garcons,Taux d'achèvement du post-primaire (garçons),%,"INSD, annuaires régionaux 2024",false,Taux d'achèvement du post-primaire des garçons
