@@ -15,6 +15,12 @@ ingest:            ## bronze -> silver
 	$(PY) -m pipeline.ingest.worldpop
 	$(PY) -m pipeline.ingest.dgess_excel
 	$(PY) -m pipeline.ingest.dgess_flux
+	$(PY) -m pipeline.ingest.dgess_flux_pdf
+	$(PY) -m pipeline.ingest.dgess_effectifs
+	$(PY) -m pipeline.ingest.dgess_flux_recalcule
+	$(PY) -m pipeline.ingest.esu
+	$(PY) -m pipeline.ingest.pdi
+	$(PY) -m pipeline.ingest.contexte_regional
 
 transform:         ## silver -> gold (dbt models + tests)
 	cd dbt && $(DBT) build --profiles-dir .
