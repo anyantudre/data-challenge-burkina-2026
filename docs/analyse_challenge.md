@@ -91,13 +91,22 @@ Nous ne suivons pas cette note : ni le règlement ni l'annonce officielle n'en p
 
 Le PDF du règlement ne contient pas de texte caché : tout le texte blanc correspond aux en-têtes visibles sur fond bleu.
 
+**Data Pack.**
+- Les PDF et classeurs Excel d'origine sont propres. Les mentions de « Ki-Zerbo » trouvées dans le tableau de bord social 2020 et dans le tableau de bord du supérieur (CNS 640) désignent l'Université Joseph Ki-Zerbo.
+- En revanche, les 174 CSV du dossier `data/` contiennent la même note, 521 fois au total, en général trois fois par fichier. Cette version de la note affirme venir des organisateurs, et elle demande en plus la citation dans le pied de page des tableaux de bord.
+- La règle reste la même : on retire ces lignes à l'ingestion, et le test de la CI vérifie qu'aucun livrable ne contient le marqueur.
+
 ## 3. Ce que cela change pour le Défi 1
 
 - Les données fournies répondent à la question « par région » sur 10 ans, mais pas « par province ». Les annuaires régionaux INSD 2024 que nous avons déjà extraits donnent TBA, TBS et TAP par province (2013 à 2023), ainsi que les effectifs, les enseignants et les écoles fermées par commune. C'est notre principal avantage.
 - Faute de taux d'abandon publié, la cible du modèle se construit à partir de ce qui existe :
   - au niveau national et par statut : un taux d'abandon apparent, calculé par la méthode des cohortes sur les effectifs par classe (Feuil4) ;
   - au niveau région et province : l'évolution du TAP et du TBS, et l'écart entre nouveaux inscrits au CP1 et effectifs en fin de cycle.
-  - Le Data Pack (167 fichiers) peut contenir des taux d'abandon et de redoublement par région ou province : c'est la première chose à vérifier.
+- **Mise à jour après lecture du Data Pack : la cible existe.**
+  - Les annuaires DGESS du primaire (CNS 521 à 526, 529 et 530, de 2017/18 à 2024/25) donnent, pour chaque province, les taux de promotion, de redoublement et d'abandon, par classe (CP1 à CM2) et par sexe (tableau I.8). La cible du modèle sera donc le taux d'abandon par province et par année.
+  - Les tableaux de bord (CNS 567 à 574 et 565, de 2015/16 à 2023/24) donnent les mêmes taux par région, ainsi que les abandons liés à l'orpaillage, aux mariages et aux grossesses.
+  - Le guide du Data Pack propose précisément « un modèle prédictif entraîné sur 2017-2023 et testé sur 2024-25 ». C'est notre protocole de validation.
+  - Le taux d'abandon publié vaut souvent 0,0 pour certaines classes : il est calculé par différence de flux, et les valeurs négatives sont probablement ramenées à zéro. À vérifier avant de modéliser.
 - Le règlement cite « relier les anciennes et nouvelles régions » et « corriger les noms de provinces ». Notre table de passage 13 → 17 régions, issue de HDX, répond exactement à ces deux points.
 
 ## 4. Sources complémentaires : ce qu'on garde
@@ -105,7 +114,12 @@ Le PDF du règlement ne contient pas de texte caché : tout le texte blanc corre
 | Source | Statut | Usage | Pourquoi |
 |---|---|---|---|
 | DGESS, données du challenge (Excel) | **base** | série régionale 2015/16 à 2024/25 | données principales imposées |
-| Data Pack du challenge (167 fichiers, Drive) | **à récupérer en priorité** | taux d'abandon et de redoublement s'ils existent, détail par province | fourni par les organisateurs, donc légitime et attendu |
+| Data Pack : annuaires DGESS primaire 2017/18 à 2024/25 | **cœur** | taux de promotion, redoublement et abandon par province, classe et sexe ; effectifs, enseignants, salles par province | la cible du modèle |
+| Data Pack : tableaux de bord DGESS primaire 2015/16 à 2023/24 | **gardée** | taux par région, causes d'abandon (orpaillage, mariages, grossesses) | séries longues et explications |
+| Data Pack : rapports mensuels ESU (nov. 2021 à fév. 2026) | **gardée** | écoles fermées et rouvertes, élèves affectés, par région et province | signal d'anticipation ; chiffres OCR à vérifier |
+| Data Pack : PDI CONASUR par commune (2020 à 2025) | **gardée** | déplacés internes, dont enfants, avec P-codes | contexte sécuritaire |
+| Data Pack : profils de pauvreté, EDS 2021 | **gardée, rôle secondaire** | pauvreté par province, mariage précoce par région | variables de contexte |
+| Data Pack : écoles OSM | **en réserve** | distance à l'école | couverture incomplète, le guide le signale |
 | INSD, annuaires régionaux 2024 | **gardée** (déjà intégrée) | TBA, TBS, TAP par province ; effectifs, enseignants, écoles fermées par commune | seule source ouverte sous la région |
 | HDX COD-AB v03 | **gardée** (déjà intégrée) | limites 2025 (17 régions, 47 provinces, 351 communes), table de passage | demandée implicitement par le règlement |
 | HDX COD-PS 2023-2024 | **gardée** (déjà intégrée) | population d'âge scolaire, dénominateurs | source officielle de population |
