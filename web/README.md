@@ -7,7 +7,7 @@ Front Next.js (App Router, TypeScript) de la plateforme. Carte choroplèthe Leaf
 ```bash
 cd web
 npm install
-npm run dev          # http://localhost:3000
+npm run dev -- -p 3017   # http://localhost:3017 (ou `make web` depuis la racine)
 ```
 
 Autres commandes : `npm run build`, `npm start`, `npm run lint`.
@@ -23,7 +23,7 @@ Voir `.env.example` (copier en `.env.local`).
 | `NEXT_PUBLIC_USE_FIXTURES` | `0` | `1` autorise le repli sur les données de démonstration hors `next dev`. |
 | `NEXT_PUBLIC_TILE_URL`, `NEXT_PUBLIC_TILE_ATTRIBUTION` | tuiles OpenStreetMap | Fond de carte. CARTO Positron demande désormais une clé d'API. |
 
-L'API n'autorise en CORS que `http://localhost:3000`. Sur un autre port, utiliser `NEXT_PUBLIC_API_URL=/api`. Sous Git Bash, préfixer par `MSYS_NO_PATHCONV=1`, sinon `/api` est réécrit en chemin Windows.
+L'API autorise en CORS `http://localhost:3000` et `http://localhost:3017` (variable `CORS_ORIGINS`). Sur un autre port, utiliser `NEXT_PUBLIC_API_URL=/api`. Sous Git Bash, préfixer par `MSYS_NO_PATHCONV=1`, sinon `/api` est réécrit en chemin Windows.
 
 ## Données de démonstration
 
