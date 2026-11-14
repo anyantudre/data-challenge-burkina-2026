@@ -63,6 +63,8 @@ select
     ctx.pdi_enfants,
     round(ctx.pdi / nullif(pop.t, 0) * 1000, 1) as pdi_pour_1000_enfants_5_14,
     ctx.pauvrete,
+    -- satellite: composite of year t-1, complete before the start of school year t
+    ae.ae_pc1, ae.ae_pc2, ae.ae_pc3, ae.ae_pc4, ae.ae_pc5, ae.ae_pc6, ae.ae_pc7, ae.ae_pc8,
     case when g.annee <= 2022 then 'train' when g.annee = 2023 then 'test' else 'predict' end as split,
     a0.abandon_cycle is not null as label_disponible,
     'v2' as version_table
@@ -73,4 +75,6 @@ left join a a2 on a2.province_pcode_old = g.province_pcode_old and a2.annee = g.
 left join eff e on e.province_pcode_old = g.province_pcode_old and e.annee = g.annee and e.sexe = g.sexe
 left join supply s on s.province_pcode_old = g.province_pcode_old and s.annee = g.annee
 left join ctx on ctx.province_pcode_old = g.province_pcode_old and ctx.annee = g.annee
+left join {{ ref('stg_alphaearth_province') }} ae
+  on ae.province_pcode_old = g.province_pcode_old and ae.annee = g.annee - 1
 left join pop on pop.province_pcode_old = g.province_pcode_old and pop.annee = g.annee

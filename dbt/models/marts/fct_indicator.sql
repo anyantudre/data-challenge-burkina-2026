@@ -1,5 +1,8 @@
--- One row per unit, year and indicator. Forecast rows will be appended by the model
--- pipeline with kind = 'forecast' and a prediction interval in lo / hi.
+-- One row per unit, year and indicator: what the API and the map read.
+-- Logically a view over the typed facts and marts (decision 5 of docs/strategie_etl.md),
+-- materialised as a table so the warehouse stays self-contained: a DuckDB view would re-read
+-- the silver Parquet files (relative paths) at every API request.
+-- Forecast rows will be appended with kind = 'forecast' and a prediction interval in lo / hi.
 with pop as (
     select level, pcode, year,
            sum(pop_5_14) as total,
@@ -66,3 +69,20 @@ join {{ ref('dim_province') }} p using (province_pcode_old)
 join (select distinct province_pcode_old_from_commune as province_pcode_old, province_pcode
       from {{ ref('stg_admin_commune') }}) m using (province_pcode_old)
 where a.sexe = 'T'
+union all
+-- dropout and repetition for the 13 former and the 17 new regions, rebuilt from provinces
+select level, pcode, annee,
+       case sexe when 'T' then 'abandon_primaire' when 'F' then 'abandon_primaire_filles' else 'abandon_primaire_garcons' end,
+       abandon, null, null, 'observed', is_estimated
+from {{ ref('int_abandon_regions') }}
+union all
+select level, pcode, annee, 'redoublement_primaire', redoublement, null, null, 'observed', is_estimated
+from {{ ref('int_abandon_regions') }}
+where sexe = 'T'
+union all
+-- official DGESS file, published in the 13 former regions
+select 'region13', 'R13_' || region_pcode_old, annee,
+       indicator_id || case sexe when 'F' then '_filles' when 'G' then '_garcons' else '' end,
+       value, null, null, 'observed', false
+from {{ ref('fct_region_dgess') }}
+where region_pcode_old <> 'BF' and statut = 'ENSEMBLE' and milieu = 'ENSEMBLE' and classe = 'ENSEMBLE'

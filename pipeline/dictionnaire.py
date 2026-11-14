@@ -280,6 +280,117 @@ COLUMNS: dict[str, dict[str, tuple[str, str]]] = {
     "insd_education_raw": {"kind": ("Type de ligne lue : commune, province, region ou total", "")},
 }
 
+# --- tables added after v0 (effectifs, recalculated flows, context, satellite PCA, regions) ---
+SRC_ESU = "ST-ESU / MEBAPLN, rapports statistiques mensuels de l'éducation en situation d'urgence (nov. 2021 à fév. 2026, Data Pack)"
+SRC_PDI = "CONASUR / OCHA HDX, situation des personnes déplacées internes par commune (2019 à 2023, Data Pack)"
+TABLES.update({
+    "fct_effectifs": ("Élèves et redoublants par classe ; écoles, salles, groupes pédagogiques et enseignants sur les lignes ENSEMBLE × T.",
+                      "1 ligne = ancienne province × année scolaire × classe (CP1 à CM2, ENSEMBLE) × sexe", SRC_DGESS_FLUX.split(", tableau")[0]),
+    "fct_contexte": ("Contexte connu à la rentrée : écoles primaires fermées, déplacés internes, pauvreté 2019.",
+                     "1 ligne = ancienne province × année scolaire × indicateur", f"{SRC_INSD} ; {SRC_PDI} ; INSD, profils régionaux de pauvreté"),
+    "bridge_province_2025": ("Pont entre les 45 anciennes provinces et les 47 provinces de 2025, pondéré par la population de 5 à 14 ans.",
+                             "1 ligne = ancienne province × province 2025", f"{SRC_CODAB} ; {SRC_WORLDPOP}"),
+    "alphaearth_province_pca": ("Embeddings satellite résumés par ancienne province : 8 composantes d'une ACP apprise sur les années d'entraînement seulement.",
+                                "1 ligne = ancienne province × année civile de l'image", SRC_ALPHA),
+    "dgess_flux_recalcule": ("Taux de promotion, redoublement et abandon reconstitués à partir des effectifs et redoublants (méthode UNESCO), non écrêtés.",
+                             "1 ligne = ancienne province × transition (annee_depart → annee) × classe × sexe", SRC_DGESS_FLUX.split(", tableau")[0]),
+    "esu_fermetures": ("Écoles fermées et rouvertes, élèves et enseignants affectés, lus dans les rapports mensuels ESU (texte ou OCR contrôlé).",
+                       "1 ligne = rapport × niveau × unité × ordre d'enseignement × indicateur", SRC_ESU),
+    "pdi_commune": ("Personnes déplacées internes et enfants déplacés par commune d'accueil et date de situation.",
+                    "1 ligne = commune 2025 × date de situation", SRC_PDI),
+})
+TABLES["dim_unit"] = ("Unités administratives : découpage 2025 (17 régions, 47 provinces, 351 communes) et 13 anciennes régions (niveau region13, codes préfixés R13_).",
+                      "1 ligne = 1 unité administrative", SRC_CODAB)
+TABLES["feat_province_annee"] = ("Table de travail du data scientist : cible de l'année t, historique t-1 et t-2, offre scolaire, population, contexte et satellite.",
+                                 "1 ligne = ancienne province × année scolaire (2016 à 2024) × sexe", f"{SRC_DGESS_FLUX} ; {SRC_INSD} ; {SRC_PDI} ; {SRC_WORLDPOP} ; {SRC_ALPHA}")
+TABLES["mart_abandon_province"] = ("Abandon et redoublement du cycle CP1-CM1 pendant l'année t, pondérés par les élèves de chaque classe : cible du modèle.",
+                                   "1 ligne = ancienne province × année scolaire (pendant laquelle les élèves abandonnent) × sexe", SRC_DGESS_FLUX)
+
+_PCA = {f"ae_pc{k}": (f"Composante {k} de l'ACP des embeddings satellite (image de l'année t-1 pour la table de travail)", "sans unité") for k in range(1, 9)}
+COLUMNS.setdefault("feat_province_annee", {}).update({
+    "region17_pcodes": ("Région(s) 2025 de la province (plusieurs pour une province scindée)", ""),
+    "est_scindee": ("Vrai si la province a été scindée en 2025 (Soum, Tapoa)", "booléen"),
+    "annee": ("Année scolaire t (début) pendant laquelle les élèves abandonnent", "année"),
+    "y_abandon": ("Cible : abandon publié du cycle CP1-CM1 pendant l'année t (annuaire t+1), pondéré par les élèves", "%"),
+    "y_abandon_recalcule": ("Même taux reconstitué depuis les effectifs (signé) ; vide si l'effectif de la province varie de plus d'un facteur 2", "%"),
+    "abandon_lag1": ("Abandon du cycle pendant l'année t-1", "%"),
+    "abandon_lag2": ("Abandon du cycle pendant l'année t-2", "%"),
+    "abandon_recalcule_lag1": ("Abandon reconstitué pendant l'année t-1", "%"),
+    "redoublement_lag1": ("Redoublement du cycle pendant l'année t-1", "%"),
+    "part_ecretees_lag1": ("Part des classes dont l'abandon publié a été ramené à 0 en t-1", "part (0-1)"),
+    "promotion_cm1_lag1": ("Taux de promotion du CM1 en t-1", "%"),
+    "ratio_effectif_lag1": ("Effectif de la province en t divisé par celui de t-1 (fermetures ou réouvertures)", "ratio"),
+    "eleves": ("Élèves du primaire à la rentrée de t (du sexe de la ligne)", "élèves"),
+    "eleves_par_maitre": ("Élèves par enseignant à la rentrée de t", "élèves/enseignant"),
+    "eleves_par_salle": ("Élèves par salle de classe à la rentrée de t", "élèves/salle"),
+    "ecoles": ("Écoles primaires à la rentrée de t", "écoles"),
+    "ecoles_fermees": ("Écoles primaires fermées pour insécurité (année civile t) ; vide = non publié", "écoles"),
+    "part_ecoles_fermees": ("Écoles fermées / écoles de la province", "%"),
+    "pdi": ("Personnes déplacées internes, dernière situation au plus tard le 31 octobre de t", "personnes"),
+    "pdi_enfants": ("Enfants déplacés (définition CONASUR), même date", "enfants"),
+    "pdi_pour_1000_enfants_5_14": ("Déplacés pour 1 000 enfants de 5 à 14 ans", "‰"),
+    "pauvrete": ("Incidence de la pauvreté 2019 (province, sinon région)", "%"),
+    "split": ("Jeu de données : train (années ≤ 2022), test (2023), predict (2024)", ""),
+    **_PCA,
+})
+COLUMNS["alphaearth_province_pca"] = {"annee": ("Année civile de l'image satellite", "année"), **{k: (v[0].split(" (")[0], v[1]) for k, v in _PCA.items()}}
+COLUMNS["fct_effectifs"] = COLUMNS.get("dgess_effectifs", {})
+COLUMNS["fct_contexte"] = {
+    "indicator_id": ("ecoles_fermees_primaire, pdi_total, pdi_enfants ou incidence_pauvrete", ""),
+    "value": ("Valeur de l'indicateur", "selon l'indicateur"),
+    "n_communes": ("Nombre de communes agrégées", "communes"),
+    "depuis_region": ("Vrai si la valeur provinciale manque et que la valeur régionale est utilisée", "booléen"),
+    "date_situation": ("Date de la situation PDI retenue", "date"),
+}
+COLUMNS["bridge_province_2025"] = {"poids": ("Part de la population 5-14 ans de l'ancienne province vivant dans la province 2025", "part (0-1)")}
+COLUMNS["fct_flux_scolaire"] = {
+    **COLUMNS.get("fct_flux_scolaire", {}),
+    "annee": ("Année de l'annuaire N (fin de la transition N-1 → N)", "année"),
+    "annee_debut": ("Année scolaire de départ de la transition (N-1)", "année"),
+    "taux_abandon_recalc": ("Abandon reconstitué depuis les effectifs (signé)", "%"),
+    "ratio_effectif": ("Effectif total de la province en N / en N-1", "ratio"),
+}
+COLUMNS["mart_abandon_province"] = {
+    **COLUMNS.get("mart_abandon_province", {}),
+    "abandon_cycle": ("Abandon CP1-CM1 pondéré par les élèves de chaque classe", "%"),
+    "abandon_cycle_simple": ("Abandon CP1-CM1, moyenne simple des classes", "%"),
+    "abandon_cycle_recalcule": ("Abandon reconstitué pondéré (vide si l'effectif varie de plus d'un facteur 2)", "%"),
+    "ratio_effectif": ("Variation d'effectif de la province sur la transition", "ratio"),
+    "methode": ("pondere_effectifs ou moyenne_simple (effectifs manquants)", ""),
+}
+COLUMNS["dgess_flux_recalcule"] = {
+    "annee": ("Année de fin de la transition (même convention que l'annuaire)", "année"),
+    "annee_depart": ("Année de départ de la transition", "année"),
+    "taux_promotion_recalc": ("Promotion reconstituée", "%"),
+    "taux_redoublement_recalc": ("Redoublement reconstitué", "%"),
+    "taux_abandon_recalc": ("Abandon reconstitué, signé", "%"),
+    "ratio_effectif": ("Effectif total de la province à l'arrivée / au départ", "ratio"),
+}
+COLUMNS["esu_fermetures"] = {
+    "date_rapport": ("Date de situation du rapport", "date"),
+    "annee_scolaire": ("Année scolaire (début) du rapport", "année"),
+    "regime": ("stock (situation cumulée) ou mois (variation du mois)", ""),
+    "level": ("national, region, province ou region17 (rapports 2026)", ""),
+    "pcode_2025": ("P-code 2025 (rapports 2026)", ""),
+    "region_pcode_old": ("Ancienne région de la ligne", ""),
+    "ordre_enseignement": ("Préscolaire, primaire, post-primaire, secondaire ou total", ""),
+    "indicator": ("ecoles_fermees, eleves_affectes, enseignants_affectes, ecoles_rouvertes...", ""),
+    "value": ("Valeur imprimée", "selon l'indicateur"),
+    "methode": ("texte (PDF lisible) ou OCR (CSV du Data Pack, contrôlé)", ""),
+    "origine": ("tableau ou phrase du rapport", ""),
+    "controle_ok": ("Vrai si les sommes (provinces, régions, national, F+G=T) concordent ; vide si rien à comparer", "booléen"),
+    "nom_lu": ("Libellé tel qu'imprimé", ""),
+}
+COLUMNS["pdi_commune"] = {
+    "commune_pcode": ("P-code de la commune 2025", ""),
+    "commune_pcode_old": ("P-code de la commune dans l'ancien découpage", ""),
+    "date_situation": ("Date de la situation CONASUR", "date"),
+    "pdi_total": ("Personnes déplacées internes accueillies", "personnes"),
+    "pdi_enfants": ("Enfants déplacés (colonne CONASUR « Total Enfants »)", "enfants"),
+    "source_enfants": ("Fichier d'où vient le nombre d'enfants s'il diffère de la source principale", ""),
+    "enfants_definition": ("Définition des enfants selon CONASUR", ""),
+}
+
 
 def _alpha(col: str) -> tuple[str, str] | None:
     if len(col) == 3 and col[0] == "A" and col[1:].isdigit():

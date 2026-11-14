@@ -9,28 +9,34 @@ Convention : `annee` = année de début de l'année scolaire (2024 = 2024/25). C
 | Couche | Table | Lignes | Colonnes | Grain |
 |---|---|---:|---:|---|
 | gold (entrepôt) | `dim_annee_scolaire` | 18 | 3 | 1 ligne = 1 année scolaire (2013/14 à 2030/31) |
-| gold (entrepôt) | `dim_indicator` | 26 | 6 | 1 ligne = 1 indicateur |
+| gold (entrepôt) | `dim_indicator` | 38 | 6 | 1 ligne = 1 indicateur |
 | gold (entrepôt) | `dim_province` | 45 | 7 | 1 ligne = 1 ancienne province (45) |
-| gold (entrepôt) | `dim_unit` | 415 | 9 | 1 ligne = 1 unité administrative |
-| gold (entrepôt) | `fct_flux_scolaire` | 6480 | 9 | 1 ligne = ancienne province × année scolaire × classe × sexe |
-| gold (entrepôt) | `fct_indicator` | 24894 | 9 | 1 ligne = unité administrative × année × indicateur × type de valeur |
+| gold (entrepôt) | `dim_unit` | 428 | 9 | 1 ligne = 1 unité administrative |
+| gold (entrepôt) | `fct_contexte` | 909 | 7 | 1 ligne = ancienne province × année scolaire × indicateur |
+| gold (entrepôt) | `fct_effectifs` | 8484 | 11 | 1 ligne = ancienne province × année scolaire × classe (CP1 à CM2, ENSEMBLE) × sexe |
+| gold (entrepôt) | `fct_flux_scolaire` | 6480 | 12 | 1 ligne = ancienne province × année scolaire × classe × sexe |
+| gold (entrepôt) | `fct_indicator` | 28714 | 9 | 1 ligne = unité administrative × année × indicateur × type de valeur |
 | gold (entrepôt) | `fct_region_dgess` | 3870 | 9 | 1 ligne = ancienne région (13) ou national × année × indicateur × sexe × statut × milieu × classe |
 | gold (entrepôt) | `feat_alphaearth_commune` | 3159 | 66 | 1 ligne = commune × année |
-| gold (entrepôt) | `feat_province_annee` | 1215 | 24 | 1 ligne = ancienne province × année scolaire × sexe (2017 à 2025) |
-| gold (entrepôt) | `mart_abandon_province` | 1080 | 8 | 1 ligne = ancienne province × année scolaire × sexe |
+| gold (entrepôt) | `feat_province_annee` | 1215 | 38 | 1 ligne = ancienne province × année scolaire (2016 à 2024) × sexe |
+| gold (entrepôt) | `mart_abandon_province` | 1080 | 11 | 1 ligne = ancienne province × année scolaire (pendant laquelle les élèves abandonnent) × sexe |
 | silver | `admin_commune` | 351 | 13 | 1 ligne = 1 commune |
 | silver | `admin_province` | 47 | 11 | 1 ligne = 1 province |
 | silver | `admin_region` | 17 | 9 | 1 ligne = 1 région |
 | silver | `alphaearth_commune` | 3159 | 66 | 1 ligne = commune × année |
+| silver | `alphaearth_province_pca` | 405 | 10 | 1 ligne = ancienne province × année civile de l'image |
 | silver | `contexte_province` | 278 | 8 | 1 ligne = niveau × unité × année de référence × indicateur |
 | silver | `crosswalk_commune` | 351 | 11 | 1 ligne = 1 commune 2025 |
-| silver | `dgess_effectifs` | 9891 | 12 | 1 ligne = niveau (national, région ou province) × unité × année × classe × sexe |
+| silver | `dgess_effectifs` | 10836 | 12 | 1 ligne = niveau (national, région ou province) × unité × année × classe × sexe |
 | silver | `dgess_flux` | 8136 | 10 | 1 ligne = niveau (province ou région) × unité × année × classe × sexe |
 | silver | `dgess_flux_pdf` | 8262 | 10 | 1 ligne = niveau (national, région ou province) × unité × année × classe × sexe |
+| silver | `dgess_flux_recalcule` | 6435 | 9 | 1 ligne = ancienne province × transition (annee_depart → annee) × classe × sexe |
 | silver | `dgess_region` | 3870 | 9 | 1 ligne = région (13) ou national × année × indicateur × sexe × statut × milieu × classe |
+| silver | `esu_fermetures` | 5519 | 15 | 1 ligne = rapport × niveau × unité × ordre d'enseignement × indicateur |
 | silver | `insd_education_commune` | 70962 | 13 | 1 ligne = commune × année × indicateur × sexe |
 | silver | `insd_education_province` | 17093 | 11 | 1 ligne = ancienne province × année × indicateur × sexe |
 | silver | `insd_education_raw` | 112900 | 13 | 1 ligne = entité lue × indicateur × année × sexe |
+| silver | `pdi_commune` | 9987 | 8 | 1 ligne = commune 2025 × date de situation |
 | silver | `population_province_old` | 3060 | 9 | 1 ligne = ancienne province × année × sexe × tranche d'âge |
 | silver | `worldpop_commune` | 9828 | 7 | 1 ligne = commune × année × sexe × tranche d'âge |
 
@@ -54,7 +60,7 @@ Définition, unité et source de chaque indicateur publié dans fct_indicator.
 
 - Grain : 1 ligne = 1 indicateur
 - Source : seed dbt (dbt/seeds/dim_indicator.csv)
-- Lignes : 26
+- Lignes : 38
 
 | Colonne | Type | Unité | Description |
 |---|---|---|---|
@@ -85,11 +91,11 @@ Les 45 anciennes provinces, clé stable de toutes les séries DGESS, avec leur r
 
 ## `dim_unit` (gold (entrepôt))
 
-Unités administratives du découpage 2025 (17 régions, 47 provinces, 351 communes) avec leurs parents et leurs anciens noms.
+Unités administratives : découpage 2025 (17 régions, 47 provinces, 351 communes) et 13 anciennes régions (niveau region13, codes préfixés R13_).
 
 - Grain : 1 ligne = 1 unité administrative
 - Source : OCHA/HDX, COD-AB Burkina Faso v03 (2025), CC BY-IGO
-- Lignes : 415
+- Lignes : 428
 
 | Colonne | Type | Unité | Description |
 |---|---|---|---|
@@ -103,6 +109,46 @@ Unités administratives du découpage 2025 (17 régions, 47 provinces, 351 commu
 | `former_region_name` | VARCHAR |  | Nom de l'ancienne région (13) de rattachement |
 | `former_province_name` | VARCHAR |  | Nom de l'ancienne province de rattachement |
 
+## `fct_contexte` (gold (entrepôt))
+
+Contexte connu à la rentrée : écoles primaires fermées, déplacés internes, pauvreté 2019.
+
+- Grain : 1 ligne = ancienne province × année scolaire × indicateur
+- Source : INSD, annuaires statistiques régionaux 2024 (chapitre éducation) ; CONASUR / OCHA HDX, situation des personnes déplacées internes par commune (2019 à 2023, Data Pack) ; INSD, profils régionaux de pauvreté
+- Lignes : 909
+
+| Colonne | Type | Unité | Description |
+|---|---|---|---|
+| `province_pcode_old` | VARCHAR |  | P-code HDX de l'ancienne province (45 provinces, découpage avant 2025) ; clé de jointure des séries DGESS |
+| `annee` | BIGINT | année | Année de début de l'année scolaire (2024 = 2024/25) ; une session du CEP de l'année Y est rangée en Y-1 |
+| `indicator_id` | VARCHAR |  | ecoles_fermees_primaire, pdi_total, pdi_enfants ou incidence_pauvrete |
+| `value` | DOUBLE | selon l'indicateur | Valeur de l'indicateur |
+| `n_communes` | BIGINT | communes | Nombre de communes agrégées |
+| `depuis_region` | BOOLEAN | booléen | Vrai si la valeur provinciale manque et que la valeur régionale est utilisée |
+| `date_situation` | TIMESTAMP | date | Date de la situation PDI retenue |
+
+## `fct_effectifs` (gold (entrepôt))
+
+Élèves et redoublants par classe ; écoles, salles, groupes pédagogiques et enseignants sur les lignes ENSEMBLE × T.
+
+- Grain : 1 ligne = ancienne province × année scolaire × classe (CP1 à CM2, ENSEMBLE) × sexe
+- Source : DGESS/MEBAPLN, annuaires statistiques du primaire 2017/18 à 2024/25 (CNS 521-526, 529, 530)
+- Lignes : 8484
+
+| Colonne | Type | Unité | Description |
+|---|---|---|---|
+| `province_pcode_old` | VARCHAR |  | P-code HDX de l'ancienne province (45 provinces, découpage avant 2025) ; clé de jointure des séries DGESS |
+| `annee` | INTEGER | année | Année de début de l'année scolaire (2024 = 2024/25) ; une session du CEP de l'année Y est rangée en Y-1 |
+| `classe` | VARCHAR |  | Classe du primaire : CP1, CP2, CE1, CE2, CM1, CM2 (ENSEMBLE si toutes classes) |
+| `sexe` | VARCHAR |  | Sexe : G (garçons), F (filles), T (total) |
+| `eleves` | BIGINT | élèves | Élèves inscrits |
+| `redoublants` | BIGINT | élèves | Élèves redoublants |
+| `ecoles` | BIGINT | écoles | Nombre d'écoles |
+| `salles` | BIGINT | salles | Nombre de salles de classe |
+| `groupes_pedagogiques` | BIGINT | groupes | Nombre de groupes pédagogiques (classes physiques) |
+| `enseignants` | BIGINT | enseignants | Nombre d'enseignants |
+| `source` | VARCHAR |  | Localisation de la valeur dans le fichier d'origine (fichier:page:ligne ou feuille!cellule) |
+
 ## `fct_flux_scolaire` (gold (entrepôt))
 
 Taux de promotion, de redoublement et d'abandon publiés par la DGESS, par ancienne province, année, classe et sexe.
@@ -114,13 +160,16 @@ Taux de promotion, de redoublement et d'abandon publiés par la DGESS, par ancie
 | Colonne | Type | Unité | Description |
 |---|---|---|---|
 | `province_pcode_old` | VARCHAR |  | P-code HDX de l'ancienne province (45 provinces, découpage avant 2025) ; clé de jointure des séries DGESS |
-| `annee` | INTEGER | année | Année de début de l'année scolaire (2024 = 2024/25) ; une session du CEP de l'année Y est rangée en Y-1 |
+| `annee` | INTEGER | année | Année de l'annuaire N (fin de la transition N-1 → N) |
+| `annee_debut` | INTEGER | année | Année scolaire de départ de la transition (N-1) |
 | `classe` | VARCHAR |  | Classe du primaire : CP1 à CM2 (CM2 : redoublement seulement, pas de promotion ni d'abandon publiés) |
 | `sexe` | VARCHAR |  | Sexe : G (garçons), F (filles), T (total) |
 | `taux_promotion` | DOUBLE | % | Taux de promotion publié vers la classe supérieure |
 | `taux_redoublement` | DOUBLE | % | Taux de redoublement publié |
 | `taux_abandon` | DOUBLE | % | Taux d'abandon publié (promotion + redoublement + abandon = 100) ; ramené à 0 quand le calcul par flux est négatif |
 | `est_ecrete` | BOOLEAN | booléen | Vrai si le taux d'abandon publié vaut 0 alors que la promotion est connue (valeur probablement écrêtée) |
+| `taux_abandon_recalc` | DOUBLE | % | Abandon reconstitué depuis les effectifs (signé) |
+| `ratio_effectif` | DOUBLE | ratio | Effectif total de la province en N / en N-1 |
 | `source` | VARCHAR |  | Fichier de l'annuaire et localisation (page, ligne) de la valeur |
 
 ## `fct_indicator` (gold (entrepôt))
@@ -129,7 +178,7 @@ Valeurs des indicateurs par unité administrative 2025 et par année ; lue par l
 
 - Grain : 1 ligne = unité administrative × année × indicateur × type de valeur
 - Source : OCHA/HDX, COD-PS population 2023-2024, CC BY-IGO ; WorldPop R2025A, structures par âge et sexe 100 m, CC BY 4.0 ; INSD, annuaires statistiques régionaux 2024 (chapitre éducation) ; DGESS/MEBAPLN, annuaires statistiques du primaire 2017/18 à 2024/25 (CNS 521-526, 529, 530), tableau des taux de promotion, redoublement et abandon
-- Lignes : 24894
+- Lignes : 28714
 
 | Colonne | Type | Unité | Description |
 |---|---|---|---|
@@ -179,10 +228,10 @@ Moyenne par commune des 64 dimensions de l'embedding satellite annuel AlphaEarth
 
 ## `feat_province_annee` (gold (entrepôt))
 
-Table de travail du data scientist : cible, historique et variables de contexte, y compris l'année à prévoir (2025/26).
+Table de travail du data scientist : cible de l'année t, historique t-1 et t-2, offre scolaire, population, contexte et satellite.
 
-- Grain : 1 ligne = ancienne province × année scolaire × sexe (2017 à 2025)
-- Source : DGESS/MEBAPLN, annuaires statistiques du primaire 2017/18 à 2024/25 (CNS 521-526, 529, 530), tableau des taux de promotion, redoublement et abandon ; OCHA/HDX, COD-PS population 2023-2024, CC BY-IGO
+- Grain : 1 ligne = ancienne province × année scolaire (2016 à 2024) × sexe
+- Source : DGESS/MEBAPLN, annuaires statistiques du primaire 2017/18 à 2024/25 (CNS 521-526, 529, 530), tableau des taux de promotion, redoublement et abandon ; INSD, annuaires statistiques régionaux 2024 (chapitre éducation) ; CONASUR / OCHA HDX, situation des personnes déplacées internes par commune (2019 à 2023, Data Pack) ; WorldPop R2025A, structures par âge et sexe 100 m, CC BY 4.0 ; Google DeepMind / Earth Engine, Satellite Embedding V1 annuel (AlphaEarth)
 - Lignes : 1215
 
 | Colonne | Type | Unité | Description |
@@ -190,33 +239,47 @@ Table de travail du data scientist : cible, historique et variables de contexte,
 | `province_pcode_old` | VARCHAR |  | Clé : P-code HDX de l'ancienne province (45) |
 | `province_nom` | VARCHAR |  | Nom de l'ancienne province |
 | `region13_pcode` | VARCHAR |  | P-code de l'ancienne région (13 régions) |
-| `region17_pcodes` | VARCHAR |  | P-code(s) de la ou des régions 2025 (17 régions) qui couvrent la province, séparés par des virgules |
+| `region17_pcodes` | VARCHAR |  | Région(s) 2025 de la province (plusieurs pour une province scindée) |
 | `est_scindee` | BOOLEAN | booléen | Vrai si la province a été scindée en 2025 (Soum, Tapoa) |
-| `annee` | BIGINT | année | Année de début de l'année scolaire (2017 à 2025) |
+| `annee` | BIGINT | année | Année scolaire t (début) pendant laquelle les élèves abandonnent |
 | `sexe` | VARCHAR |  | Sexe : G (garçons), F (filles), T (total) |
-| `y_abandon` | DOUBLE | % | Cible : taux d'abandon publié du cycle CP1-CM1 de l'année ; vide pour 2025 (année à prévoir) |
-| `y_abandon_recalcule` | DOUBLE | % | Taux d'abandon signé reconstitué par la méthode des cohortes (vide en v0) |
-| `part_classes_ecretees` | DOUBLE | proportion 0-1 | Part des classes de l'année dont l'abandon publié vaut 0 |
-| `abandon_lag1` | DOUBLE | % | Taux d'abandon du cycle de l'année t-1 |
-| `abandon_lag2` | DOUBLE | % | Taux d'abandon du cycle de l'année t-2 |
-| `redoublement_lag1` | DOUBLE | % | Taux de redoublement du cycle de l'année t-1 |
-| `part_ecretees_lag1` | DOUBLE | proportion 0-1 | Part des classes écrêtées de l'année t-1 |
-| `promotion_cm1_lag1` | DOUBLE | % | Taux de promotion du CM1 de l'année t-1 |
+| `y_abandon` | DOUBLE | % | Cible : abandon publié du cycle CP1-CM1 pendant l'année t (annuaire t+1), pondéré par les élèves |
+| `y_abandon_recalcule` | DOUBLE | % | Même taux reconstitué depuis les effectifs (signé) ; vide si l'effectif de la province varie de plus d'un facteur 2 |
+| `abandon_lag1` | DOUBLE | % | Abandon du cycle pendant l'année t-1 |
+| `abandon_lag2` | DOUBLE | % | Abandon du cycle pendant l'année t-2 |
+| `abandon_recalcule_lag1` | DOUBLE | % | Abandon reconstitué pendant l'année t-1 |
+| `redoublement_lag1` | DOUBLE | % | Redoublement du cycle pendant l'année t-1 |
+| `part_ecretees_lag1` | DOUBLE | part (0-1) | Part des classes dont l'abandon publié a été ramené à 0 en t-1 |
+| `promotion_cm1_lag1` | DOUBLE | % | Taux de promotion du CM1 en t-1 |
+| `ratio_effectif_lag1` | DOUBLE | ratio | Effectif de la province en t divisé par celui de t-1 (fermetures ou réouvertures) |
+| `eleves` | HUGEINT | élèves | Élèves du primaire à la rentrée de t (du sexe de la ligne) |
+| `eleves_par_maitre` | DOUBLE | élèves/enseignant | Élèves par enseignant à la rentrée de t |
+| `eleves_par_salle` | DOUBLE | élèves/salle | Élèves par salle de classe à la rentrée de t |
+| `ecoles` | BIGINT | écoles | Écoles primaires à la rentrée de t |
 | `pop_5_14` | DOUBLE | habitants | Population de 5 à 14 ans de la province pour le sexe de la ligne (COD-PS) |
-| `eleves_par_maitre` | DOUBLE | élèves/enseignant | Élèves par enseignant (vide en v0, à compléter) |
-| `eleves_par_salle` | DOUBLE | élèves/salle | Élèves par salle de classe (vide en v0, à compléter) |
-| `ecoles_fermees` | DOUBLE | écoles | Écoles fermées pour insécurité au dernier relevé avant la rentrée (vide en v0) |
-| `pdi` | DOUBLE | personnes | Personnes déplacées internes (vide en v0) |
-| `pauvrete` | DOUBLE | % | Incidence de la pauvreté (vide en v0) |
-| `split` | VARCHAR |  | Jeu de données : train (années ≤ 2023), test (2024), predict (2025) |
+| `ecoles_fermees` | DOUBLE | écoles | Écoles primaires fermées pour insécurité (année civile t) ; vide = non publié |
+| `part_ecoles_fermees` | DOUBLE | % | Écoles fermées / écoles de la province |
+| `pdi` | DOUBLE | personnes | Personnes déplacées internes, dernière situation au plus tard le 31 octobre de t |
+| `pdi_enfants` | DOUBLE | enfants | Enfants déplacés (définition CONASUR), même date |
+| `pdi_pour_1000_enfants_5_14` | DOUBLE | ‰ | Déplacés pour 1 000 enfants de 5 à 14 ans |
+| `pauvrete` | DOUBLE | % | Incidence de la pauvreté 2019 (province, sinon région) |
+| `ae_pc1` | DOUBLE | sans unité | Composante 1 de l'ACP des embeddings satellite (image de l'année t-1 pour la table de travail) |
+| `ae_pc2` | DOUBLE | sans unité | Composante 2 de l'ACP des embeddings satellite (image de l'année t-1 pour la table de travail) |
+| `ae_pc3` | DOUBLE | sans unité | Composante 3 de l'ACP des embeddings satellite (image de l'année t-1 pour la table de travail) |
+| `ae_pc4` | DOUBLE | sans unité | Composante 4 de l'ACP des embeddings satellite (image de l'année t-1 pour la table de travail) |
+| `ae_pc5` | DOUBLE | sans unité | Composante 5 de l'ACP des embeddings satellite (image de l'année t-1 pour la table de travail) |
+| `ae_pc6` | DOUBLE | sans unité | Composante 6 de l'ACP des embeddings satellite (image de l'année t-1 pour la table de travail) |
+| `ae_pc7` | DOUBLE | sans unité | Composante 7 de l'ACP des embeddings satellite (image de l'année t-1 pour la table de travail) |
+| `ae_pc8` | DOUBLE | sans unité | Composante 8 de l'ACP des embeddings satellite (image de l'année t-1 pour la table de travail) |
+| `split` | VARCHAR |  | Jeu de données : train (années ≤ 2022), test (2023), predict (2024) |
 | `label_disponible` | BOOLEAN | booléen | Vrai si la cible y_abandon est connue |
 | `version_table` | VARCHAR |  | Version du contrat de la table (v0, v1...) |
 
 ## `mart_abandon_province` (gold (entrepôt))
 
-Taux d'abandon et de redoublement du cycle CP1-CM1 par ancienne province : cible du modèle.
+Abandon et redoublement du cycle CP1-CM1 pendant l'année t, pondérés par les élèves de chaque classe : cible du modèle.
 
-- Grain : 1 ligne = ancienne province × année scolaire × sexe
+- Grain : 1 ligne = ancienne province × année scolaire (pendant laquelle les élèves abandonnent) × sexe
 - Source : DGESS/MEBAPLN, annuaires statistiques du primaire 2017/18 à 2024/25 (CNS 521-526, 529, 530), tableau des taux de promotion, redoublement et abandon
 - Lignes : 1080
 
@@ -225,11 +288,14 @@ Taux d'abandon et de redoublement du cycle CP1-CM1 par ancienne province : cible
 | `province_pcode_old` | VARCHAR |  | P-code HDX de l'ancienne province (45 provinces, découpage avant 2025) ; clé de jointure des séries DGESS |
 | `annee` | INTEGER | année | Année de début de l'année scolaire (2024 = 2024/25) ; une session du CEP de l'année Y est rangée en Y-1 |
 | `sexe` | VARCHAR |  | Sexe : G (garçons), F (filles), T (total) |
-| `abandon_cycle` | DOUBLE | % | Taux d'abandon du cycle CP1-CM1 : moyenne des taux publiés des 5 classes (v0 non pondérée) |
+| `abandon_cycle` | DOUBLE | % | Abandon CP1-CM1 pondéré par les élèves de chaque classe |
+| `abandon_cycle_simple` | DOUBLE | % | Abandon CP1-CM1, moyenne simple des classes |
 | `redoublement_cycle` | DOUBLE | % | Taux de redoublement du cycle CP1-CM1 : moyenne des 5 classes |
+| `abandon_cycle_recalcule` | DOUBLE | % | Abandon reconstitué pondéré (vide si l'effectif varie de plus d'un facteur 2) |
 | `part_classes_ecretees` | DOUBLE | proportion 0-1 | Part des 5 classes dont le taux d'abandon publié vaut 0 (écrêté) |
 | `promotion_cm1` | DOUBLE | % | Taux de promotion du CM1 vers le CM2 |
-| `methode` | VARCHAR |  | Méthode de calcul du taux du cycle (moyenne_simple_cp1_cm1 en v0) |
+| `ratio_effectif` | DOUBLE | ratio | Variation d'effectif de la province sur la transition |
+| `methode` | VARCHAR |  | pondere_effectifs ou moyenne_simple (effectifs manquants) |
 
 ## `admin_commune` (silver)
 
@@ -311,6 +377,27 @@ Embedding satellite AlphaEarth moyenné par commune.
 | `year` | BIGINT | année | Année de l'image satellite |
 | `A00` à `A63` | DOUBLE | sans unité | Les 64 dimensions de l'embedding AlphaEarth, moyennes sur la commune |
 
+## `alphaearth_province_pca` (silver)
+
+Embeddings satellite résumés par ancienne province : 8 composantes d'une ACP apprise sur les années d'entraînement seulement.
+
+- Grain : 1 ligne = ancienne province × année civile de l'image
+- Source : Google DeepMind / Earth Engine, Satellite Embedding V1 annuel (AlphaEarth)
+- Lignes : 405
+
+| Colonne | Type | Unité | Description |
+|---|---|---|---|
+| `province_pcode_old` | VARCHAR |  | P-code HDX de l'ancienne province (45 provinces, découpage avant 2025) ; clé de jointure des séries DGESS |
+| `annee` | BIGINT | année | Année civile de l'image satellite |
+| `ae_pc1` | DOUBLE | sans unité | Composante 1 de l'ACP des embeddings satellite |
+| `ae_pc2` | DOUBLE | sans unité | Composante 2 de l'ACP des embeddings satellite |
+| `ae_pc3` | DOUBLE | sans unité | Composante 3 de l'ACP des embeddings satellite |
+| `ae_pc4` | DOUBLE | sans unité | Composante 4 de l'ACP des embeddings satellite |
+| `ae_pc5` | DOUBLE | sans unité | Composante 5 de l'ACP des embeddings satellite |
+| `ae_pc6` | DOUBLE | sans unité | Composante 6 de l'ACP des embeddings satellite |
+| `ae_pc7` | DOUBLE | sans unité | Composante 7 de l'ACP des embeddings satellite |
+| `ae_pc8` | DOUBLE | sans unité | Composante 8 de l'ACP des embeddings satellite |
+
 ## `contexte_province` (silver)
 
 Variables de contexte par province ou région (pauvreté, mariage précoce...) lues dans les profils de pauvreté INSD et l'EDS 2021.
@@ -358,7 +445,7 @@ Effectifs, redoublants, écoles, salles, groupes pédagogiques et enseignants lu
 
 - Grain : 1 ligne = niveau (national, région ou province) × unité × année × classe × sexe
 - Source : DGESS/MEBAPLN, annuaires statistiques du primaire 2017/18 à 2024/25 (CNS 521-526, 529, 530)
-- Lignes : 9891
+- Lignes : 10836
 
 | Colonne | Type | Unité | Description |
 |---|---|---|---|
@@ -417,6 +504,26 @@ Mêmes taux que dgess_flux, lus directement dans les PDF des annuaires DGESS (le
 | `source` | VARCHAR |  | Localisation de la valeur dans le fichier d'origine (fichier:page:ligne ou feuille!cellule) |
 | `est_ecrete` | BOOLEAN | booléen | Vrai si le taux d'abandon publié vaut 0 alors que la promotion est connue (valeur probablement écrêtée) |
 
+## `dgess_flux_recalcule` (silver)
+
+Taux de promotion, redoublement et abandon reconstitués à partir des effectifs et redoublants (méthode UNESCO), non écrêtés.
+
+- Grain : 1 ligne = ancienne province × transition (annee_depart → annee) × classe × sexe
+- Source : DGESS/MEBAPLN, annuaires statistiques du primaire 2017/18 à 2024/25 (CNS 521-526, 529, 530)
+- Lignes : 6435
+
+| Colonne | Type | Unité | Description |
+|---|---|---|---|
+| `pcode_old` | VARCHAR |  | P-code de l'unité dans l'ancien découpage |
+| `annee` | BIGINT | année | Année de fin de la transition (même convention que l'annuaire) |
+| `annee_depart` | BIGINT | année | Année de départ de la transition |
+| `classe` | VARCHAR |  | Classe du primaire : CP1, CP2, CE1, CE2, CM1, CM2 (ENSEMBLE si toutes classes) |
+| `sexe` | VARCHAR |  | Sexe : G (garçons), F (filles), T (total) |
+| `taux_promotion_recalc` | DOUBLE | % | Promotion reconstituée |
+| `taux_redoublement_recalc` | DOUBLE | % | Redoublement reconstitué |
+| `taux_abandon_recalc` | DOUBLE | % | Abandon reconstitué, signé |
+| `ratio_effectif` | DOUBLE | ratio | Effectif total de la province à l'arrivée / au départ |
+
 ## `dgess_region` (silver)
 
 Fichier principal DGESS en format long, notes cachées retirées.
@@ -436,6 +543,32 @@ Fichier principal DGESS en format long, notes cachées retirées.
 | `classe` | VARCHAR |  | Classe du primaire : CP1, CP2, CE1, CE2, CM1, CM2 (ENSEMBLE si toutes classes) |
 | `value` | DOUBLE | selon l'indicateur | Valeur de l'indicateur |
 | `source` | VARCHAR |  | Localisation de la valeur dans le fichier d'origine (fichier:page:ligne ou feuille!cellule) |
+
+## `esu_fermetures` (silver)
+
+Écoles fermées et rouvertes, élèves et enseignants affectés, lus dans les rapports mensuels ESU (texte ou OCR contrôlé).
+
+- Grain : 1 ligne = rapport × niveau × unité × ordre d'enseignement × indicateur
+- Source : ST-ESU / MEBAPLN, rapports statistiques mensuels de l'éducation en situation d'urgence (nov. 2021 à fév. 2026, Data Pack)
+- Lignes : 5519
+
+| Colonne | Type | Unité | Description |
+|---|---|---|---|
+| `date_rapport` | TIMESTAMP | date | Date de situation du rapport |
+| `annee_scolaire` | BIGINT | année | Année scolaire (début) du rapport |
+| `regime` | VARCHAR |  | stock (situation cumulée) ou mois (variation du mois) |
+| `level` | VARCHAR |  | national, region, province ou region17 (rapports 2026) |
+| `pcode_old` | VARCHAR |  | P-code de l'unité dans l'ancien découpage |
+| `pcode_2025` | VARCHAR |  | P-code 2025 (rapports 2026) |
+| `region_pcode_old` | VARCHAR |  | Ancienne région de la ligne |
+| `ordre_enseignement` | VARCHAR |  | Préscolaire, primaire, post-primaire, secondaire ou total |
+| `indicator` | VARCHAR |  | ecoles_fermees, eleves_affectes, enseignants_affectes, ecoles_rouvertes... |
+| `value` | DOUBLE | selon l'indicateur | Valeur imprimée |
+| `source` | VARCHAR |  | Localisation de la valeur dans le fichier d'origine (fichier:page:ligne ou feuille!cellule) |
+| `methode` | VARCHAR |  | texte (PDF lisible) ou OCR (CSV du Data Pack, contrôlé) |
+| `origine` | VARCHAR |  | tableau ou phrase du rapport |
+| `controle_ok` | BOOLEAN | booléen | Vrai si les sommes (provinces, régions, national, F+G=T) concordent ; vide si rien à comparer |
+| `nom_lu` | VARCHAR |  | Libellé tel qu'imprimé |
 
 ## `insd_education_commune` (silver)
 
@@ -506,6 +639,25 @@ Valeurs brutes lues dans le chapitre éducation des annuaires INSD, avant rattac
 | `source_file` | VARCHAR |  | Fichier PDF d'origine |
 | `page` | BIGINT |  | Page du PDF d'origine |
 | `table_title` | VARCHAR |  | Titre du tableau lu dans le PDF |
+
+## `pdi_commune` (silver)
+
+Personnes déplacées internes et enfants déplacés par commune d'accueil et date de situation.
+
+- Grain : 1 ligne = commune 2025 × date de situation
+- Source : CONASUR / OCHA HDX, situation des personnes déplacées internes par commune (2019 à 2023, Data Pack)
+- Lignes : 9987
+
+| Colonne | Type | Unité | Description |
+|---|---|---|---|
+| `commune_pcode` | VARCHAR |  | P-code de la commune 2025 |
+| `commune_pcode_old` | VARCHAR |  | P-code de la commune dans l'ancien découpage |
+| `date_situation` | TIMESTAMP | date | Date de la situation CONASUR |
+| `pdi_total` | DOUBLE | personnes | Personnes déplacées internes accueillies |
+| `pdi_enfants` | DOUBLE | enfants | Enfants déplacés (colonne CONASUR « Total Enfants ») |
+| `source` | VARCHAR |  | Localisation de la valeur dans le fichier d'origine (fichier:page:ligne ou feuille!cellule) |
+| `source_enfants` | VARCHAR |  | Fichier d'où vient le nombre d'enfants s'il diffère de la source principale |
+| `enfants_definition` | VARCHAR |  | Définition des enfants selon CONASUR |
 
 ## `population_province_old` (silver)
 

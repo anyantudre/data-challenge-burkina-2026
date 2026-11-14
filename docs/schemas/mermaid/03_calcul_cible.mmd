@@ -1,0 +1,25 @@
+---
+title: Comment la cible du modèle est construite
+---
+flowchart TD
+    A["Annuaire DGESS de l'année N<br/>taux par province × classe × sexe"] --> B{"Quelle transition ?<br/>vérifié sur les effectifs :<br/>97,8 % de concordance"}
+    B -->|"N-1 → N"| C["Abandon pendant l'année scolaire N-1<br/>(promotion + redoublement + abandon = 100)"]
+    D["Effectifs par classe à la rentrée N-1<br/>(même annuaire, tableau III.3)"] --> E
+    C --> E["Taux du cycle CP1-CM1<br/>moyenne pondérée par les élèves de chaque classe"]
+    E --> F["mart_abandon_province<br/>annee = t = année des abandons"]
+    F --> G["feat_province_annee, ligne t<br/>y_abandon = abandon pendant t"]
+    F -->|"t-1, t-2"| H["Variables connues à la rentrée de t<br/>abandon passé, élèves par maître,<br/>déplacés au 31 octobre, satellite de t-1"]
+    H --> G
+    G --> I{"split"}
+    I -->|"t ≤ 2022"| J[train]
+    I -->|"t = 2023"| K["test<br/>(annuaire 2024/25)"]
+    I -->|"t = 2024"| L["à prévoir<br/>abandon pendant 2024/25"]
+
+    R["Effectifs N-1 et N + redoublants N<br/>méthode des cohortes reconstituées"] -.->|"contrôle, valeur signée"| E
+
+    classDef src fill:#fff4e6,stroke:#e8590c,color:#1e1e1e
+    classDef step fill:#f8f0fc,stroke:#9c36b5,color:#1e1e1e
+    classDef out fill:#ebfbee,stroke:#2f9e44,color:#1e1e1e
+    class A,D,R src
+    class B,C,E,H,I step
+    class F,G,J,K,L out

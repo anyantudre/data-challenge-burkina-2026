@@ -5,3 +5,4 @@ group by level
 having (level = 'region' and n <> 17)
     or (level = 'province' and n <> 47)
     or (level = 'commune' and n <> 351)
+    or (level = 'region13' and n <> 13)

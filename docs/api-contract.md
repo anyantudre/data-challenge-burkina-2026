@@ -42,3 +42,20 @@ Card for one unit: identity, parents, and every indicator series available for i
   "series": {"pop_density": [{"year": 2024, "value": 41.2, "lo": null, "hi": null, "kind": "observed"}]}
 }
 ```
+
+## v1 additions (14 Nov 2026)
+
+### Level `region13`
+The 13 former regions (before the August 2025 reform). Their HDX codes overlap with the 2025 region codes (BF47 is a former AND a new region), so the API prefixes them: `pcode` = `R13_BF13`, `R13_BF46` ... `R13_BF57`.
+- `GET /geo/region13`: GeoJSON of the 13 former regions (dissolved from the communes).
+- `GET /indicators/{id}/values?level=region13`: values of the official DGESS file (main Excel),
+  which is published in the 13 former regions (enrolment, TBA, TBS, completion rate, CEP, parity
+  indices, schools), plus dropout and repetition rebuilt from the provinces.
+- `GET /indicators` lists `region13` in `levels` for those indicators.
+- `GET /units/{pcode}` works for a former region code; `level` is `region13`.
+
+### Unit card extras
+`GET /units/{pcode}` also returns, when available:
+- `"audio": {"lang": "mos", "url": "/audio/BF6201.mp3", "text_fr": "...", "text_mos": "..."}`
+  (static file served by the API under `/audio/`); absent when no audio exists yet.
+- `"fiche": {"risk_class": "élevé", "rank": 7, "n": 47}` for provinces once forecasts exist; absent before.

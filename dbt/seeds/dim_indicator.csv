@@ -5,23 +5,35 @@ density_5_14,Densité des 5 à 14 ans,hab./km²,"COD-PS 2023-2024 et COD-AB v03,
 wp_pop_5_14,Population de 5 à 14 ans (WorldPop),habitants,"WorldPop R2025A, 100 m",false,Somme des grilles 5-9 et 10-14 ans par commune
 wp_share_girls_5_14,Part des filles parmi les 5 à 14 ans (WorldPop),%,"WorldPop R2025A, 100 m",false,Filles de 5-14 ans / population de 5-14 ans
 wp_density_5_14,Densité des 5 à 14 ans (WorldPop),hab./km²,"WorldPop R2025A et COD-AB v03",false,Population de 5-14 ans / surface officielle
-effectif_primaire,Élèves inscrits au primaire,élèves,"INSD, annuaires régionaux 2024",false,Effectif total du primaire (année scolaire commençant l'année indiquée)
+effectif_primaire,Élèves inscrits au primaire,élèves,"DGESS, fichier principal (13 régions) ; INSD, annuaires régionaux 2024 (provinces, communes)",false,Effectif total du primaire (année scolaire commençant l'année indiquée)
 part_filles_primaire,Part des filles parmi les élèves du primaire,%,"INSD, annuaires régionaux 2024",false,Filles inscrites / effectif total du primaire
 eleves_par_maitre_primaire,Élèves par enseignant au primaire,élèves/enseignant,"INSD, annuaires régionaux 2024",true,Effectif du primaire / enseignants du primaire
 ecoles_fermees_primaire,Écoles primaires fermées,écoles,"INSD, annuaires régionaux 2024 (rapports ESU)",true,Écoles primaires fermées pour insécurité
-taux_achevement_primaire,Taux d'achèvement du primaire,%,"INSD, annuaires régionaux 2024",false,Taux d'achèvement du primaire
-taux_achevement_primaire_filles,Taux d'achèvement du primaire (filles),%,"INSD, annuaires régionaux 2024",false,Taux d'achèvement du primaire des filles
-taux_achevement_primaire_garcons,Taux d'achèvement du primaire (garçons),%,"INSD, annuaires régionaux 2024",false,Taux d'achèvement du primaire des garçons
-tbs_primaire,Taux brut de scolarisation au primaire,%,"INSD, annuaires régionaux 2024",false,Taux brut de scolarisation au primaire
-tbs_primaire_filles,Taux brut de scolarisation au primaire (filles),%,"INSD, annuaires régionaux 2024",false,TBS primaire des filles
-tbs_primaire_garcons,Taux brut de scolarisation au primaire (garçons),%,"INSD, annuaires régionaux 2024",false,TBS primaire des garçons
-tba_primaire,Taux brut d'admission au primaire,%,"INSD, annuaires régionaux 2024",false,Taux brut d'admission en première année du primaire
-tba_primaire_filles,Taux brut d'admission au primaire (filles),%,"INSD, annuaires régionaux 2024",false,TBA primaire des filles
-tba_primaire_garcons,Taux brut d'admission au primaire (garçons),%,"INSD, annuaires régionaux 2024",false,TBA primaire des garçons
+taux_achevement_primaire,Taux d'achèvement du primaire,%,"DGESS, fichier principal (13 régions) ; INSD, annuaires régionaux 2024 (provinces, communes)",false,Taux d'achèvement du primaire
+taux_achevement_primaire_filles,Taux d'achèvement du primaire (filles),%,"DGESS, fichier principal (13 régions) ; INSD, annuaires régionaux 2024 (provinces, communes)",false,Taux d'achèvement du primaire des filles
+taux_achevement_primaire_garcons,Taux d'achèvement du primaire (garçons),%,"DGESS, fichier principal (13 régions) ; INSD, annuaires régionaux 2024 (provinces, communes)",false,Taux d'achèvement du primaire des garçons
+tbs_primaire,Taux brut de scolarisation au primaire,%,"DGESS, fichier principal (13 régions) ; INSD, annuaires régionaux 2024 (provinces, communes)",false,Taux brut de scolarisation au primaire
+tbs_primaire_filles,Taux brut de scolarisation au primaire (filles),%,"DGESS, fichier principal (13 régions) ; INSD, annuaires régionaux 2024 (provinces, communes)",false,TBS primaire des filles
+tbs_primaire_garcons,Taux brut de scolarisation au primaire (garçons),%,"DGESS, fichier principal (13 régions) ; INSD, annuaires régionaux 2024 (provinces, communes)",false,TBS primaire des garçons
+tba_primaire,Taux brut d'admission au primaire,%,"DGESS, fichier principal (13 régions) ; INSD, annuaires régionaux 2024 (provinces, communes)",false,Taux brut d'admission en première année du primaire
+tba_primaire_filles,Taux brut d'admission au primaire (filles),%,"DGESS, fichier principal (13 régions) ; INSD, annuaires régionaux 2024 (provinces, communes)",false,TBA primaire des filles
+tba_primaire_garcons,Taux brut d'admission au primaire (garçons),%,"DGESS, fichier principal (13 régions) ; INSD, annuaires régionaux 2024 (provinces, communes)",false,TBA primaire des garçons
 taux_achevement_post_primaire,Taux d'achèvement du post-primaire,%,"INSD, annuaires régionaux 2024",false,Taux d'achèvement du post-primaire
 taux_achevement_post_primaire_filles,Taux d'achèvement du post-primaire (filles),%,"INSD, annuaires régionaux 2024",false,Taux d'achèvement du post-primaire des filles
 taux_achevement_post_primaire_garcons,Taux d'achèvement du post-primaire (garçons),%,"INSD, annuaires régionaux 2024",false,Taux d'achèvement du post-primaire des garçons
-abandon_primaire,Taux d'abandon au primaire (CP1 à CM1),%,"DGESS, annuaires statistiques du primaire 2017/18 à 2024/25",true,Moyenne des taux d'abandon publiés de CP1 à CM1 (v0 non pondérée)
-abandon_primaire_filles,Taux d'abandon au primaire (filles),%,"DGESS, annuaires statistiques du primaire 2017/18 à 2024/25",true,Moyenne des taux d'abandon publiés des filles de CP1 à CM1
-abandon_primaire_garcons,Taux d'abandon au primaire (garçons),%,"DGESS, annuaires statistiques du primaire 2017/18 à 2024/25",true,Moyenne des taux d'abandon publiés des garçons de CP1 à CM1
-redoublement_primaire,Taux de redoublement au primaire,%,"DGESS, annuaires statistiques du primaire 2017/18 à 2024/25",true,Moyenne des taux de redoublement publiés de CP1 à CM1
+abandon_primaire,Taux d'abandon au primaire (CP1 à CM1),%,"DGESS, annuaires statistiques du primaire 2017/18 à 2024/25",true,"Abandon pendant l'année scolaire, moyenne des taux publiés de CP1 à CM1 pondérée par les élèves de chaque classe ; régions recalculées depuis les provinces"
+abandon_primaire_filles,Taux d'abandon au primaire (filles),%,"DGESS, annuaires statistiques du primaire 2017/18 à 2024/25",true,"Abandon des filles pendant l'année scolaire, CP1 à CM1, pondéré par les effectifs"
+abandon_primaire_garcons,Taux d'abandon au primaire (garçons),%,"DGESS, annuaires statistiques du primaire 2017/18 à 2024/25",true,"Abandon des garçons pendant l'année scolaire, CP1 à CM1, pondéré par les effectifs"
+redoublement_primaire,Taux de redoublement au primaire,%,"DGESS, annuaires statistiques du primaire 2017/18 à 2024/25",true,"Redoublement, CP1 à CM1, pondéré par les effectifs"
+effectif_primaire_filles,Filles inscrites au primaire,élèves,"DGESS, fichier principal du challenge (régions) ; INSD (communes)",false,Effectif des filles au primaire
+effectif_primaire_garcons,Garçons inscrits au primaire,élèves,"DGESS, fichier principal du challenge (régions) ; INSD (communes)",false,Effectif des garçons au primaire
+nouveaux_inscrits_cp1,Nouveaux inscrits au CP1,élèves,"DGESS, fichier principal du challenge",false,Nouveaux inscrits en première année du primaire
+nouveaux_inscrits_cp1_filles,Nouvelles inscrites au CP1 (filles),élèves,"DGESS, fichier principal du challenge",false,Nouvelles inscrites en première année du primaire
+nouveaux_inscrits_cp1_garcons,Nouveaux inscrits au CP1 (garçons),élèves,"DGESS, fichier principal du challenge",false,Nouveaux inscrits en première année du primaire
+taux_reussite_cep,Taux de réussite au CEP,%,"DGESS, fichier principal du challenge",false,Admis au CEP / présentés (session de fin d'année scolaire)
+taux_reussite_cep_filles,Taux de réussite au CEP (filles),%,"DGESS, fichier principal du challenge",false,Taux de réussite des filles au CEP
+taux_reussite_cep_garcons,Taux de réussite au CEP (garçons),%,"DGESS, fichier principal du challenge",false,Taux de réussite des garçons au CEP
+ips_tba_primaire,Indice de parité du TBA,indice,"DGESS, fichier principal du challenge",false,TBA des filles / TBA des garçons (1 = parité)
+ips_tbs_primaire,Indice de parité du TBS,indice,"DGESS, fichier principal du challenge",false,TBS des filles / TBS des garçons (1 = parité)
+ips_tap_primaire,Indice de parité du taux d'achèvement,indice,"DGESS, fichier principal du challenge",false,Taux d'achèvement des filles / des garçons (1 = parité)
+ecoles_primaire,Écoles primaires,écoles,"DGESS, fichier principal du challenge",false,Nombre d'écoles primaires (public et privé)

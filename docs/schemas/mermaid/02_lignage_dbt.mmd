@@ -1,0 +1,79 @@
+---
+title: Lignage des modèles dbt (silver → staging → intermediate → marts)
+config:
+  layout: elk
+---
+flowchart LR
+    subgraph S["silver · Parquet (Python)"]
+        s_flux[(dgess_flux_pdf)]
+        s_rec[(dgess_flux_recalcule)]
+        s_eff[(dgess_effectifs)]
+        s_reg[(dgess_region)]
+        s_adm[(admin_* · crosswalk)]
+        s_wp[(worldpop_commune)]
+        s_insd[(insd_education_*)]
+        s_ctx[(pdi_commune · contexte_province)]
+        s_ae[(alphaearth_province_pca)]
+    end
+    subgraph G["staging + intermediate (dbt)"]
+        g_flux[stg_dgess_flux]
+        g_rec[stg_dgess_flux_recalcule]
+        g_eff[stg_dgess_effectifs]
+        g_reg[stg_dgess_region]
+        g_adm[stg_admin_commune]
+        g_pop[int_pop_province_old]
+        g_insd[stg_insd_commune]
+        g_ae[stg_alphaearth_province]
+        g_ab[int_abandon_regions]
+    end
+    subgraph M["marts · étoile (dbt)"]
+        d_prov{{dim_province}}
+        d_unit{{dim_unit}}
+        b_br{{bridge_province_2025}}
+        f_flux[fct_flux_scolaire]
+        f_eff[fct_effectifs]
+        f_ctx[fct_contexte]
+        f_reg[fct_region_dgess]
+        m_ab[mart_abandon_province]
+        m_feat[feat_province_annee]
+        m_ind[fct_indicator]
+    end
+    s_flux --> g_flux --> f_flux
+    s_rec --> g_rec --> f_flux
+    s_eff --> g_eff --> f_eff
+    s_reg --> g_reg --> f_reg
+    s_adm --> g_adm --> d_prov & d_unit & b_br
+    s_wp --> g_pop
+    s_wp --> b_br
+    s_insd --> g_insd --> f_ctx
+    s_ctx --> f_ctx
+    s_ae --> g_ae --> m_feat
+    f_flux --> m_ab
+    f_eff --> m_ab
+    m_ab --> g_ab
+    b_br --> g_ab
+    m_ab --> m_feat
+    f_eff --> m_feat
+    f_ctx --> m_feat
+    g_pop --> m_feat
+    d_prov --> m_feat
+    m_ab --> m_ind
+    g_ab --> m_ind
+    f_reg --> m_ind
+    d_unit --> m_ind
+    m_feat -. livraison .-> DS([data scientist])
+    m_ind -. API .-> UI([carte et fiches])
+
+    classDef silver fill:#f1f3f5,stroke:#868e96,color:#1e1e1e
+    classDef stg fill:#f8f0fc,stroke:#9c36b5,color:#1e1e1e
+    classDef dim fill:#e7f5ff,stroke:#1971c2,color:#1e1e1e
+    classDef fact fill:#fff9db,stroke:#c99a06,color:#1e1e1e
+    classDef mart fill:#ebfbee,stroke:#2f9e44,color:#1e1e1e
+    class s_flux,s_rec,s_eff,s_reg,s_adm,s_wp,s_insd,s_ctx,s_ae silver
+    class g_flux,g_rec,g_eff,g_reg,g_adm,g_pop,g_insd,g_ae,g_ab stg
+    class d_prov,d_unit,b_br dim
+    class f_flux,f_eff,f_ctx,f_reg fact
+    class m_ab,m_feat,m_ind mart
+    style S fill:#fafafa,stroke:#ced4da
+    style G fill:#fdfaff,stroke:#d0bfff
+    style M fill:#fbfffb,stroke:#b2f2bb

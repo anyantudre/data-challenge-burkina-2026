@@ -63,6 +63,17 @@ def run() -> dict[str, int]:
         web.to_file(GOLD / "geo" / f"{name}.geojson", driver="GeoJSON", COORDINATE_PRECISION=4)
         counts[name] = len(gdf)
 
+    # The 13 former regions (before the 2025 reform), dissolved from the communes, which the
+    # reform did not change. Codes are prefixed: they collide with the 2025 region codes.
+    reg_names = frames[1].drop(columns="geometry").drop_duplicates("pcode_old").set_index("pcode_old")["name_old"]
+    com = frames[3][["pcode_old", "geometry"]].copy()
+    com["region_old"] = com["pcode_old"].str[:4]
+    r13 = com.dissolve(by="region_old").reset_index()
+    r13 = r13.assign(pcode="R13_" + r13["region_old"], name=r13["region_old"].map(reg_names))[["pcode", "name", "geometry"]]
+    r13["geometry"] = r13.geometry.simplify(WEB_TOLERANCE[1], preserve_topology=True)
+    r13.to_file(GOLD / "geo" / "region13.geojson", driver="GeoJSON", COORDINATE_PRECISION=4)
+    counts["region13"] = len(r13)
+
     # Crosswalk: each commune with its new and former region / province codes.
     communes = frames[3].drop(columns="geometry")
     provinces = frames[2].drop(columns="geometry")[["pcode", "pcode_old", "name_old"]]

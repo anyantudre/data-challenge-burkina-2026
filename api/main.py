@@ -12,13 +12,16 @@ import duckdb
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.staticfiles import StaticFiles
 
 ROOT = Path(__file__).resolve().parents[1]
 WAREHOUSE = Path(os.environ.get("WAREHOUSE_PATH", ROOT / "data" / "warehouse.duckdb"))
 GEO_DIR = Path(os.environ.get("GEO_DIR", ROOT / "data" / "gold" / "geo"))
+# Audio fiches in Mooré: <pcode>.json (texts, file name) + the audio file, both generated.
+AUDIO_DIR = Path(os.environ.get("AUDIO_DIR", ROOT / "data" / "gold" / "audio"))
 VERSION = "0.1.0"
 
-Level = Literal["region", "province", "commune"]
+Level = Literal["region", "province", "commune", "region13"]
 
 app = FastAPI(title="Décrochage scolaire, Burkina Faso", version=VERSION)
 app.add_middleware(GZipMiddleware, minimum_size=1024)
@@ -28,6 +31,8 @@ app.add_middleware(
     allow_methods=["GET"],
     allow_headers=["*"],
 )
+AUDIO_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/audio", StaticFiles(directory=AUDIO_DIR), name="audio")
 
 
 def _query(sql: str, params: list | None = None) -> list[dict]:
@@ -39,7 +44,7 @@ def _query(sql: str, params: list | None = None) -> list[dict]:
         return [dict(zip(cols, row)) for row in cur.fetchall()]
 
 
-@lru_cache(maxsize=3)
+@lru_cache(maxsize=4)
 def _geojson(level: str) -> dict:
     return json.loads((GEO_DIR / f"{level}.geojson").read_text(encoding="utf-8"))
 
@@ -109,7 +114,7 @@ def unit(pcode: str) -> dict:
     ):
         series.setdefault(r.pop("indicator_id"), []).append(r)
 
-    return {
+    card = {
         "pcode": u["pcode"],
         "name": u["name"],
         "level": u["level"],
@@ -117,3 +122,10 @@ def unit(pcode: str) -> dict:
         "former": {"region": u["former_region_name"], "province": u["former_province_name"]},
         "series": series,
     }
+    meta = AUDIO_DIR / f"{pcode}.json"
+    if meta.exists():
+        a = json.loads(meta.read_text(encoding="utf-8"))
+        if (AUDIO_DIR / a["file"]).exists():
+            card["audio"] = {"lang": a.get("lang", "mos"), "url": f"/audio/{a['file']}",
+                             "text_fr": a.get("text_fr"), "text_mos": a.get("text_mos")}
+    return card

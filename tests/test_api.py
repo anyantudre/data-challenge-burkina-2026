@@ -51,3 +51,15 @@ def test_unit_card():
 
 def test_bad_level_is_422():
     assert client.get("/geo/village").status_code == 422
+
+
+def test_region13_level():
+    if not (GEO_DIR / "region13.geojson").exists():
+        pytest.skip("region13 geojson not built")
+    fc = client.get("/geo/region13").json()
+    assert len(fc["features"]) == 13
+    assert all(f["properties"]["pcode"].startswith("R13_") for f in fc["features"])
+    body = client.get("/indicators/tbs_primaire/values", params={"level": "region13"}).json()
+    assert {r["pcode"] for r in body["rows"]} <= {f["properties"]["pcode"] for f in fc["features"]}
+    card = client.get("/units/R13_BF46").json()
+    assert card["level"] == "region13" and "abandon_primaire" in card["series"]

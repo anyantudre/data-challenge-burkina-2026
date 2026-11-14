@@ -1,7 +1,7 @@
 PY ?= .venv/Scripts/python
 DBT ?= ../.venv/Scripts/dbt
 
-.PHONY: setup ingest transform build test api web clean livraison
+.PHONY: setup ingest features transform build test api web clean livraison
 
 setup:
 	python -m venv .venv
@@ -22,10 +22,13 @@ ingest:            ## bronze -> silver
 	$(PY) -m pipeline.ingest.pdi
 	$(PY) -m pipeline.ingest.contexte_regional
 
+features:          ## derived features (AlphaEarth PCA fitted on training years)
+	$(PY) -m pipeline.features.alphaearth_pca
+
 transform:         ## silver -> gold (dbt models + tests)
 	cd dbt && $(DBT) build --profiles-dir .
 
-build: ingest transform
+build: ingest features transform
 
 test:
 	$(PY) -m pytest -q tests

@@ -1,0 +1,123 @@
+---
+title: Schéma en étoile de l'entrepôt (couche gold)
+config:
+  layout: elk
+---
+erDiagram
+    direction LR
+
+    dim_province["dim_province · 45 anciennes provinces"] {
+        varchar province_pcode_old PK "clé stable des séries DGESS"
+        varchar province_nom
+        varchar region13_pcode "région avant 2025"
+        varchar region17_pcodes "région(s) 2025"
+        bool est_scindee "Soum, Tapoa"
+    }
+    bridge_province_2025["bridge_province_2025 · 45 → 47"] {
+        varchar province_pcode_old FK
+        varchar province_pcode "province 2025"
+        double poids "part des 5-14 ans"
+    }
+    dim_annee_scolaire["dim_annee_scolaire"] {
+        int annee PK "année de début"
+        varchar libelle "2024/25"
+        int session_cep
+    }
+    dim_unit["dim_unit · 17 rég., 47 prov., 351 com., 13 anciennes rég."] {
+        varchar pcode PK
+        varchar level "region, province, commune, region13"
+        varchar name
+        varchar former_region_name
+    }
+    dim_indicator["dim_indicator · 50 indicateurs"] {
+        varchar indicator_id PK
+        varchar label
+        varchar unit
+        varchar source
+    }
+
+    fct_flux_scolaire["fct_flux_scolaire · taux publiés"] {
+        varchar province_pcode_old FK
+        int annee FK "annuaire N = transition N-1 → N"
+        varchar classe "CP1 … CM2"
+        varchar sexe "G, F, T"
+        double taux_promotion
+        double taux_redoublement
+        double taux_abandon "ramené à 0 si négatif"
+        double taux_abandon_recalc "reconstitué, signé"
+    }
+    fct_effectifs["fct_effectifs"] {
+        varchar province_pcode_old FK
+        int annee FK
+        varchar classe
+        varchar sexe
+        int eleves
+        int redoublants
+        int enseignants "lignes ENSEMBLE × T"
+        int salles
+    }
+    fct_contexte["fct_contexte"] {
+        varchar province_pcode_old FK
+        int annee FK
+        varchar indicator_id "écoles fermées, PDI, pauvreté"
+        double value
+    }
+    fct_region_dgess["fct_region_dgess · fichier principal"] {
+        varchar region_pcode_old "13 régions + national"
+        int annee FK
+        varchar indicator_id FK
+        varchar sexe
+        double value
+    }
+    mart_abandon_province["mart_abandon_province · cible"] {
+        varchar province_pcode_old FK
+        int annee FK "année des abandons"
+        varchar sexe
+        double abandon_cycle "CP1-CM1 pondéré"
+        double abandon_cycle_recalcule
+        double redoublement_cycle
+    }
+    feat_province_annee["feat_province_annee · table du modèle"] {
+        varchar province_pcode_old FK
+        int annee FK
+        varchar sexe
+        double y_abandon "cible de t"
+        double abandon_lag1 "t-1"
+        double eleves_par_maitre
+        double pdi_pour_1000_enfants_5_14
+        double ae_pc1 "satellite, ACP"
+        varchar split "train, test, predict"
+    }
+    fct_indicator["fct_indicator · lu par l'API"] {
+        varchar pcode FK
+        int year FK
+        varchar indicator_id FK
+        double value
+        double lo "intervalle de prévision"
+        double hi
+        varchar kind "observed, forecast"
+    }
+
+    dim_province ||--o{ bridge_province_2025 : "répartie en"
+    dim_province ||--o{ fct_flux_scolaire : ""
+    dim_province ||--o{ fct_effectifs : ""
+    dim_province ||--o{ fct_contexte : ""
+    dim_province ||--o{ mart_abandon_province : ""
+    dim_province ||--o{ feat_province_annee : ""
+    dim_annee_scolaire ||--o{ fct_flux_scolaire : ""
+    dim_annee_scolaire ||--o{ fct_region_dgess : ""
+    dim_indicator ||--o{ fct_region_dgess : ""
+    dim_indicator ||--o{ fct_indicator : ""
+    dim_unit ||--o{ fct_indicator : ""
+    fct_flux_scolaire ||..o{ mart_abandon_province : "agrégé"
+    fct_effectifs ||..o{ mart_abandon_province : "pondère"
+    mart_abandon_province ||..o{ feat_province_annee : "cible et retards"
+    fct_contexte ||..o{ feat_province_annee : "contexte"
+    mart_abandon_province ||..o{ fct_indicator : "carte"
+
+    classDef dim fill:#e7f5ff,stroke:#1971c2,color:#1e1e1e
+    classDef fact fill:#fff9db,stroke:#c99a06,color:#1e1e1e
+    classDef mart fill:#ebfbee,stroke:#2f9e44,color:#1e1e1e
+    class dim_province,dim_annee_scolaire,dim_unit,dim_indicator,bridge_province_2025 dim
+    class fct_flux_scolaire,fct_effectifs,fct_contexte,fct_region_dgess fact
+    class mart_abandon_province,feat_province_annee,fct_indicator mart
