@@ -226,8 +226,11 @@ export default function Atlas() {
     () => (year != null ? rowsByYear.get(year) : undefined) ?? new Map<string, ValueRow>(),
     [rowsByYear, year],
   );
-  // School year after the last observed one: the model's forecast slot (empty until it delivers).
-  const forecastYear = lastObserved != null ? lastObserved + 1 : null;
+  // The model forecasts the primary dropout rate per province only: the forecast slot (school
+  // year after the last observed one) exists for those views, empty until the model delivers.
+  const forecastable = !!indicator?.id.startsWith("abandon_primaire") && level === "province";
+  const forecastYear = forecastable && lastObserved != null ? lastObserved + 1 : null;
+  const forecastReady = forecastYear != null && forecastYears.has(forecastYear);
 
   const units = useMemo(
     () =>
@@ -322,9 +325,11 @@ export default function Atlas() {
               type="button"
               className={s.fold}
               onClick={toggleLeft}
-              aria-expanded={leftOpen}
+              aria-expanded={isNarrowView ? settingsOpen : leftOpen}
               aria-controls="left-content"
-              aria-label={leftOpen ? "Replier les réglages" : "Ouvrir les réglages"}
+              aria-label={
+                (isNarrowView ? settingsOpen : leftOpen) ? "Replier les réglages" : "Ouvrir les réglages"
+              }
             >
               <span aria-hidden="true" className={s.foldIcon} />
             </button>
@@ -353,7 +358,13 @@ export default function Atlas() {
             />
             <div className={s.block}>
               <h3 className={s.blockTitle}>Légende</h3>
-              <Legend indicator={indicator} classes={classes} hasEstimated={hasEstimated} />
+              <Legend
+                indicator={indicator}
+                classes={classes}
+                hasEstimated={hasEstimated}
+                forecastYear={forecastYear}
+                forecastReady={forecastReady}
+              />
             </div>
             <div className={s.block}>
               <label className={s.blockTitle} htmlFor="unit-picker">

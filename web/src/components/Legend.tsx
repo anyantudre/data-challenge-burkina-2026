@@ -73,7 +73,8 @@ export default function Legend({ indicator, classes, hasEstimated, forecastYear,
   const phrase = indicator ? unitPhrase(indicator.unit, indicator.label) : null;
   const rows = classes ? classRows(classes) : null;
   const lastYear = indicator?.years.length ? Math.max(...indicator.years) : null;
-  const fcYear = forecastYear ?? (lastYear != null ? lastYear + 1 : null);
+  // null = no forecast for this view (the model only covers some indicators and levels).
+  const fcYear = forecastYear === undefined ? (lastYear != null ? lastYear + 1 : null) : forecastYear;
 
   return (
     <div className={s.legend}>
