@@ -46,6 +46,10 @@ def test_synthetic_table_respects_the_contract():
         (lambda d: d.assign(split=np.where(d["annee"] == 2016, "test", d["split"])), "précéder"),
         (lambda d: d.assign(sexe=d["sexe"].replace("T", "X")), "sexe"),
         (lambda d: d.assign(y_abandon=d["y_abandon"] * 20), "hors de"),
+        (lambda d: d.assign(y_abandon=d["y_abandon"].where(d["split"] != "test")), "lignes de test"),
+        # what a CSV with blanks gives: an object column, where astype(bool) turns NaN into True
+        (lambda d: d.assign(label_disponible=d["label_disponible"].astype(object)
+                            .where(d["annee"] != 2016, None)), "booléen"),
     ],
 )
 def test_validate_reports_contract_violations(corrupt, message):
@@ -54,10 +58,45 @@ def test_validate_reports_contract_violations(corrupt, message):
 
 
 def test_same_year_columns_are_never_features():
-    df = synthetic().assign(y_abandon_recalcule=1.0)
+    df = synthetic().assign(y_abandon_recalcule=1.0, ecoles_fermees=3.0, part_ecoles_fermees=1.0)
     feats = contrat.available_features(df)
-    assert "y_abandon_recalcule" not in feats and "y_abandon" not in feats
+    assert not {"y_abandon_recalcule", "y_abandon", "ecoles_fermees", "part_ecoles_fermees"} & set(feats)
     assert feats[:2] == ["abandon_lag1", "abandon_lag2"]
+
+
+def test_load_picks_the_highest_delivery_version(tmp_path, monkeypatch):
+    monkeypatch.setattr(contrat.bronze, "GOLD", tmp_path)
+    for v in ["v2", "v9", "v10"]:
+        (tmp_path / f"livraison_{v}").mkdir()
+        synthetic(n_prov=2).assign(version_table=v).to_parquet(
+            tmp_path / f"livraison_{v}" / "feat_province_annee.parquet", index=False)
+    assert contrat.load()["version_table"].iloc[0] == "v10"  # not v9, as text order would give
+
+
+def test_features_empty_at_scoring_time_are_set_aside(tmp_path):
+    df = synthetic()
+    df["eleves_par_salle"] = np.where(df["split"] == "predict", np.nan, 50.0)
+    assert contrat.empty_at_scoring(df) == ["eleves_par_salle"]
+    src = tmp_path / "feat.parquet"
+    df.to_parquet(src, index=False)
+    report = entrainement.run(src, out_dir=tmp_path)
+    assert report["variables_ecartees"]["vides_au_test_ou_a_la_prevision"] == ["eleves_par_salle"]
+    assert "eleves_par_salle" not in report["variables"]
+
+
+def test_backtest_needs_at_least_one_origin():
+    with pytest.raises(ValueError):
+        entrainement._origines(range(2016, 2023), 0)
+
+
+def test_interval_always_contains_the_forecast():
+    # a model biased low everywhere: every residual is positive
+    bt = pd.DataFrame({"y_abandon": [10.0, 20.0, 30.0], "yhat": [5.0, 8.0, 12.0]})
+    q_lo, q_hi = entrainement._quantiles_residus(bt)
+    assert q_lo <= 0 <= q_hi
+    yhat = np.array([0.0, 4.0, 60.0])
+    lo, hi = entrainement._bornes(yhat, q_lo, q_hi)
+    assert (lo <= yhat).all() and (yhat <= hi).all()
 
 
 def test_ranking_metrics():

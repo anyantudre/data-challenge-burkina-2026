@@ -27,7 +27,7 @@ import numpy as np
 import pandas as pd
 
 from pipeline.common.bronze import GOLD
-from pipeline.model.contrat import KEY, TARGET, load, validate
+from pipeline.model.contrat import A_CONFIRMER, KEY, TARGET, empty_at_scoring, load, validate
 from pipeline.model.evaluation import backtest_glissant, evaluer, metriques
 from pipeline.model.modeles import CANDIDATS
 
@@ -37,8 +37,11 @@ NIVEAU_INTERVALLE = 0.80
 
 def _bornes(yhat: np.ndarray, q_lo: float, q_hi: float) -> tuple[np.ndarray, np.ndarray]:
     """Interval bounds from log1p-scale residual quantiles, kept inside [0, 100]."""
-    base = np.log1p(np.asarray(yhat, dtype=float))
-    return (np.clip(np.expm1(base + q_lo), 0, 100), np.clip(np.expm1(base + q_hi), 0, 100))
+    y = np.asarray(yhat, dtype=float)
+    base = np.log1p(y)
+    lo = np.minimum(np.clip(np.expm1(base + q_lo), 0, 100), y)  # min/max: float round-off
+    hi = np.maximum(np.clip(np.expm1(base + q_hi), 0, 100), y)
+    return lo, hi
 
 
 def _quantiles_residus(bt: pd.DataFrame) -> tuple[float, float]:
@@ -46,11 +49,15 @@ def _quantiles_residus(bt: pd.DataFrame) -> tuple[float, float]:
     province gets a narrow interval."""
     resid = np.log1p(bt[TARGET]) - np.log1p(bt["yhat"])
     a = (1 - NIVEAU_INTERVALLE) / 2
-    return float(resid.quantile(a)), float(resid.quantile(1 - a))
+    # a model biased on the calibration years can give quantiles of the same sign; keeping
+    # q_lo <= 0 <= q_hi guarantees lo <= value <= hi
+    return min(float(resid.quantile(a)), 0.0), max(float(resid.quantile(1 - a)), 0.0)
 
 
 def _origines(annees, n: int) -> list[int]:
     """The n most recent backtest origins, keeping at least 2 years to learn from."""
+    if n < 1:
+        raise ValueError(f"n_backtest doit valoir au moins 1 (reçu : {n})")
     return [int(y) for y in sorted(annees)[2:]][-n:]
 
 
@@ -68,6 +75,8 @@ def run(path: str | Path | None = None, out_dir: Path = GOLD, n_backtest: int = 
     problems = validate(df)
     if problems:
         raise ValueError("table non conforme au contrat :\n- " + "\n- ".join(problems))
+    ecartees = empty_at_scoring(df)
+    df = df.drop(columns=ecartees)
     train, test, pred = _split(df)
 
     # 1. selection on the rolling backtest (train years only, keep >= 2 years to learn from)
@@ -127,6 +136,8 @@ def run(path: str | Path | None = None, out_dir: Path = GOLD, n_backtest: int = 
             "largeur_mediane": float(np.median(hi - lo)) if len(pred) else None,
         },
         "variables": getattr(final, "features_", ["abandon_lag1"] if best == "persistance" else []),
+        "variables_ecartees": {"vides_au_test_ou_a_la_prevision": ecartees,
+                               "date_a_confirmer": sorted(A_CONFIRMER & set(df.columns))},
         "version_table": str(df["version_table"].iloc[0]) if "version_table" in df else None,
     }
     (out_dir / "modele_evaluation.json").write_text(

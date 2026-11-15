@@ -8,11 +8,12 @@ silently.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pandas as pd
 
-from pipeline.common.bronze import GOLD
+from pipeline.common import bronze
 
 TARGET = "y_abandon"
 KEY = ["province_pcode_old", "annee", "sexe"]
@@ -38,22 +39,37 @@ FEATURES = {
 # Same-year quantities: known only after year t, so they would leak the target.
 LEAKS = {TARGET, "y_abandon_recalcule", "label_disponible"}
 
-DEFAULT_PATHS = [
-    GOLD / "feat_province_annee.parquet",
-    *sorted(GOLD.glob("livraison_v*/feat_province_annee.parquet"), reverse=True),
-]
+# Joined on the same year t, with a date still to confirm upstream (calendar year t, or the last
+# report before the school year starts?). Closures during school year t are counted as dropouts,
+# so they stay out of the model until they are known to precede the start of year t.
+A_CONFIRMER = {"ecoles_fermees", "part_ecoles_fermees"}
+
+
+def _version(p: Path) -> int:
+    m = re.search(r"livraison_v(\d+)", str(p))
+    return int(m.group(1)) if m else -1
+
+
+def default_paths() -> list[Path]:
+    """The gold table, then the delivery folders from the highest version number (v10 > v9).
+    Read at call time, so a delivery added while a notebook is open is seen."""
+    gold = bronze.GOLD
+    return [
+        gold / "feat_province_annee.parquet",
+        *sorted(gold.glob("livraison_v*/feat_province_annee.parquet"), key=_version, reverse=True),
+    ]
 
 
 def load(path: str | Path | None = None) -> pd.DataFrame:
     """Read the feature table (Parquet or CSV with `;`). Without a path, take the gold table,
     then the most recent delivery folder."""
-    candidates = [Path(path)] if path else DEFAULT_PATHS
+    candidates = [Path(path)] if path else default_paths()
     for p in candidates:
         if p.exists():
             if p.suffix == ".csv":
                 return pd.read_csv(p, sep=";", decimal=".")
             return pd.read_parquet(p)
-    tried = ", ".join(str(p) for p in candidates) or str(GOLD)
+    tried = ", ".join(str(p) for p in candidates) or str(bronze.GOLD)
     raise FileNotFoundError(f"feat_province_annee introuvable (cherché : {tried})")
 
 
@@ -61,7 +77,19 @@ def available_features(df: pd.DataFrame, families: list[str] | None = None) -> l
     """Contract features present in `df` and not entirely empty, in contract order."""
     fams = families or list(FEATURES)
     cols = [c for f in fams for c in FEATURES[f]]
-    return [c for c in cols if c in df.columns and c not in LEAKS and df[c].notna().any()]
+    excluded = LEAKS | A_CONFIRMER
+    return [c for c in cols if c in df.columns and c not in excluded and df[c].notna().any()]
+
+
+def empty_at_scoring(df: pd.DataFrame) -> list[str]:
+    """Features filled in train but entirely empty on the test or predict rows. A model would
+    only see imputed values for them, so they must not be used."""
+    feats = available_features(df[df["split"] == "train"])
+    return [
+        c for c in feats
+        if any(df.loc[df["split"] == s, c].isna().all() for s in ("test", "predict")
+               if (df["split"] == s).any())
+    ]
 
 
 def validate(df: pd.DataFrame) -> list[str]:
@@ -88,9 +116,15 @@ def validate(df: pd.DataFrame) -> list[str]:
     if not years["test"]:
         problems.append("aucune ligne de test")
 
+    # a CSV with blanks or text values gives an object column, where astype(bool) is True for NaN
+    if not pd.api.types.is_bool_dtype(df["label_disponible"]):
+        problems.append(f"label_disponible doit être booléen (type lu : {df['label_disponible'].dtype})")
+
     labelled = df[df["split"].isin(["train", "test"])]
     if labelled.empty or labelled[TARGET].isna().all():
         problems.append("aucune cible disponible en train/test")
+    if years["test"] and df.loc[df["split"] == "test", TARGET].isna().all():
+        problems.append("aucune cible sur les lignes de test (annuaire pas encore intégré ?)")
     if df.loc[df["split"] == "predict", TARGET].notna().any():
         problems.append("la cible est renseignée sur des lignes predict (fuite)")
     y = df[TARGET].dropna()

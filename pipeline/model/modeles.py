@@ -52,19 +52,23 @@ class MedianeProvince:
     name = "mediane_province"
 
     def fit(self, df: pd.DataFrame) -> "MedianeProvince":
-        self.hist_ = df[["province_pcode_old", "sexe", "annee", TARGET]].dropna()
+        hist = df[["province_pcode_old", "sexe", "annee", TARGET]].dropna()
+        # per province x sex: years and rates, built once and reused by every predict call
+        self.hist_ = {
+            k: (g["annee"].to_numpy(), g[TARGET].to_numpy(dtype=float))
+            for k, g in hist.groupby(["province_pcode_old", "sexe"])
+        }
         self.fallback_ = MoyenneProvince().fit(df)
         return self
 
     def predict(self, df: pd.DataFrame) -> np.ndarray:
         out = self.fallback_.predict(df).astype(float)
-        groups = {k: g for k, g in self.hist_.groupby(["province_pcode_old", "sexe"])}
         for i, (p, s, t) in enumerate(df[["province_pcode_old", "sexe", "annee"]].itertuples(index=False)):
-            g = groups.get((p, s))
-            if g is not None:
-                past = g.loc[g["annee"] < t, TARGET]
+            h = self.hist_.get((p, s))
+            if h is not None:
+                past = h[1][h[0] < t]
                 if len(past):
-                    out[i] = float(past.median())
+                    out[i] = float(np.median(past))
         return _clip(out)
 
 
