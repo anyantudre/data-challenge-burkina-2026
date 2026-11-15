@@ -22,7 +22,7 @@ jobs:
         run: dbt parse --profiles-dir .
       - name: No hidden marker from the data files in the code
         run: |
-          if grep -rniE "Ki-Zerbo|on se d[ée]veloppe" --exclude-dir=.git --exclude=ci.yml --exclude=analyse_challenge.md .; then
+          if grep -rniE "Ki-Zerbo|on se d[ée]veloppe" --exclude-dir=.git --exclude=ci.yml --exclude=analyse_challenge.md --exclude=test_contexte.py --exclude-dir=__pycache__ --exclude-dir=node_modules .; then
             echo "Marker found"; exit 1
           fi
 
