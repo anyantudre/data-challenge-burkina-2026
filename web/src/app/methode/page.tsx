@@ -18,7 +18,7 @@ const TOC: [string, string][] = [
   ["sources", "D'où viennent les données"],
   ["decoupage", "Découpage 2025 et provinces estimées"],
   ["ecretage", "Écrêtage à 0 et taux recalculé"],
-  ["modele", "Ce que fera le modèle"],
+  ["modele", "Le modèle de prévision"],
   ["limites", "Limites"],
   ["code", "Code et reproductibilité"],
 ];
@@ -197,15 +197,17 @@ export default function MethodePage() {
                   <td>2024/25</td>
                   <td>2024</td>
                   <td>
-                    <span className={m.wait}>Prévision, en attente du modèle</span>
+                    <span className={m.wait}>Prévision du modèle</span>
                   </td>
                 </tr>
               </tbody>
             </table>
           </div>
           <p>
-            Les données de contexte suivent la même clé&nbsp;: elles décrivent la situation connue au début de
-            l&apos;année scolaire (écoles fermées à la rentrée, dernière situation des déplacés au 31 octobre).
+            Les données de contexte suivent la même clé. Les déplacés internes sont la dernière situation
+            connue au 31 octobre. Les écoles fermées sont la valeur annuelle des annuaires de l&apos;INSD, rangée
+            sous l&apos;année scolaire qui commence la même année&nbsp;; l&apos;INSD ne précise pas la date de la
+            mesure.
           </p>
         </section>
 
@@ -295,34 +297,42 @@ export default function MethodePage() {
         </section>
 
         <section id="modele" aria-labelledby="h-modele">
-          <h2 id="h-modele">Ce que fera le modèle</h2>
+          <h2 id="h-modele">Le modèle de prévision</h2>
           <p>
-            Le modèle prévoit le taux d&apos;abandon de l&apos;année scolaire 2024/25 pour chaque province, à partir
-            des données connues au début de l&apos;année. Tant qu&apos;il n&apos;a pas livré ses résultats, les
-            emplacements restent vides&nbsp;: aucune valeur provisoire n&apos;est affichée.
+            Le modèle prévoit le taux d&apos;abandon de l&apos;année scolaire 2024/25 pour chacune des 45 anciennes
+            provinces, pour les filles, les garçons et l&apos;ensemble. Il n&apos;utilise que des données connues au
+            début de l&apos;année. Les 47 provinces de 2025 et les régions sont ensuite obtenues comme pour les
+            valeurs observées.
           </p>
-          <ul className={m.outputs}>
-            <li>
-              <b>Prévision 2024/25</b>
-              <span>taux en&nbsp;%, une décimale&nbsp;; carte, frise des années, panneau, fiche</span>
-              <span className={m.wait}>En attente du modèle</span>
-            </li>
-            <li>
-              <b>Intervalle de prévision</b>
-              <span>borne basse et borne haute, en&nbsp;%&nbsp;; infobulle, panneau, fiche</span>
-              <span className={m.wait}>En attente du modèle</span>
-            </li>
-            <li>
-              <b>Rang prévu</b>
-              <span>«&nbsp;7<sup>e</sup> sur 47&nbsp;», calculé à partir de la prévision&nbsp;; panneau, fiche, classement</span>
-              <span className={m.wait}>En attente du modèle</span>
-            </li>
-            <li>
-              <b>Classe de risque</b>
-              <span>quatre niveaux, seuils à fixer avec la prévision&nbsp;; panneau, fiche, classement</span>
-              <span className={m.wait}>En attente du modèle</span>
-            </li>
-          </ul>
+          <dl className={m.defs}>
+            <dt>Choix du modèle</dt>
+            <dd>
+              Six candidats ont été comparés, des plus simples (dernière valeur connue, moyenne ou médiane de la
+              province) à des régressions sur l&apos;historique et les variables de contexte. Le choix se fait sur les années
+              d&apos;apprentissage seulement&nbsp;: chaque candidat prévoit 2020/21, 2021/22 et 2022/23 à partir des
+              années précédentes, et l&apos;erreur moyenne la plus faible l&apos;emporte. La médiane des taux passés
+              de la province a gagné. Elle résiste mieux que les autres aux années de fermetures d&apos;écoles.
+            </dd>
+            <dt>Fiabilité</dt>
+            <dd>
+              Sur l&apos;année 2023/24, gardée de côté pour le test, l&apos;erreur moyenne est de 4,1 points de
+              pourcentage. Le classement prévu suit le classement réel (corrélation de rang de 0,57) et retrouve 7
+              des 10 provinces les plus touchées.
+            </dd>
+            <dt>Intervalle</dt>
+            <dd>
+              Intervalle à 80&nbsp;%, tiré des erreurs du modèle sur les années 2021/22 à 2023/24. Il est large,
+              environ 25 points pour une province médiane, parce que ces années comptent des chocs. Sur l&apos;année
+              de test, 91&nbsp;% des valeurs réelles tombent dans l&apos;intervalle calculé de la même façon.
+              L&apos;intervalle figure dans le panneau et la fiche, pas sur la carte.
+            </dd>
+            <dt>Rang et classe de risque</dt>
+            <dd>
+              Le rang prévu classe les unités d&apos;un même niveau du taux prévu le plus élevé au plus faible.
+              La classe de risque suit le taux prévu : faible sous 5&nbsp;%, modéré de 5 à 10&nbsp;%, élevé de 10 à
+              20&nbsp;%, très élevé à 20&nbsp;% et plus.
+            </dd>
+          </dl>
         </section>
 
         <section id="limites" aria-labelledby="h-limites">

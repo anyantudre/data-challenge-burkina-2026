@@ -69,6 +69,42 @@ def _note(indicator_id: str, value: float | None, kind: str) -> str | None:
     return None
 
 
+# Risk classes of the forecast dropout rate (%), thresholds proposed with the model:
+# below 5 low, 5 to 10 moderate, 10 to 20 high, 20 and above very high.
+RISK_CLASSES = [(5.0, "faible"), (10.0, "modéré"), (20.0, "élevé")]
+RISK_TOP = "très élevé"
+
+
+def _risk(indicator_id: str, value: float | None, kind: str) -> str | None:
+    """Risk class of a forecast dropout rate, else None."""
+    if kind != "forecast" or value is None or not indicator_id.startswith(DROPOUT_PREFIX):
+        return None
+    return next((label for bound, label in RISK_CLASSES if value < bound), RISK_TOP)
+
+
+def _forecast_card(level: str, pcode: str) -> dict | None:
+    """Forecast summary of a unit for the main dropout indicator: risk class and rank among the
+    units of its level (highest rate first, ties share the rank), for the latest forecast year."""
+    rows = _query(
+        """
+        with f as (
+            select pcode, year, value from fct_indicator
+            where kind = 'forecast' and indicator_id = ? and level = ? and value is not null
+              and year = (select max(year) from fct_indicator
+                          where kind = 'forecast' and indicator_id = ? and level = ?)
+        )
+        select pcode, year, value, rank() over (order by value desc) as rank, count(*) over () as n
+        from f
+        """,
+        [DROPOUT_PREFIX, level, DROPOUT_PREFIX, level],
+    )
+    row = next((r for r in rows if r["pcode"] == pcode), None)
+    if row is None:
+        return None
+    return {"risk_class": _risk(DROPOUT_PREFIX, row["value"], "forecast"), "rank": row["rank"],
+            "n": row["n"], "year": row["year"]}
+
+
 @lru_cache(maxsize=4)
 def _geojson(level: str) -> dict:
     return json.loads((GEO_DIR / f"{level}.geojson").read_text(encoding="utf-8"))
@@ -116,6 +152,7 @@ def indicator_values(indicator_id: str, level: Level = Query("province")) -> dic
         raise HTTPException(404, f"indicateur inconnu : {indicator_id}")
     for r in rows:
         r["note"] = _note(indicator_id, r["value"], r["kind"])
+        r["risk_class"] = _risk(indicator_id, r["value"], r["kind"])
     return {"indicator": indicator_id, "level": level, "rows": rows}
 
 
@@ -141,6 +178,7 @@ def unit(pcode: str) -> dict:
     ):
         ind = r.pop("indicator_id")
         r["note"] = _note(ind, r["value"], r["kind"])
+        r["risk_class"] = _risk(ind, r["value"], r["kind"])
         series.setdefault(ind, []).append(r)
 
     card = {
@@ -150,6 +188,7 @@ def unit(pcode: str) -> dict:
         "parents": parents,
         "former": {"region": u["former_region_name"], "province": u["former_province_name"]},
         "series": series,
+        "fiche": _forecast_card(u["level"], u["pcode"]),
     }
     meta = AUDIO_DIR / f"{pcode}.json"
     if meta.exists():

@@ -122,9 +122,9 @@ function tipHtml(p: UnitProperties, props: ChoroplethMapProps): string {
     `<div class="${s.tipRow}"><span>${isFc ? "Prévision " : ""}${esc(schoolYear(year))}</span>` +
       `<strong class="${s.tipBig}">${esc(fmt(row?.value, unit))}</strong></div>`,
   );
-  if (isFc && row?.lo != null && row?.hi != null) {
+  if (isFc && row?.risk_class) {
     h.push(
-      `<div class="${s.tipRow} ${s.tipThin}"><span>Intervalle</span><span>${esc(fmt(row.lo))} à ${esc(fmt(row.hi, unit))}</span></div>`,
+      `<div class="${s.tipRow} ${s.tipThin}"><span>Classe de risque</span><span>${esc(row.risk_class)}</span></div>`,
     );
   }
   if (row?.is_estimated) {
@@ -140,9 +140,9 @@ function tipHtml(p: UnitProperties, props: ChoroplethMapProps): string {
       h.push(
         `<div class="${s.tipRow}"><span>Prévision ${esc(schoolYear(fcYear))}</span><strong>${esc(fmt(fc.value, unit))}</strong></div>`,
       );
-      if (fc.lo != null && fc.hi != null) {
+      if (fc.risk_class) {
         h.push(
-          `<div class="${s.tipRow} ${s.tipThin}"><span>Intervalle</span><span>${esc(fmt(fc.lo))} à ${esc(fmt(fc.hi, unit))}</span></div>`,
+          `<div class="${s.tipRow} ${s.tipThin}"><span>Classe de risque</span><span>${esc(fc.risk_class)}</span></div>`,
         );
       }
     } else {

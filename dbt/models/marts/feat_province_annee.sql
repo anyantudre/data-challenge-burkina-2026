@@ -67,7 +67,7 @@ select
     ae.ae_pc1, ae.ae_pc2, ae.ae_pc3, ae.ae_pc4, ae.ae_pc5, ae.ae_pc6, ae.ae_pc7, ae.ae_pc8,
     case when g.annee <= 2022 then 'train' when g.annee = 2023 then 'test' else 'predict' end as split,
     a0.abandon_cycle is not null as label_disponible,
-    'v2' as version_table
+    '{{ var("version_table", "v3") }}' as version_table
 from grid g
 left join a a0 on a0.province_pcode_old = g.province_pcode_old and a0.annee = g.annee and a0.sexe = g.sexe
 left join a a1 on a1.province_pcode_old = g.province_pcode_old and a1.annee = g.annee - 1 and a1.sexe = g.sexe

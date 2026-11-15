@@ -6,6 +6,7 @@ import { useState } from "react";
 import { fmt, LEVEL_LABEL, LEVEL_LABEL_PLURAL, schoolYear } from "@/lib/format";
 import { isNeutral, type RankedUnit } from "@/lib/ranking";
 import type { Indicator, Level } from "@/lib/types";
+import { riskIndex, RISK_LEVELS } from "./ForecastSlot";
 import s from "./ranking.module.css";
 
 export interface RankingProps {
@@ -18,11 +19,25 @@ export interface RankingProps {
   hovered: string | null;
   onHover: (pcode: string | null) => void;
   onSelect: (pcode: string) => void;
+  /** Forecast rank and risk class per unit, null until the model has delivered (or for views without forecast). */
+  forecast?: Map<string, { rank: number; risk: string | null }> | null;
+  forecastYear?: number | null;
 }
 
 const LIMIT = 10;
 
-export default function Ranking({ ranked, total, indicator, level, year, hovered, onHover, onSelect }: RankingProps) {
+export default function Ranking({
+  ranked,
+  total,
+  indicator,
+  level,
+  year,
+  hovered,
+  onHover,
+  onSelect,
+  forecast = null,
+  forecastYear = null,
+}: RankingProps) {
   // The list folds back to the top 10 whenever the level or the indicator changes.
   const viewKey = `${level}:${indicator?.id ?? ""}`;
   const [expandedFor, setExpandedFor] = useState<string | null>(null);
@@ -47,6 +62,43 @@ export default function Ranking({ ranked, total, indicator, level, year, hovered
   for (const r of shown) {
     if (r.row.note) notes.set(r.row.note, [...(notes.get(r.row.note) ?? []), r.name]);
   }
+
+  // Forecast column: predicted rank and risk class (4 boxes, the class filled), or empty boxes.
+  const fcCell = (pcode: string) => {
+    const f = forecast?.get(pcode);
+    if (!forecast) {
+      return (
+        <>
+          <span className={s.fc} aria-hidden="true">
+            <span className={s.slot} />
+            <span className={s.risk}>
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+          </span>
+          <span className="visually-hidden">. Rang prévu et classe de risque en attente du modèle.</span>
+        </>
+      );
+    }
+    const k = riskIndex(f?.risk);
+    return (
+      <>
+        <span className={s.fc} aria-hidden="true">
+          <span className={`${s.slot} ${s.slotOn}`}>{f ? f.rank : "n.d."}</span>
+          <span className={`${s.risk} ${s.riskReady}`} title={f?.risk ?? undefined}>
+            {RISK_LEVELS.map((l, i) => (
+              <i key={l} className={i <= k ? s.riskOn : undefined} />
+            ))}
+          </span>
+        </span>
+        <span className="visually-hidden">
+          {f ? `. Prévision ${schoolYear(forecastYear)} : rang ${f.rank}, risque ${f.risk ?? "non classé"}.` : ". Pas de prévision."}
+        </span>
+      </>
+    );
+  };
 
   const row = (r: RankedUnit, isExtra = false) => {
     const note = r.row.note;
@@ -83,16 +135,7 @@ export default function Ranking({ ranked, total, indicator, level, year, hovered
             </>
           ) : null}
         </span>
-        <span className={s.fc} aria-hidden="true">
-          <span className={s.slot} />
-          <span className={s.risk}>
-            <i />
-            <i />
-            <i />
-            <i />
-          </span>
-        </span>
-        <span className="visually-hidden">. Rang prévu et classe de risque en attente du modèle.</span>
+        {fcCell(r.pcode)}
       </button>
     );
   };
@@ -114,7 +157,7 @@ export default function Ranking({ ranked, total, indicator, level, year, hovered
         <p className={s.empty}>
           {indicator
             ? `Aucune valeur pour ${schoolYear(year)} à ce niveau. Choisissez une autre année ou un autre niveau.`
-            : "Chargement du classement\..."}
+            : "Chargement du classement..."}
         </p>
       ) : (
         <>
@@ -124,7 +167,7 @@ export default function Ranking({ ranked, total, indicator, level, year, hovered
             <span />
             <span className={s.r}>{unit === "%" ? "Taux" : "Valeur"}</span>
             <span className={s.fch}>
-              Prévision<em>en attente</em>
+              Prévision<em>{forecast ? schoolYear(forecastYear) : "en attente"}</em>
             </span>
           </div>
           <ol className={s.list}>
@@ -157,10 +200,18 @@ export default function Ranking({ ranked, total, indicator, level, year, hovered
               <sup aria-hidden="true">*</sup> {names.join(", ")} ({schoolYear(year)}) : {note}
             </p>
           ))}
-          <p className={s.note}>
-            La colonne « Prévision » recevra le rang prévu et la classe de risque (faible, modéré, élevé, très
-            élevé) quand le modèle sera livré.
-          </p>
+          {forecast ? (
+            <p className={s.note}>
+              Colonne « Prévision » : rang prévu pour {schoolYear(forecastYear)} et classe de risque, de faible
+              (moins de 5&nbsp;%) à très élevé (20&nbsp;% et plus), en passant par modéré (5 à 10&nbsp;%) et élevé (10
+              à 20&nbsp;%).
+            </p>
+          ) : (
+            <p className={s.note}>
+              La colonne « Prévision » recevra le rang prévu et la classe de risque (faible, modéré, élevé, très
+              élevé) quand le modèle sera livré.
+            </p>
+          )}
         </>
       )}
     </section>

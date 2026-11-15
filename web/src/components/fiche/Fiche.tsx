@@ -87,7 +87,7 @@ const CONTEXT: ContextSpec[] = [
   {
     ids: ["ecoles_fermees_primaire_province", "ecoles_fermees_primaire"],
     label: "Écoles primaires fermées",
-    remark: "situation à la rentrée",
+    remark: "valeur annuelle INSD, date non précisée",
   },
   // CONASUR stopped publishing the situation by commune after March 2023: later school years
   // carry that last situation (see docs/sources/contexte.md).

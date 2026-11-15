@@ -2,7 +2,8 @@
 -- Logically a view over the typed facts and marts (decision 5 of docs/strategie_etl.md),
 -- materialised as a table so the warehouse stays self-contained: a DuckDB view would re-read
 -- the silver Parquet files (relative paths) at every API request.
--- Forecast rows will be appended with kind = 'forecast' and a prediction interval in lo / hi.
+-- Model forecasts are appended with kind = 'forecast' and their prediction interval in lo / hi
+-- (province only; regions are rebuilt from the provinces, without interval).
 with pop as (
     select level, pcode, year,
            sum(pop_5_14) as total,
@@ -95,3 +96,14 @@ select 'region13', 'R13_' || region_pcode_old, annee,
        value, null, null, 'observed', false
 from {{ ref('fct_region_dgess') }}
 where region_pcode_old <> 'BF' and statut = 'ENSEMBLE' and milieu = 'ENSEMBLE' and classe = 'ENSEMBLE'
+union all
+-- model forecasts: former provinces mapped to 2025 provinces like the observed rates (split ones
+-- copy the forecast and interval of their former province and are flagged as estimated)
+select 'province', m.province_pcode, f.annee, f.indicator_id, f.value, f.lo, f.hi, 'forecast', p.est_scindee
+from {{ ref('stg_forecast_province') }} f
+join {{ ref('dim_province') }} p using (province_pcode_old)
+join (select distinct province_pcode_old_from_commune as province_pcode_old, province_pcode
+      from {{ ref('stg_admin_commune') }}) m using (province_pcode_old)
+union all
+select level, pcode, annee, indicator_id, value, null, null, 'forecast', is_estimated
+from {{ ref('int_forecast_regions') }}

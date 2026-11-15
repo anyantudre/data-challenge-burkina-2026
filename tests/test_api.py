@@ -75,3 +75,29 @@ def test_unusual_dropout_values_carry_a_note():
     assert _note("pop_5_14", 0.0, "observed") is None
     rows = client.get("/indicators/abandon_primaire/values", params={"level": "province"}).json()["rows"]
     assert all("note" in r for r in rows)
+
+
+def test_forecast_rows_carry_a_risk_class():
+    from api.main import _risk
+
+    assert _risk("abandon_primaire", 4.9, "forecast") == "faible"
+    assert _risk("abandon_primaire", 5.0, "forecast") == "modéré"
+    assert _risk("abandon_primaire_filles", 10.0, "forecast") == "élevé"
+    assert _risk("abandon_primaire", 20.0, "forecast") == "très élevé"
+    assert _risk("abandon_primaire", 30.0, "observed") is None
+    rows = client.get("/indicators/abandon_primaire/values", params={"level": "province"}).json()["rows"]
+    fc = [r for r in rows if r["kind"] == "forecast"]
+    assert all(r["risk_class"] for r in fc)
+    assert all(r["risk_class"] is None for r in rows if r["kind"] == "observed")
+
+
+def test_unit_card_has_forecast_rank_when_forecasts_exist():
+    rows = client.get("/indicators/abandon_primaire/values", params={"level": "province"}).json()["rows"]
+    fc = [r for r in rows if r["kind"] == "forecast"]
+    if not fc:
+        pytest.skip("no forecast in the warehouse")
+    top = max(fc, key=lambda r: r["value"])
+    card = client.get(f"/units/{top['pcode']}").json()
+    assert card["fiche"]["rank"] == 1
+    assert card["fiche"]["n"] == len({r["pcode"] for r in fc})
+    assert card["fiche"]["risk_class"] == top["risk_class"]

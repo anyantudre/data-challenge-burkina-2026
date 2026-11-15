@@ -20,7 +20,7 @@ List of available indicators.
 ```
 
 ## `GET /indicators/{id}/values?level=province`
-One row per unit and year. `lo` and `hi` are the bounds of the prediction interval; they are `null` for observed values. `kind` is `observed` or `forecast`. `is_estimated` is `true` when the value had to be moved from the former division by surface share (provinces split in 2025); the UI should flag it. `note` is a short French explanation of an unusual observed dropout rate (a rate published as 0 after the DGESS clipped a negative value, or a rate of 50 % or more), otherwise `null`. Rows in `/units/{pcode}` series carry the same fields.
+One row per unit and year. `lo` and `hi` are the bounds of the prediction interval; they are `null` for observed values. `kind` is `observed` or `forecast`. `is_estimated` is `true` when the value had to be moved from the former division by surface share (provinces split in 2025); the UI should flag it. `note` is a short French explanation of an unusual observed dropout rate (a rate published as 0 after the DGESS clipped a negative value, or a rate of 50 % or more), otherwise `null`. `risk_class` is the risk class of a forecast dropout rate (`faible` below 5 %, `modéré` 5 to 10 %, `élevé` 10 to 20 %, `très élevé` 20 % and above), `null` for observed rows. Rows in `/units/{pcode}` series carry the same fields.
 
 ```json
 {
@@ -58,4 +58,4 @@ The 13 former regions (before the August 2025 reform). Their HDX codes overlap w
 `GET /units/{pcode}` also returns, when available:
 - `"audio": {"lang": "mos", "url": "/audio/BF6201.mp3", "text_fr": "...", "text_mos": "..."}`
   (static file served by the API under `/audio/`); absent when no audio exists yet.
-- `"fiche": {"risk_class": "élevé", "rank": 7, "n": 47}` for provinces once forecasts exist; absent before.
+- `"fiche": {"risk_class": "élevé", "rank": 7, "n": 47, "year": 2024}` for units that have a forecast of `abandon_primaire` (provinces and regions): risk class of the forecast rate and rank among the units of the same level (highest rate first, ties share the rank); `null` otherwise.

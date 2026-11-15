@@ -45,6 +45,8 @@ export interface ValueRow {
   is_estimated?: boolean;
   /** Short explanation of an unusual value (e.g. schools closed counted as dropouts, rate clipped to 0). */
   note?: string | null;
+  /** Risk class of a forecast dropout rate (faible, modéré, élevé, très élevé), else null. */
+  risk_class?: string | null;
 }
 
 export interface IndicatorValues {
@@ -79,4 +81,6 @@ export interface UnitFiche {
   risk_class: string;
   rank?: number | null;
   n?: number | null;
+  /** School year of the forecast the rank and class refer to. */
+  year?: number | null;
 }

@@ -21,6 +21,7 @@ ingest:            ## bronze -> silver
 	$(PY) -m pipeline.ingest.esu
 	$(PY) -m pipeline.ingest.pdi
 	$(PY) -m pipeline.ingest.contexte_regional
+	$(PY) -m pipeline.ingest.forecast
 
 features:          ## derived features (AlphaEarth PCA fitted on training years)
 	$(PY) -m pipeline.features.alphaearth_pca

@@ -140,7 +140,7 @@ export default function Atlas() {
       return;
     }
     const ctrl = new AbortController();
-    setLoading("Chargement des contours\...");
+    setLoading("Chargement des contours...");
     api
       .geo(level, ctrl.signal)
       .then((r) => {
@@ -226,9 +226,9 @@ export default function Atlas() {
     () => (year != null ? rowsByYear.get(year) : undefined) ?? new Map<string, ValueRow>(),
     [rowsByYear, year],
   );
-  // The model forecasts the primary dropout rate per province only: the forecast slot (school
-  // year after the last observed one) exists for those views, empty until the model delivers.
-  const forecastable = !!indicator?.id.startsWith("abandon_primaire") && level === "province";
+  // The model forecasts the primary dropout rates per province; regions are rebuilt from the
+  // provinces. The forecast slot (school year after the last observed one) exists for those views.
+  const forecastable = !!indicator?.id.startsWith("abandon_primaire") && level !== "commune";
   const forecastYear = forecastable && lastObserved != null ? lastObserved + 1 : null;
   const forecastReady = forecastYear != null && forecastYears.has(forecastYear);
 
@@ -253,6 +253,14 @@ export default function Atlas() {
   const isNarrowView = useNarrow();
 
   const ranked = useMemo(() => rankUnits(units, valueByPcode, indicator), [units, valueByPcode, indicator]);
+  // Forecast rank and risk class per unit (ranking column), when the model has delivered.
+  const forecastByPcode = useMemo(() => {
+    const rows = forecastReady && forecastYear != null ? rowsByYear.get(forecastYear) : undefined;
+    if (!rows) return null;
+    const m = new Map<string, { rank: number; risk: string | null }>();
+    for (const r of rankUnits(units, rows, indicator)) m.set(r.pcode, { rank: r.rank, risk: r.row.risk_class ?? null });
+    return m;
+  }, [forecastReady, forecastYear, rowsByYear, units, indicator]);
   const selectedRank = useMemo(() => {
     const r = selectedRaw ? ranked.find((x) => x.pcode === selectedRaw) : undefined;
     return r ? { rank: r.rank, n: units.length } : null;
@@ -427,7 +435,8 @@ export default function Atlas() {
               <div className={s.top}>
                 <p className={s.topText}>
                   {neutral ? "Valeurs les plus élevées" : `${LEVEL_LABEL_PLURAL[level]} les plus touchées`} en{" "}
-                  {schoolYear(year)} :{" "}
+                  {schoolYear(year)}
+                  {isFcYear ? " (prévision)" : ""} :{" "}
                   {top3.map((r, i) => (
                     <span key={r.pcode}>
                       <button
@@ -531,6 +540,8 @@ export default function Atlas() {
                 hovered={hovered}
                 onHover={setHovered}
                 onSelect={select}
+                forecast={forecastByPcode}
+                forecastYear={forecastYear}
               />
             )}
           </div>

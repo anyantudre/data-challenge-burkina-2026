@@ -28,7 +28,7 @@ Le membre 1 fournit les données propres et le membre 2 renvoie les prévisions,
 
 **Pourquoi les anciennes provinces.** Les taux observés n'existent que dans le découpage des annuaires (45 provinces, 13 régions). Le modèle apprend et prévoit donc dans ce découpage, sans les lignes recopiées des provinces créées en 2025.
 
-**Passage au découpage 2025 (membre 1).** dbt convertira les prévisions avec `bridge_province_2025`, la table déjà utilisée pour les valeurs observées. Les 43 provinces inchangées gardent leur valeur. Les 4 provinces issues du Soum et de la Tapoa reprendront la prévision et l'intervalle de l'ancienne province et seront marquées estimées. Les 17 régions de 2025 et les 13 anciennes régions seront recalculées à partir des provinces, pondérées par les effectifs. Les lignes entreront dans `fct_indicator` avec `kind = 'forecast'`. La carte, le classement et les fiches les afficheront sans autre changement.
+**Passage au découpage 2025 (membre 1).** `make ingest` vérifie le fichier (`pipeline/ingest/forecast.py`), puis dbt place les prévisions sur les 47 provinces de 2025, comme les valeurs observées. Les 43 provinces inchangées gardent leur valeur. Les 4 provinces issues du Soum et de la Tapoa reprennent la prévision et l'intervalle de l'ancienne province et sont marquées estimées. Les 17 régions de 2025 et les 13 anciennes régions sont recalculées à partir des provinces, pondérées par les élèves de l'année prévue, sans intervalle. Les lignes entrent dans `fct_indicator` avec `kind = 'forecast'` ; l'API y ajoute la classe de risque et le rang.
 
 ## Plan jour par jour
 

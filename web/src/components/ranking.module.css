@@ -147,6 +147,26 @@
   border: 1px dashed var(--rule-strong);
   background: var(--bg) var(--hatch);
 }
+/* forecast delivered: rank in the slot, risk boxes filled up to the class (blue ramp) */
+.slotOn {
+  display: inline-grid;
+  place-items: center;
+  border-style: solid;
+  border-color: var(--rule-strong);
+  background: var(--bg);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.riskReady i {
+  border-style: solid;
+  background: var(--bg);
+}
+.risk i.riskOn {
+  border-color: var(--accent-ink);
+  background: var(--accent);
+}
 
 /* row added under the top 10 when the hovered unit ranks lower */
 .extra {
