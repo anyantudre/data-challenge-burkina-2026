@@ -1,0 +1,155 @@
+/* Left column settings (direction C): same rhythm as the shell's .block / .blockTitle. */
+.block {
+  margin: 0;
+  padding: 16px 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  min-width: 0;
+}
+.label {
+  display: block;
+  padding: 0;
+  margin: 0 0 8px;
+  font-family: var(--font-sans-stack);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+}
+/* A fieldset legend ignores its bottom margin unless it floats: float it so "Niveau" keeps the 8 px rhythm. */
+legend.label {
+  float: left;
+  width: 100%;
+}
+legend.label + * {
+  clear: both;
+}
+
+/* ---- indicator list: native select, arrow drawn in CSS, long labels end in an ellipsis ---- */
+.selectWrap {
+  position: relative;
+}
+.selectWrap::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 16px;
+  width: 7px;
+  height: 7px;
+  margin-top: -6px;
+  border-right: 1.5px solid var(--ink);
+  border-bottom: 1.5px solid var(--ink);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 40px 0 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 0;
+  background: #fff;
+  color: var(--ink);
+  font-size: 15px;
+  -webkit-appearance: none;
+  appearance: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.select:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+.select:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.select optgroup {
+  font-weight: 600;
+  color: var(--muted);
+}
+.select option {
+  font-weight: 400;
+  color: var(--ink);
+}
+
+/* Definition: full label then what the indicator measures, in muted text. */
+.def {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.defLabel {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+/* State notes (indicator replaced, former regions unavailable). */
+.state {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  background: var(--tint);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+/* ---- level: four stacked 44 px rows, label left, official count right ---- */
+.levels {
+  display: grid;
+}
+.level {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  margin-top: -1px;
+  border: 1px solid var(--rule-strong);
+  background: #fff;
+  font-size: 15px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.level:first-child {
+  margin-top: 0;
+}
+.level input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.level:hover {
+  background: var(--tint);
+}
+.levelName {
+  min-width: 0;
+}
+.count {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.level:has(input:checked) {
+  z-index: 1;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.level:has(input:checked) .count {
+  color: #c9d1d9;
+}
+.level:has(input:focus-visible) {
+  z-index: 2;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

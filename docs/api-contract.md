@@ -20,13 +20,13 @@ List of available indicators.
 ```
 
 ## `GET /indicators/{id}/values?level=province`
-One row per unit and year. `lo` and `hi` are the bounds of the prediction interval; they are `null` for observed values. `kind` is `observed` or `forecast`. `is_estimated` is `true` when the value had to be moved from the former division by surface share (provinces split in 2025); the UI should flag it. Rows in `/units/{pcode}` series carry the same fields.
+One row per unit and year. `lo` and `hi` are the bounds of the prediction interval; they are `null` for observed values. `kind` is `observed` or `forecast`. `is_estimated` is `true` when the value had to be moved from the former division by surface share (provinces split in 2025); the UI should flag it. `note` is a short French explanation of an unusual observed dropout rate (a rate published as 0 after the DGESS clipped a negative value, or a rate of 50 % or more), otherwise `null`. Rows in `/units/{pcode}` series carry the same fields.
 
 ```json
 {
   "indicator": "pop_density", "level": "province",
   "rows": [
-    {"pcode": "BF6201", "year": 2024, "value": 41.2, "lo": null, "hi": null, "kind": "observed", "is_estimated": false}
+    {"pcode": "BF6201", "year": 2024, "value": 41.2, "lo": null, "hi": null, "kind": "observed", "is_estimated": false, "note": null}
   ]
 }
 ```

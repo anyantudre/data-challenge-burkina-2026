@@ -44,6 +44,31 @@ def _query(sql: str, params: list | None = None) -> list[dict]:
         return [dict(zip(cols, row)) for row in cur.fetchall()]
 
 
+# Dropout rates come from enrolment flows (pupils of year t not found in year t+1).
+# Two kinds of published values need a word of explanation in the interface.
+DROPOUT_PREFIX = "abandon_primaire"
+DROPOUT_HIGH = 50.0
+NOTE_CLIPPED = (
+    "Taux publié à 0 : le calcul par les flux donnait un taux négatif (plus d'élèves recensés "
+    "l'année suivante, par exemple au retour d'élèves déplacés), que la DGESS ramène à 0."
+)
+NOTE_HIGH = (
+    "Valeur exceptionnelle : le calcul par les flux compte comme abandons tous les élèves non "
+    "recensés l'année suivante, y compris ceux des écoles fermées pour insécurité."
+)
+
+
+def _note(indicator_id: str, value: float | None, kind: str) -> str | None:
+    """Short explanation of an unusual observed dropout rate, else None."""
+    if kind != "observed" or value is None or not indicator_id.startswith(DROPOUT_PREFIX):
+        return None
+    if value == 0:
+        return NOTE_CLIPPED
+    if value >= DROPOUT_HIGH:
+        return NOTE_HIGH
+    return None
+
+
 @lru_cache(maxsize=4)
 def _geojson(level: str) -> dict:
     return json.loads((GEO_DIR / f"{level}.geojson").read_text(encoding="utf-8"))
@@ -89,6 +114,8 @@ def indicator_values(indicator_id: str, level: Level = Query("province")) -> dic
     )
     if not rows and not _query("select 1 from dim_indicator where indicator_id = ?", [indicator_id]):
         raise HTTPException(404, f"indicateur inconnu : {indicator_id}")
+    for r in rows:
+        r["note"] = _note(indicator_id, r["value"], r["kind"])
     return {"indicator": indicator_id, "level": level, "rows": rows}
 
 
@@ -112,7 +139,9 @@ def unit(pcode: str) -> dict:
         """,
         [pcode],
     ):
-        series.setdefault(r.pop("indicator_id"), []).append(r)
+        ind = r.pop("indicator_id")
+        r["note"] = _note(ind, r["value"], r["kind"])
+        series.setdefault(ind, []).append(r)
 
     card = {
         "pcode": u["pcode"],

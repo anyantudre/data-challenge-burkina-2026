@@ -31,3 +31,39 @@ export function toChartRows(series: SeriesPoint[]): ChartRow[] {
 }
 
 export const nfAxis = new Intl.NumberFormat("fr-FR", { notation: "compact", maximumFractionDigits: 1 });
+
+export interface ChartScale {
+  min: number;
+  max: number;
+  ticks: number[];
+}
+
+/** Round step (1, 2, 2.5, 5 x 10^k) giving about `count` intervals over `range`. */
+function niceStep(range: number, count = 4): number {
+  const raw = range / count;
+  if (!(raw > 0)) return 1;
+  const p = 10 ** Math.floor(Math.log10(raw));
+  const f = raw / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+}
+
+/**
+ * Y scale of a unit's curve. It starts at 0 unless that would squash the curve (every value far
+ * above 0), and always keeps 0 when a value is at or below 0. `cap` cuts the scale below an
+ * exceptional value (the caller draws that point at the top edge with its real value).
+ */
+export function chartScale(values: number[], cap?: number | null): ChartScale {
+  const xs = values.filter((v) => Number.isFinite(v));
+  if (xs.length === 0) return { min: 0, max: 1, ticks: [0, 1] };
+  const lo = Math.min(...xs);
+  let hi = cap != null && Number.isFinite(cap) ? cap : Math.max(...xs);
+  const fromZero = lo <= 0 || lo < 0.45 * hi;
+  const bottom = fromZero ? Math.min(0, lo) : lo - 0.15 * (hi - lo);
+  if (hi <= bottom) hi = bottom + 1;
+  const step = niceStep(hi - bottom);
+  const min = fromZero && lo >= 0 ? 0 : Math.floor(bottom / step) * step;
+  const top = Math.ceil(hi / step - 1e-9) * step;
+  const ticks: number[] = [];
+  for (let t = min; t <= top + step / 2; t += step) ticks.push(Math.round(t * 1e6) / 1e6);
+  return { min, max: ticks[ticks.length - 1], ticks };
+}

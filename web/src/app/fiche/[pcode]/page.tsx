@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Fiche from "@/components/fiche/Fiche";
 
 export const metadata: Metadata = {
-  title: "Fiche imprimable — Atlas du risque de décrochage scolaire",
+  title: "Fiche province, atlas du risque de décrochage scolaire",
 };
 
 export default async function FichePage({ params }: { params: Promise<{ pcode: string }> }) {

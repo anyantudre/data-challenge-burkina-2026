@@ -46,7 +46,7 @@ async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
     clearTimeout(timer);
     signal?.removeEventListener("abort", onAbort);
   }
-  if (!res.ok) throw new ApiError(`${res.status} ${res.statusText} — ${url}`, res.status);
+  if (!res.ok) throw new ApiError(`${res.status} ${res.statusText} : ${url}`, res.status);
   return (await res.json()) as T;
 }
 

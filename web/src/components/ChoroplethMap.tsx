@@ -1,14 +1,19 @@
 "use client";
 
-// Leaflet choropleth. Loaded through next/dynamic with ssr:false (see Atlas.tsx).
+// Leaflet choropleth without a basemap: white ground, tight fit on the country, zoom kept
+// (useful for 351 communes). Loaded through next/dynamic with ssr:false (see Atlas.tsx).
 // Geometry is mounted once per level; year/indicator changes only call setStyle().
-import { useEffect, useRef } from "react";
-import { GeoJSON, MapContainer, TileLayer, useMap } from "react-leaflet";
-import type { Feature, Geometry } from "geojson";
+// Panes, bottom to top: country outline, units (fills, thin white rules), estimated units (dashed outline),
+// parent boundaries (regions over provinces, provinces over communes), highlight (hover, selection).
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { GeoJSON, MapContainer, Pane, useMap, ZoomControl } from "react-leaflet";
+import type { Feature, FeatureCollection, Geometry } from "geojson";
 import L from "leaflet";
+import { api } from "@/lib/api";
 import { colorFor, NO_DATA_FILL, type Classes } from "@/lib/classify";
-import { fmt, LEVEL_LABEL } from "@/lib/format";
+import { fmt, LEVEL_LABEL_PLURAL, schoolYear } from "@/lib/format";
 import type { GeoLevel, Indicator, Level, UnitProperties, ValueRow } from "@/lib/types";
+import s from "./map.module.css";
 
 export interface ChoroplethMapProps {
   geo: GeoLevel | null;
@@ -19,22 +24,47 @@ export interface ChoroplethMapProps {
   classes: Classes | null;
   selected: string | null;
   onSelect: (pcode: string) => void;
+  /** Unit hovered in the ranking or the top-3 line (linked hover); the map outlines it. */
+  hovered?: string | null;
+  /** Called with the pcode under the pointer, null when it leaves. */
+  onHover?: (pcode: string | null) => void;
+  /** Forecast school year (2024 = 2024/25). Defaults to the year after the indicator's last year. */
+  forecastYear?: number | null;
+  /** Forecast rows of that year, per pcode, when the model has delivered them. */
+  forecastRows?: Map<string, ValueRow>;
 }
 
-// CARTO Positron now needs an API key: default to OSM tiles (desaturated in CSS),
-// override with NEXT_PUBLIC_TILE_URL (+ NEXT_PUBLIC_TILE_ATTRIBUTION) for another basemap.
-const TILE_URL = process.env.NEXT_PUBLIC_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-const TILE_ATTRIBUTION =
-  process.env.NEXT_PUBLIC_TILE_ATTRIBUTION ||
-  '&copy; <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a>';
+type UnitFeature = Feature<Geometry, UnitProperties>;
 
-const BF_BOUNDS = L.latLngBounds([9.3, -5.6], [15.2, 2.5]);
+const INK = "#16191d";
+const INK_2 = "#3b4148";
 
-function esc(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+/** Parent boundaries drawn over a level: regions over provinces, provinces over communes. */
+const PARENT: Partial<Record<Level, { level: Level; weight: number }>> = {
+  province: { level: "region", weight: 1.2 },
+  commune: { level: "province", weight: 0.9 },
+};
+const parentGeo = new Map<Level, Promise<GeoLevel | null>>();
+function loadParent(level: Level): Promise<GeoLevel | null> {
+  let p = parentGeo.get(level);
+  if (!p) {
+    p = api
+      .geo(level)
+      .then((r) => r.data)
+      .catch(() => {
+        parentGeo.delete(level);
+        return null;
+      });
+    parentGeo.set(level, p);
+  }
+  return p;
 }
 
-/** Injects the SVG hatch pattern used for "pas de donnée" into Leaflet's overlay SVG. */
+function esc(v: string): string {
+  return v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}
+
+/** Injects the "pas de donnée" hatch into Leaflet's overlay SVG (same look as the legend). */
 function ensureHatch(map: L.Map) {
   const svg = map.getPanes().overlayPane.querySelector("svg");
   if (!svg || svg.querySelector("#nodata-hatch")) return;
@@ -49,170 +79,336 @@ function ensureHatch(map: L.Map) {
   const bg = document.createElementNS(ns, "rect");
   bg.setAttribute("width", "6");
   bg.setAttribute("height", "6");
-  bg.setAttribute("fill", "#f3f3f3");
+  bg.setAttribute("fill", "#ffffff");
   const line = document.createElementNS(ns, "line");
   line.setAttribute("x1", "0");
   line.setAttribute("y1", "0");
   line.setAttribute("x2", "0");
   line.setAttribute("y2", "6");
-  line.setAttribute("stroke", "#9a9a9a");
-  line.setAttribute("stroke-width", "1.2");
+  line.setAttribute("stroke", "#c3c8ce");
+  line.setAttribute("stroke-width", "1.4");
   pattern.append(bg, line);
   defs.appendChild(pattern);
 }
 
+function parentLine(p: UnitProperties, level: Level): string {
+  if (level === "commune") {
+    const prov = p.adm2_name ? `province ${p.adm2_name}` : "";
+    const reg = p.adm1_name ? `région ${p.adm1_name}` : "";
+    return ["Commune", prov, reg].filter(Boolean).join(", ");
+  }
+  if (level === "province") return p.adm1_name ? `Province, région ${p.adm1_name}` : "Province";
+  if (level === "region13") return "Région avant 2025";
+  return "Région 2025";
+}
+
+function tipHtml(p: UnitProperties, props: ChoroplethMapProps): string {
+  const { valueByPcode, indicator, year, level, forecastRows } = props;
+  const row = valueByPcode.get(p.pcode);
+  const unit = indicator?.unit;
+  // null = no forecast for this view (the model covers the dropout rate per province only).
+  const fcYear =
+    props.forecastYear === undefined
+      ? indicator?.years.length
+        ? Math.max(...indicator.years) + 1
+        : null
+      : props.forecastYear;
+  const h: string[] = [`<div class="${s.tipName}">${esc(p.name)}</div>`];
+  h.push(`<div class="${s.tipSub}">${esc(parentLine(p, level))}</div>`);
+  if (!indicator) return h.join("");
+
+  const isFc = row?.kind === "forecast";
+  h.push(
+    `<div class="${s.tipRow}"><span>${isFc ? "Prévision " : ""}${esc(schoolYear(year))}</span>` +
+      `<strong class="${s.tipBig}">${esc(fmt(row?.value, unit))}</strong></div>`,
+  );
+  if (isFc && row?.lo != null && row?.hi != null) {
+    h.push(
+      `<div class="${s.tipRow} ${s.tipThin}"><span>Intervalle</span><span>${esc(fmt(row.lo))} à ${esc(fmt(row.hi, unit))}</span></div>`,
+    );
+  }
+  if (row?.is_estimated) {
+    h.push(
+      `<div class="${s.tipMeta}">Valeur estimée${level === "province" ? " (province créée en 2025, valeur de l'ancienne province)" : ""}</div>`,
+    );
+  }
+  if (row?.note) h.push(`<div class="${s.tipNote}">${esc(row.note)}</div>`);
+
+  if (!isFc && fcYear != null) {
+    const fc = forecastRows?.get(p.pcode);
+    if (fc && fc.value != null) {
+      h.push(
+        `<div class="${s.tipRow}"><span>Prévision ${esc(schoolYear(fcYear))}</span><strong>${esc(fmt(fc.value, unit))}</strong></div>`,
+      );
+      if (fc.lo != null && fc.hi != null) {
+        h.push(
+          `<div class="${s.tipRow} ${s.tipThin}"><span>Intervalle</span><span>${esc(fmt(fc.lo))} à ${esc(fmt(fc.hi, unit))}</span></div>`,
+        );
+      }
+    } else {
+      h.push(
+        `<div class="${s.tipRow} ${s.tipWait}"><span>Prévision ${esc(schoolYear(fcYear))}</span><span>en attente du modèle</span></div>`,
+      );
+    }
+  }
+  return h.join("");
+}
+
+/** Dashed outlines, parent boundaries: non-interactive overlays above the fills. */
+const Overlay = memo(function Overlay({ data, style }: { data: FeatureCollection | Feature; style: L.PathOptions }) {
+  return <GeoJSON data={data} style={() => style} interactive={false} />;
+});
+
 function Layer(props: ChoroplethMapProps) {
   const map = useMap();
   const layerRef = useRef<L.GeoJSON | null>(null);
-  const hoverRef = useRef<string | null>(null);
+  const tipRef = useRef<HTMLDivElement | null>(null);
+  const tipPcode = useRef<string | null>(null);
+  const [localHover, setLocalHover] = useState<string | null>(null);
+  const [parent, setParent] = useState<{ level: Level; geo: GeoLevel } | null>(null);
   // Latest props for Leaflet callbacks created once per geometry mount.
   const live = useRef(props);
   useEffect(() => {
     live.current = props;
   });
 
+  const { geo, level, valueByPcode, classes, selected } = props;
+  const hovered = props.onHover ? (props.hovered ?? null) : localHover;
+
+  const byPcode = useMemo(() => {
+    const m = new Map<string, UnitFeature>();
+    for (const f of geo?.features ?? []) m.set(f.properties.pcode, f);
+    return m;
+  }, [geo]);
+
+  // ---- fills ----
   const styleFor = (pcode: string): L.PathOptions => {
-    const { valueByPcode, classes, selected } = live.current;
-    const row = valueByPcode.get(pcode);
-    const fill = colorFor(row?.value, classes);
-    const isSel = pcode === selected;
-    const isHover = pcode === hoverRef.current;
+    const fill = colorFor(live.current.valueByPcode.get(pcode)?.value, live.current.classes);
     return {
       fillColor: fill ?? NO_DATA_FILL,
-      fillOpacity: fill ? 0.88 : 1,
-      color: isSel ? "#16191d" : isHover ? "#2c5a85" : fill ? "#ffffff" : "#a7abb0",
-      weight: isSel ? 2.6 : isHover ? 2 : 0.7,
-      dashArray: row?.is_estimated && !isSel ? "3 3" : undefined,
+      fillOpacity: 1,
+      color: fill ? "#ffffff" : "#c3c8ce",
+      weight: live.current.level === "commune" ? 0.4 : 0.7,
       opacity: 1,
     };
   };
-  // estimated units get a dark dashed outline so they stand out on any fill
-  const finalStyle = (pcode: string): L.PathOptions => {
-    const s = styleFor(pcode);
-    const row = live.current.valueByPcode.get(pcode);
-    if (row?.is_estimated && pcode !== live.current.selected && pcode !== hoverRef.current) {
-      return { ...s, color: "#16191d", weight: 1.2 };
-    }
-    return s;
-  };
-
   const restyle = () => {
     const layer = layerRef.current;
     if (!layer) return;
     ensureHatch(map);
     layer.eachLayer((l) => {
-      const path = l as L.Path & { feature?: Feature<Geometry, UnitProperties> };
+      const path = l as L.Path & { feature?: UnitFeature };
       const pcode = path.feature?.properties.pcode;
-      if (!pcode) return;
-      path.setStyle(finalStyle(pcode));
-      if (pcode === live.current.selected && path.getElement()?.nextSibling) path.bringToFront();
+      if (pcode) path.setStyle(styleFor(pcode));
     });
   };
+  // Recolour on any data change, without remounting geometry.
+  useEffect(restyle, [valueByPcode, classes, level, map]);
 
-  // Recolour on any data/selection change, without remounting geometry.
-  useEffect(restyle);
+  const byPcodeRef = useRef(byPcode);
+  useEffect(() => {
+    byPcodeRef.current = byPcode;
+  }, [byPcode]);
 
-  // Keep Leaflet in sync when the drawer opens/closes or the window resizes.
-  // Fit the country once the container has a real size: a map mounted in a hidden
-  // pane has 0×0 px, and fitting then zooms to the maximum.
+  // ---- tooltip (own element: flips at the edges instead of being clipped by the map box) ----
+  useEffect(() => {
+    const el = L.DomUtil.create("div", s.tip, map.getContainer());
+    el.hidden = true;
+    // Visual aid only: the ranking and the unit panel carry the same values for assistive tech.
+    el.setAttribute("aria-hidden", "true");
+    tipRef.current = el;
+    return () => {
+      el.remove();
+      tipRef.current = null;
+    };
+  }, [map]);
+  const placeTip = (pcode: string, cp: L.Point) => {
+    const el = tipRef.current;
+    const f = byPcodeRef.current.get(pcode);
+    if (!el || !f) return;
+    if (tipPcode.current !== pcode || el.hidden) {
+      el.innerHTML = tipHtml(f.properties, live.current);
+      tipPcode.current = pcode;
+    }
+    el.hidden = false;
+    const size = map.getSize();
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    let x = cp.x + 16;
+    let y = cp.y + 16;
+    if (x + w > size.x - 6) x = cp.x - w - 16;
+    if (y + h > size.y - 6) y = cp.y - h - 16;
+    el.style.transform = `translate(${Math.max(6, Math.round(x))}px, ${Math.max(6, Math.round(y))}px)`;
+  };
+  const hideTip = () => {
+    if (tipRef.current) tipRef.current.hidden = true;
+    tipPcode.current = null;
+  };
+  // Year or indicator changed under the pointer (playback): refresh the open tooltip.
+  useEffect(() => {
+    const el = tipRef.current;
+    const pcode = tipPcode.current;
+    const f = pcode ? byPcode.get(pcode) : undefined;
+    if (el && !el.hidden && f) el.innerHTML = tipHtml(f.properties, live.current);
+  }, [byPcode, valueByPcode, props.indicator, props.year, props.forecastRows]);
+
+  // ---- tight fit on the country; follows the column size (side columns fold) ----
+  const bounds = useMemo(() => (geo && geo.features.length ? L.geoJSON(geo).getBounds() : null), [geo]);
+  const autoFit = useRef(true);
+  const fitting = useRef(false);
   useEffect(() => {
     const el = map.getContainer();
-    let fitted = false;
     const fit = () => {
-      if (fitted || el.clientWidth === 0 || el.clientHeight === 0) return;
       map.invalidateSize({ pan: false });
-      map.fitBounds(BF_BOUNDS, { padding: [8, 8] });
-      fitted = true;
+      if (!autoFit.current || !bounds || el.clientWidth === 0 || el.clientHeight === 0) return;
+      fitting.current = true;
+      map.fitBounds(bounds, { padding: [6, 6], animate: false });
+      map.setMaxBounds(bounds.pad(0.6));
+      fitting.current = false;
     };
+    autoFit.current = true;
     fit();
-    const ro = new ResizeObserver(() => {
-      map.invalidateSize({ pan: false });
-      fit();
-    });
+    const ro = new ResizeObserver(fit);
     ro.observe(el);
-    return () => ro.disconnect();
-  }, [map]);
+    // After a zoom or pan by the user, keep their view on resize (no refit).
+    const onUser = () => {
+      if (!fitting.current) autoFit.current = false;
+    };
+    map.on("zoomstart dragstart", onUser);
+    return () => {
+      ro.disconnect();
+      map.off("zoomstart dragstart", onUser);
+    };
+  }, [map, bounds]);
 
-  // Pan to the selected unit when it is not visible (e.g. selection from URL or list).
+  // Pan to the selected unit when it is not visible (zoomed in, selection from the list).
   useEffect(() => {
-    const layer = layerRef.current;
-    if (!layer || !props.selected) return;
-    layer.eachLayer((l) => {
-      const path = l as L.Polygon & { feature?: Feature<Geometry, UnitProperties> };
-      if (path.feature?.properties.pcode === props.selected) {
-        const b = path.getBounds();
-        if (!map.getBounds().contains(b)) map.fitBounds(b, { maxZoom: 8, padding: [40, 40] });
-      }
-    });
-  }, [map, props.selected, props.geo]);
-
-  if (!props.geo) return null;
-
-  const tooltip = (feature: Feature<Geometry, UnitProperties>) => {
-    const { valueByPcode, indicator, year, level } = live.current;
-    const p = feature.properties;
-    const row = valueByPcode.get(p.pcode);
-    const parent = p.adm2_name ?? p.adm1_name;
-    const lines = [
-      `<div class="tip-name">${esc(p.name)}</div>`,
-      `<div class="tip-meta">${esc(LEVEL_LABEL[level])}${parent ? ` · ${esc(parent)}` : ""}</div>`,
-    ];
-    if (indicator) {
-      lines.push(
-        `<div>${esc(indicator.label)}${year ? ` (${year})` : ""} : <strong>${esc(fmt(row?.value, indicator.unit))}</strong></div>`,
-      );
-      if (row?.kind === "forecast") {
-        lines.push(
-          `<div class="tip-meta">Prévision${row.lo != null && row.hi != null ? ` · intervalle ${esc(fmt(row.lo))} – ${esc(fmt(row.hi))}` : ""}</div>`,
-        );
-      }
-      if (row?.is_estimated) lines.push(`<div class="tip-meta">Valeur estimée (province créée en 2025)</div>`);
+    const f = selected ? byPcode.get(selected) : undefined;
+    if (!f) return;
+    const b = L.geoJSON(f).getBounds();
+    if (b.isValid() && !map.getBounds().contains(b)) {
+      autoFit.current = false;
+      map.fitBounds(b, { maxZoom: 9, padding: [40, 40] });
     }
-    return lines.join("");
-  };
+  }, [map, selected, byPcode]);
+
+  // Accessible name of the map region.
+  useEffect(() => {
+    const ind = props.indicator?.label ?? "Carte";
+    map
+      .getContainer()
+      .setAttribute(
+        "aria-label",
+        `Carte : ${ind}, ${LEVEL_LABEL_PLURAL[level].toLowerCase()}, ${schoolYear(props.year)}. Zoom au clavier avec + et -.`,
+      );
+  }, [map, level, props.indicator, props.year]);
+
+  // ---- parent boundaries (regions over provinces, provinces over communes) ----
+  useEffect(() => {
+    const spec = PARENT[level];
+    if (!spec) return;
+    let alive = true;
+    loadParent(spec.level).then((g) => {
+      if (alive && g) setParent({ level: spec.level, geo: g });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [level]);
+  const parentSpec = PARENT[level];
+  const parentData = parentSpec && parent?.level === parentSpec.level ? parent.geo : null;
+
+  // ---- estimated units (dashed ink outline) ----
+  const estimated = useMemo(() => {
+    const feats: UnitFeature[] = [];
+    for (const [pcode, row] of valueByPcode) {
+      const f = row.is_estimated ? byPcode.get(pcode) : undefined;
+      if (f) feats.push(f);
+    }
+    return feats;
+  }, [valueByPcode, byPcode]);
+  const estKey = estimated.map((f) => f.properties.pcode).join(",");
+  const estData = useMemo<FeatureCollection>(() => ({ type: "FeatureCollection", features: estimated }), [estKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!geo) return null;
+  const selFeature = selected ? byPcode.get(selected) : undefined;
+  const hovFeature = hovered && hovered !== selected ? byPcode.get(hovered) : undefined;
 
   return (
-    <GeoJSON
-      key={`${props.level}:${props.geo.features.length}`}
-      ref={layerRef}
-      data={props.geo}
-      style={(f) => (f ? finalStyle((f.properties as UnitProperties).pcode) : {})}
-      onEachFeature={(feature, layer) => {
-        const f = feature as Feature<Geometry, UnitProperties>;
-        const pcode = f.properties.pcode;
-        layer.bindTooltip(() => tooltip(f), { sticky: true, className: "unit-tip", direction: "top", offset: [0, -6] });
-        layer.on({
-          click: () => live.current.onSelect(pcode),
-          mouseover: (e) => {
-            hoverRef.current = pcode;
-            const path = e.target as L.Path;
-            // no bringToFront here: re-inserting the SVG node under the cursor swallows clicks
-            path.setStyle(finalStyle(pcode));
-          },
-          mouseout: (e) => {
-            hoverRef.current = null;
-            const path = e.target as L.Path;
-            path.setStyle(finalStyle(pcode));
-          },
-        });
-      }}
-      eventHandlers={{ add: () => queueMicrotask(restyle) }}
-    />
+    <>
+      {/* Country outline: the same geometry stroked under the opaque fills, so only the outer half shows. */}
+      <Pane name="frame" style={{ zIndex: 395, pointerEvents: "none" }}>
+        <Overlay key={`frame:${level}:${geo.features.length}`} data={geo} style={{ color: INK_2, weight: 2, fill: false }} />
+      </Pane>
+      <GeoJSON
+        key={`${level}:${geo.features.length}`}
+        ref={layerRef}
+        data={geo}
+        style={(f) => (f ? styleFor((f.properties as UnitProperties).pcode) : {})}
+        onEachFeature={(feature, layer) => {
+          const pcode = (feature as UnitFeature).properties.pcode;
+          layer.on({
+            click: () => live.current.onSelect(pcode),
+            mouseover: (e: L.LeafletMouseEvent) => {
+              setLocalHover(pcode);
+              live.current.onHover?.(pcode);
+              placeTip(pcode, e.containerPoint);
+            },
+            mousemove: (e: L.LeafletMouseEvent) => placeTip(pcode, e.containerPoint),
+            mouseout: () => {
+              setLocalHover(null);
+              live.current.onHover?.(null);
+              hideTip();
+            },
+          });
+        }}
+        eventHandlers={{ add: () => queueMicrotask(restyle) }}
+      />
+      <Pane name="estimated" style={{ zIndex: 405, pointerEvents: "none" }}>
+        {estimated.length > 0 && (
+          <Overlay key={`est:${level}:${estKey}`} data={estData} style={{ color: INK, weight: 1.2, dashArray: "3 3", fill: false }} />
+        )}
+      </Pane>
+      <Pane name="parents" style={{ zIndex: 410, pointerEvents: "none" }}>
+        {parentData && parentSpec && (
+          <Overlay
+            key={`parent:${parentSpec.level}`}
+            data={parentData}
+            style={{ color: INK_2, weight: parentSpec.weight, opacity: 0.9, fill: false }}
+          />
+        )}
+      </Pane>
+      <Pane name="highlight" style={{ zIndex: 420, pointerEvents: "none" }}>
+        {selFeature && (
+          <>
+            <Overlay key={`sel-halo:${selected}`} data={selFeature} style={{ color: "#ffffff", weight: 5, fill: false }} />
+            <Overlay key={`sel:${selected}`} data={selFeature} style={{ color: INK, weight: 2.4, fill: false }} />
+          </>
+        )}
+        {hovFeature && <Overlay key={`hov:${hovered}`} data={hovFeature} style={{ color: INK, weight: 2.6, fill: false }} />}
+      </Pane>
+    </>
   );
 }
 
 export default function ChoroplethMap(props: ChoroplethMapProps) {
   return (
     <MapContainer
-      bounds={BF_BOUNDS}
-      minZoom={5}
+      className={s.map}
+      center={[12.3, -1.6]}
+      zoom={6}
+      minZoom={4}
       maxZoom={11}
-      zoomSnap={0.25}
+      zoomSnap={0.1}
+      zoomDelta={0.5}
+      wheelPxPerZoomLevel={120}
+      maxBoundsViscosity={0.8}
       scrollWheelZoom
+      zoomControl={false}
+      attributionControl={false}
       style={{ height: "100%", width: "100%" }}
-      attributionControl
     >
-      <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} className="basemap" />
+      <ZoomControl position="bottomright" zoomInTitle="Zoom avant" zoomOutTitle="Zoom arrière" />
       <Layer {...props} />
     </MapContainer>
   );

@@ -2,7 +2,7 @@
 // indicator at a given level, so colours mean the same thing from one year to the next.
 
 // Sequential single-hue blue, light to dark (5 classes).
-export const PALETTE = ["#dbe6f0", "#a9c3db", "#6f9bc1", "#3d6f9c", "#1d4269"];
+export const PALETTE = ["#dbe5ef", "#a9c0d8", "#6f94ba", "#3f6d99", "#1f4466"];
 export const NO_DATA_FILL = "url(#nodata-hatch)";
 export const NO_DATA_SWATCH = "#ececec";
 

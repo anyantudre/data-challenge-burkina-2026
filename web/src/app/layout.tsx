@@ -7,7 +7,7 @@ const serif = Source_Serif_4({ subsets: ["latin"], variable: "--font-serif", dis
 const sans = Source_Sans_3({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Atlas du risque de décrochage scolaire — Burkina Faso",
+  title: "Atlas du risque de décrochage scolaire, Burkina Faso",
   description:
     "Cartographie infranationale d'indicateurs liés au décrochage scolaire au Burkina Faso, observés et projetés.",
 };
