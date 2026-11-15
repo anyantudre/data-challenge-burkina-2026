@@ -1,337 +1,869 @@
 "use client";
 
-// Printable unit fiche (A4 portrait): identity, key figures for the latest year,
-// dropout series with forecast, risk class and audio summary when the API provides them.
+// Printable unit fiche (direction B): an A4 sheet on screen, one A4 page in print.
+// Identity, a generated reading sentence, key figures of the latest year (each with its own
+// school year), the 2024/25 forecast slots (filled only from forecast rows or `fiche`),
+// four mini-charts built from the unit's real series, a situation map and the sources.
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import {
-  Area,
-  CartesianGrid,
-  ComposedChart,
-  Line,
-  ResponsiveContainer,
-  XAxis,
-  YAxis,
-} from "recharts";
-import { api, mediaUrl, type Source } from "@/lib/api";
-import { fmt, LEVEL_LABEL, LEVEL_LABEL_PLURAL } from "@/lib/format";
-import { FICHE_ROLES, indicatorForRole, latestObserved } from "@/lib/indicators";
-import { nfAxis, toChartRows } from "@/lib/series";
-import type { Indicator, SeriesPoint, UnitCard } from "@/lib/types";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { api, type Source } from "@/lib/api";
+import { fmt, fmt1, LEVEL_LABEL, LEVEL_LABEL_PLURAL, ordinal, schoolYear } from "@/lib/format";
+import { indicatorForRole } from "@/lib/indicators";
+import { nfAxis } from "@/lib/series";
+import type { GeoLevel, Indicator, IndicatorValues, Level, SeriesPoint, UnitCard, ValueRow } from "@/lib/types";
 import f from "./fiche.module.css";
 
 type State =
   | { status: "loading" }
   | { status: "error"; message: string }
-  | { status: "ok"; card: UnitCard; indicators: Indicator[]; source: Source };
+  | {
+      status: "ok";
+      card: UnitCard;
+      indicators: Indicator[];
+      /** Dropout values of every unit of the same level (ranks, median); null when unavailable. */
+      values: IndicatorValues | null;
+      geo: GeoLevel | null;
+      source: Source;
+    };
 
-const DATA_CREDIT = "Données : DGESS, INSD, OCHA HDX, WorldPop";
+const WAIT = "En attente du modèle";
 
-interface KeyRow {
+// ---------- small helpers ----------
+
+const byYear = (a: { year: number }, b: { year: number }) => a.year - b.year;
+
+function observed(series: SeriesPoint[] | undefined): SeriesPoint[] {
+  return (series ?? []).filter((p) => p.kind === "observed" && p.value != null).sort(byYear);
+}
+
+/** "2e" with a superscript suffix. */
+function Ord({ n }: { n: number }) {
+  const s = ordinal(n);
+  return (
+    <>
+      {n}
+      <sup>{s.slice(String(n).length)}</sup>
+    </>
+  );
+}
+
+/** Signed difference in points, one decimal: "+2,8 pt", "-0,4 pt". */
+function points(d: number): string {
+  const v = Math.round(d * 10) / 10;
+  return `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmt1(Math.abs(v))} pt`;
+}
+
+function median(xs: number[]): number | null {
+  if (xs.length === 0) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+/** Rank of `pcode` among `rows` (ties share a rank), worst first. */
+function rankIn(rows: ValueRow[], pcode: string, higherIsWorse: boolean): { rank: number; n: number } | null {
+  const vals = rows.filter((r) => r.value != null && Number.isFinite(r.value));
+  const mine = vals.find((r) => r.pcode === pcode)?.value;
+  if (mine == null) return null;
+  const worse = vals.filter((r) => (higherIsWorse ? r.value! > mine : r.value! < mine)).length;
+  return { rank: worse + 1, n: vals.length };
+}
+
+const lower = (s: string) => s.toLocaleLowerCase("fr-FR");
+
+// ---------- key figures of context (each with its own latest year) ----------
+
+interface ContextSpec {
+  ids: string[];
+  label: string;
+  /** Replaces the school year when the measure is dated otherwise. */
+  dated?: string;
+  remark?: string;
+}
+
+const CONTEXT: ContextSpec[] = [
+  { ids: ["taux_achevement_primaire"], label: "Taux d'achèvement du primaire" },
+  { ids: ["eleves_par_maitre_primaire"], label: "Élèves par enseignant au primaire" },
+  {
+    ids: ["ecoles_fermees_primaire_province", "ecoles_fermees_primaire"],
+    label: "Écoles primaires fermées",
+    remark: "situation à la rentrée",
+  },
+  // CONASUR stopped publishing the situation by commune after March 2023: later school years
+  // carry that last situation (see docs/sources/contexte.md).
+  { ids: ["pdi_total"], label: "Personnes déplacées internes", remark: "dernière situation publiée : mars 2023" },
+  { ids: ["pop_5_14", "wp_pop_5_14"], label: "Population de 5 à 14 ans" },
+  // One measure (2019), repeated every year in the data.
+  { ids: ["incidence_pauvrete"], label: "Incidence de la pauvreté", dated: "2019" },
+];
+
+interface ContextRow {
   id: string;
   label: string;
-  unit: string;
-  source: string;
-  point: SeriesPoint;
+  value: string;
+  when: string;
+  remark: string;
+  estimated: boolean;
 }
 
-function capitalize(x: string): string {
-  return x ? x[0].toLocaleUpperCase("fr-FR") + x.slice(1) : x;
+// ---------- mini-charts ----------
+
+interface ChartSeries {
+  id: string;
+  name: string;
+  points: SeriesPoint[];
 }
+
+interface ChartSpec {
+  key: string;
+  title: string;
+  unit: string;
+  kind: "line" | "bars";
+  series: ChartSeries[];
+  /** Missing years inside the series range are "non publié" (closed schools). */
+  notPublished?: boolean;
+  /** Shows the forecast column (dropout only). */
+  forecast?: boolean;
+  caption?: string;
+}
+
+function niceStep(max: number): number {
+  const raw = max / 4;
+  const p = Math.pow(10, Math.floor(Math.log10(raw)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= raw) return m * p;
+  return 10 * p;
+}
+
+const axisLabel = (v: number) => (Math.abs(v) >= 1000 ? nfAxis.format(v) : fmt1(v));
+const shortYear = (y: number) => schoolYear(y);
+
+/** One letter per distinct (year, note) across the sheet; each note is listed once, under the first chart that shows it. */
+interface SheetNotes {
+  letter: Map<string, string>;
+  list: { key: string; letter: string; year: number; value: number | null; unit: string; text: string; chart: string }[];
+}
+const noteKey = (p: SeriesPoint) => `${p.year}|${p.note}`;
+
+function collectNotes(charts: ChartSpec[], years: number[]): SheetNotes {
+  const out: SheetNotes = { letter: new Map(), list: [] };
+  for (const c of charts)
+    for (const s of c.series)
+      for (const p of s.points)
+        if (p.kind === "observed" && p.note && p.value != null && years.includes(p.year) && !out.letter.has(noteKey(p))) {
+          const letter = String.fromCharCode(97 + out.list.length);
+          out.letter.set(noteKey(p), letter);
+          out.list.push({ key: noteKey(p), letter, year: p.year, value: p.value, unit: c.unit, text: p.note, chart: c.key });
+        }
+  return out;
+}
+
+function MiniChart({
+  spec,
+  years,
+  fcYear,
+  sheetNotes,
+}: {
+  spec: ChartSpec;
+  years: number[];
+  fcYear: number | null;
+  sheetNotes: SheetNotes;
+}) {
+  const uid = useId().replace(/:/g, "");
+  const W = 330;
+  const H = 112;
+  const m = { l: 32, r: 8, t: 14, b: 18 };
+  const iw = W - m.l - m.r;
+  const ih = H - m.t - m.b;
+  const n = years.length;
+  const step = iw / Math.max(1, n);
+  const x = (y: number) => m.l + (years.indexOf(y) + 0.5) * step;
+  const inRange = (p: SeriesPoint) => years.includes(p.year) && p.value != null;
+
+  const all: number[] = [];
+  for (const s of spec.series)
+    for (const p of s.points)
+      if (inRange(p)) {
+        all.push(p.value!);
+        if (p.hi != null) all.push(p.hi);
+      }
+  const maxV = Math.max(1, ...all);
+  const st = niceStep(maxV);
+  const top = Math.ceil(maxV / st) * st;
+  const ys = (v: number) => m.t + ih - (Math.max(0, v) / top) * ih;
+  const ticks: number[] = [];
+  for (let t = 0; t <= top + st / 2; t += st) ticks.push(t);
+
+  const notes = sheetNotes.list.filter((x) => x.chart === spec.key);
+  // letters already drawn at a given year (two series sharing a note get one mark)
+  const drawn = new Set<string>();
+
+  const main = spec.series[0];
+  const lastObs = observed(main.points).filter(inRange).at(-1) ?? null;
+  const fcPoint =
+    spec.forecast && fcYear != null
+      ? main.points.find((p) => p.kind === "forecast" && p.year === fcYear && p.value != null) ?? null
+      : null;
+  const fcPending = spec.forecast && fcYear != null && years.includes(fcYear) && !fcPoint;
+
+  const label = `${spec.title}, ${spec.series.map((s) => s.name).join(" et ")}, de ${shortYear(years[0])} à ${shortYear(years[n - 1])}`;
+
+  const out: ReactNode[] = [];
+  // grid and y axis
+  ticks.forEach((t) => {
+    out.push(
+      <g key={`t${t}`}>
+        <line className={f.gl} x1={m.l} x2={W - m.r} y1={ys(t)} y2={ys(t)} />
+        <text className={f.ax} x={m.l - 4} y={ys(t) + 3} textAnchor="end">
+          {axisLabel(t)}
+        </text>
+      </g>,
+    );
+  });
+  // x axis labels (every other year, always the last)
+  years.forEach((y, i) => {
+    if (i % 2 === 0 || i === n - 1)
+      out.push(
+        <text key={`x${y}`} className={f.ax} x={x(y)} y={H - 4} textAnchor="middle">
+          {shortYear(y)}
+        </text>,
+      );
+  });
+
+  if (fcPending && fcYear != null) {
+    out.push(
+      <g key="fcwait">
+        <rect
+          className={f.fcCol}
+          x={x(fcYear) - step / 2 + 1}
+          y={m.t}
+          width={step - 2}
+          height={ih}
+          fill={`url(#h${uid})`}
+        />
+      </g>,
+    );
+  }
+
+  if (spec.kind === "bars") {
+    const s = main;
+    const pts = s.points.filter(inRange);
+    const first = pts[0]?.year;
+    const last = pts.at(-1)?.year;
+    years.forEach((y) => {
+      const p = pts.find((q) => q.year === y);
+      const bw = step * 0.62;
+      const bx = x(y) - bw / 2;
+      if (p) {
+        const isLast = y === last;
+        out.push(
+          <g key={`b${y}`}>
+            <rect className={isLast ? f.barLast : f.bar} x={bx} y={ys(p.value!)} width={bw} height={m.t + ih - ys(p.value!)} />
+            {(top < 1000 || isLast) && (
+              <text className={f.barVal} x={x(y)} y={ys(p.value!) - 3} textAnchor="middle">
+                {top < 1000 ? fmt1(p.value) : fmt(p.value)}
+              </text>
+            )}
+          </g>,
+        );
+      } else if (spec.notPublished && first != null && last != null && y > first && y < last) {
+        out.push(
+          <g key={`np${y}`}>
+            <rect className={f.np} x={bx} y={m.t + ih - 12} width={bw} height={12} fill={`url(#h${uid})`} />
+            <text className={f.ax} x={x(y)} y={m.t + ih - 15} textAnchor="middle">
+              n.p.
+            </text>
+          </g>,
+        );
+      }
+    });
+    out.push(<line key="base" className={f.base} x1={m.l} x2={W - m.r} y1={m.t + ih} y2={m.t + ih} />);
+  } else {
+    spec.series.forEach((s, si) => {
+      const pts = observed(s.points).filter(inRange);
+      // break the line where a year is missing
+      let d = "";
+      let prev: number | null = null;
+      for (const p of pts) {
+        const cmd = prev != null && years.indexOf(p.year) === years.indexOf(prev) + 1 ? "L" : "M";
+        d += `${cmd}${x(p.year).toFixed(1)},${ys(p.value!).toFixed(1)}`;
+        prev = p.year;
+      }
+      out.push(<path key={`l${s.id}`} className={si === 0 ? f.ln : f.ln2} d={d} />);
+      pts.forEach((p) => {
+        const nk = p.note ? noteKey(p) : "";
+        const letter = nk && !drawn.has(nk) ? sheetNotes.letter.get(nk) : undefined;
+        if (letter) drawn.add(nk);
+        out.push(
+          <g key={`p${s.id}${p.year}`}>
+            <circle className={si === 0 ? f.dot : f.dot2} cx={x(p.year)} cy={ys(p.value!)} r={si === 0 ? 2.2 : 1.8} />
+            {letter && (
+              <text className={f.noteMark} x={x(p.year) + 4} y={ys(p.value!) - 4}>
+                {letter}
+              </text>
+            )}
+          </g>,
+        );
+      });
+    });
+    if (lastObs && spec.series.length === 1 && !fcPoint) {
+      const yv = ys(lastObs.value!);
+      out.push(
+        <text key="lastv" className={f.lastVal} x={x(lastObs.year)} y={yv < m.t + 12 ? yv + 12 : yv - 6} textAnchor="middle">
+          {fmt(lastObs.value, spec.unit === "%" ? "%" : undefined)}
+        </text>,
+      );
+    }
+    if (fcPoint && lastObs) {
+      out.push(
+        <g key="fc">
+          {fcPoint.lo != null && fcPoint.hi != null && (
+            <g className={f.fcBand}>
+              <line x1={x(fcPoint.year)} x2={x(fcPoint.year)} y1={ys(fcPoint.lo)} y2={ys(fcPoint.hi)} />
+              <line x1={x(fcPoint.year) - 4} x2={x(fcPoint.year) + 4} y1={ys(fcPoint.lo)} y2={ys(fcPoint.lo)} />
+              <line x1={x(fcPoint.year) - 4} x2={x(fcPoint.year) + 4} y1={ys(fcPoint.hi)} y2={ys(fcPoint.hi)} />
+            </g>
+          )}
+          <path
+            className={f.lnFc}
+            d={`M${x(lastObs.year).toFixed(1)},${ys(lastObs.value!).toFixed(1)}L${x(fcPoint.year).toFixed(1)},${ys(fcPoint.value!).toFixed(1)}`}
+          />
+          <circle className={f.dotFc} cx={x(fcPoint.year)} cy={ys(fcPoint.value!)} r={2.6} />
+        </g>,
+      );
+    }
+  }
+
+  return (
+    <figure className={f.chartBox}>
+      <figcaption className={f.chartHead}>
+        <h3>{spec.title}</h3>
+        <span>{spec.unit === "%" ? "en %" : spec.unit}</span>
+      </figcaption>
+      {spec.series.length > 1 && (
+        <p className={f.chartKey}>
+          {spec.series.map((s, i) => (
+            <span key={s.id}>
+              <i className={i === 0 ? f.kLine : f.kDash} aria-hidden="true" /> {s.name}
+            </span>
+          ))}
+        </p>
+      )}
+      <svg className={f.chart} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
+        <defs>
+          <pattern id={`h${uid}`} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="5" height="5" fill="#ffffff" />
+            <line x1="0" y1="0" x2="0" y2="5" stroke="#c3c8ce" strokeWidth="1.4" />
+          </pattern>
+        </defs>
+        {out}
+      </svg>
+      {notes.length > 0 && (
+        <ol className={f.notes}>
+          {notes.map((x) => (
+            <li key={x.key}>
+              <b>{x.letter}</b> {schoolYear(x.year)} ({fmt(x.value, x.unit === "%" ? "%" : undefined)}) : {x.text}
+            </li>
+          ))}
+        </ol>
+      )}
+      {spec.caption && <p className={f.cap}>{spec.caption}</p>}
+      {fcPending && fcYear != null && (
+        <p className={f.cap}>
+          <i className={f.kHatch} aria-hidden="true" /> {schoolYear(fcYear)} : prévision et intervalle en attente du modèle.
+        </p>
+      )}
+      {fcPoint && (
+        <p className={f.cap}>
+          {schoolYear(fcPoint.year)} : prévision {fmt(fcPoint.value, "%")}
+          {fcPoint.lo != null && fcPoint.hi != null ? `, intervalle ${fmt1(fcPoint.lo)} à ${fmt(fcPoint.hi, "%")}` : ""}.
+        </p>
+      )}
+    </figure>
+  );
+}
+
+// ---------- situation map ----------
+
+type Ring = number[][];
+
+function rings(geom: GeoLevel["features"][number]["geometry"]): Ring[] {
+  if (!geom) return [];
+  if (geom.type === "Polygon") return geom.coordinates as Ring[];
+  if (geom.type === "MultiPolygon") return (geom.coordinates as Ring[][]).flat();
+  return [];
+}
+
+function SituationMap({ geo, pcode, name }: { geo: GeoLevel; pcode: string; name: string }) {
+  const paths = useMemo(() => {
+    let x0 = Infinity,
+      x1 = -Infinity,
+      y0 = Infinity,
+      y1 = -Infinity;
+    for (const ft of geo.features)
+      for (const r of rings(ft.geometry))
+        for (const [lon, lat] of r) {
+          if (lon < x0) x0 = lon;
+          if (lon > x1) x1 = lon;
+          if (lat < y0) y0 = lat;
+          if (lat > y1) y1 = lat;
+        }
+    const k = Math.cos((((y0 + y1) / 2) * Math.PI) / 180);
+    const W = 200;
+    const s = W / ((x1 - x0) * k);
+    const H = (y1 - y0) * s;
+    const list = geo.features.map((ft) => {
+      let d = "";
+      for (const r of rings(ft.geometry)) {
+        let px = NaN,
+          py = NaN,
+          seg = "";
+        for (const [lon, lat] of r) {
+          const X = (lon - x0) * k * s;
+          const Y = (y1 - lat) * s;
+          if (seg && Math.abs(X - px) < 0.7 && Math.abs(Y - py) < 0.7) continue;
+          seg += `${seg ? "L" : "M"}${X.toFixed(1)},${Y.toFixed(1)}`;
+          px = X;
+          py = Y;
+        }
+        d += `${seg}Z`;
+      }
+      return { pcode: ft.properties.pcode, d };
+    });
+    return { list, W, H };
+  }, [geo]);
+  const on = paths.list.find((p) => p.pcode === pcode);
+  return (
+    <figure className={f.loc}>
+      <svg viewBox={`-2 -2 ${paths.W + 4} ${paths.H + 4}`} role="img" aria-label={`Situation de ${name} dans le pays`}>
+        {paths.list.map((p) => (
+          <path key={p.pcode} d={p.d} className={f.locUnit} />
+        ))}
+        {on && <path d={on.d} className={f.locOn} />}
+      </svg>
+      <figcaption>Situation dans le pays</figcaption>
+    </figure>
+  );
+}
+
+// ---------- the fiche ----------
 
 export default function Fiche({ pcode }: { pcode: string }) {
   const [state, setState] = useState<State>({ status: "loading" });
+  const [today, setToday] = useState("");
+
+  useEffect(() => {
+    setToday(new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(new Date()));
+  }, []);
 
   useEffect(() => {
     const ctrl = new AbortController();
+    const { signal } = ctrl;
     setState({ status: "loading" });
-    Promise.all([api.unit(pcode, ctrl.signal), api.indicators(ctrl.signal)])
-      .then(([u, ind]) => {
-        setState({
-          status: "ok",
-          card: u.data,
-          indicators: ind.data,
-          source: u.source === "demo" || ind.source === "demo" ? "demo" : "api",
-        });
-      })
-      .catch((err: unknown) => {
-        if (ctrl.signal.aborted) return;
-        setState({ status: "error", message: err instanceof Error ? err.message : String(err) });
+    (async () => {
+      const [u, ind] = await Promise.all([api.unit(pcode, signal), api.indicators(signal)]);
+      const card = u.data;
+      const abId = indicatorForRole("abandon", Object.keys(card.series));
+      const geoLevel: Level = card.level;
+      const [vals, geo] = await Promise.all([
+        abId ? api.values(abId, card.level, signal).catch(() => null) : Promise.resolve(null),
+        api.geo(geoLevel, signal).catch(() => null),
+      ]);
+      if (signal.aborted) return;
+      const demo = [u, ind, vals, geo].some((r) => r?.source === "demo");
+      setState({
+        status: "ok",
+        card,
+        indicators: ind.data,
+        values: vals?.data ?? null,
+        geo: geo?.data ?? null,
+        source: demo ? "demo" : "api",
       });
+    })().catch((err: unknown) => {
+      if (signal.aborted) return;
+      setState({ status: "error", message: err instanceof Error ? err.message : String(err) });
+    });
     return () => ctrl.abort();
   }, [pcode]);
 
   const card = state.status === "ok" ? state.card : null;
-  const byId = useMemo(
-    () => new Map((state.status === "ok" ? state.indicators : []).map((i) => [i.id, i])),
-    [state],
-  );
 
   // The browser uses the document title as the default PDF file name.
   useEffect(() => {
     if (card) document.title = `Fiche ${card.name} (${card.pcode})`;
   }, [card]);
 
-  const keyRows: KeyRow[] = useMemo(() => {
-    if (!card) return [];
+  const view = useMemo(() => {
+    if (state.status !== "ok") return null;
+    const { card, indicators, values } = state;
+    const byId = new Map(indicators.map((i) => [i.id, i]));
     const ids = Object.keys(card.series);
-    const out: KeyRow[] = [];
-    for (const { role, label } of FICHE_ROLES) {
-      const id = indicatorForRole(role, ids);
+    const abId = indicatorForRole("abandon", ids);
+    const abInd = abId ? byId.get(abId) : undefined;
+    const ab = abId ? card.series[abId] : [];
+    const abObs = observed(ab);
+    const cur = abObs.at(-1) ?? null;
+    const prev = cur ? abObs.find((p) => p.year === cur.year - 1) ?? null : null;
+    const fcYear = cur ? cur.year + 1 : null;
+    const fc = fcYear != null ? ab.find((p) => p.kind === "forecast" && p.year === fcYear && p.value != null) ?? null : null;
+    const worse = abInd?.higher_is_worse !== false;
+
+    const rowsCur = cur && values ? values.rows.filter((r) => r.year === cur.year && r.kind === "observed") : [];
+    const rank = cur ? rankIn(rowsCur, card.pcode, worse) : null;
+    const med = median(rowsCur.filter((r) => r.value != null).map((r) => r.value!));
+
+    const rowsFc = fcYear != null && values ? values.rows.filter((r) => r.year === fcYear && r.kind === "forecast") : [];
+    const fcRank =
+      card.fiche?.rank != null && card.fiche.n != null
+        ? { rank: card.fiche.rank, n: card.fiche.n }
+        : fc
+          ? rankIn(rowsFc, card.pcode, worse)
+          : null;
+    const riskClass = card.fiche?.risk_class ?? null;
+
+    // context rows
+    const context: ContextRow[] = [];
+    for (const c of CONTEXT) {
+      const id = c.ids.find((i) => observed(card.series[i]).length > 0);
       if (!id) continue;
-      const point = latestObserved(card.series[id]);
-      if (!point) continue;
+      const p = observed(card.series[id]).at(-1)!;
       const ind = byId.get(id);
-      out.push({ id, label, unit: ind?.unit ?? "", source: ind?.source ?? "", point });
+      context.push({
+        id,
+        label: c.label,
+        value: fmt(p.value, ind?.unit),
+        when: c.dated ?? schoolYear(p.year),
+        remark: c.remark ?? "",
+        estimated: !!p.is_estimated,
+      });
     }
-    return out;
-  }, [card, byId]);
+    const whenSet = new Set([cur ? schoolYear(cur.year) : null, ...context.map((r) => r.when)].filter(Boolean));
 
-  const dropoutId = card ? indicatorForRole("abandon", Object.keys(card.series)) : null;
-  const dropout = dropoutId && card ? card.series[dropoutId] : [];
-  const dropoutInd = dropoutId ? byId.get(dropoutId) : undefined;
-  const chartRows = toChartRows(dropout.filter((p) => p.value != null));
-  const hasFc = chartRows.some((r) => r.point.kind === "forecast");
-  const hasBand = chartRows.some((r) => r.point.lo != null && r.point.hi != null);
+    // chart x range: from the first dropout year to the forecast year
+    const firstYear = abObs[0]?.year ?? 2016;
+    const lastYear = fcYear ?? Math.max(firstYear, ...ids.flatMap((i) => observed(card.series[i]).map((p) => p.year)));
+    const years: number[] = [];
+    for (let y = firstYear; y <= lastYear && years.length < 12; y++) years.push(y);
 
-  const sources = [...new Set([...keyRows.map((r) => r.source), dropoutInd?.source ?? ""].filter(Boolean))];
-  const anyEstimated = keyRows.some((r) => r.point.is_estimated) || dropout.some((p) => p.is_estimated);
+    const S = (id: string | null, name: string): ChartSeries | null =>
+      id && card.series[id] ? { id, name, points: [...card.series[id]].sort(byYear) } : null;
+    const enough = (s: ChartSeries | null) =>
+      !!s && s.points.filter((p) => p.kind === "observed" && p.value != null && years.includes(p.year)).length >= 2;
+    const startNote = (s: ChartSeries) => {
+      const first = observed(s.points).find((p) => years.includes(p.year));
+      return first && first.year > years[0] ? `Série disponible depuis ${schoolYear(first.year)}.` : undefined;
+    };
 
-  const former = card?.former && card.level !== "region13"
-    ? [
-        card.former.region ? `région ${card.former.region}` : null,
-        card.former.province ? `province ${card.former.province}` : null,
-      ]
-        .filter(Boolean)
-        .join(", ")
-    : "";
+    const candidates: (ChartSpec | null)[] = [];
+    const sAb = S(abId, "ensemble");
+    if (enough(sAb))
+      candidates.push({ key: "ab", title: "Taux d'abandon", unit: "%", kind: "line", series: [sAb!], forecast: true });
+    const sF = S(indicatorForRole("abandon_filles", ids), "filles");
+    const sG = S(indicatorForRole("abandon_garcons", ids), "garçons");
+    if (enough(sF) && enough(sG)) {
+      const lf = observed(sF!.points).at(-1);
+      const lg = observed(sG!.points).find((p) => p.year === lf?.year);
+      candidates.push({
+        key: "fg",
+        title: "Abandon des filles et des garçons",
+        unit: "%",
+        kind: "line",
+        series: [sF!, sG!],
+        caption:
+          lf && lg && lf.value != null && lg.value != null
+            ? `Écart ${schoolYear(lf.year)} : ${points(lf.value - lg.value)} (filles moins garçons).`
+            : undefined,
+      });
+    }
+    const fermId = ["ecoles_fermees_primaire_province", "ecoles_fermees_primaire"].find((i) => card.series[i]) ?? null;
+    const sFerm = S(fermId, "écoles fermées");
+    const fermPts = sFerm ? observed(sFerm.points).filter((p) => years.includes(p.year)) : [];
+    const fermGap =
+      fermPts.length > 1 && fermPts.at(-1)!.year - fermPts[0].year + 1 > fermPts.length;
+    if (enough(sFerm))
+      candidates.push({
+        key: "ferm",
+        title: "Écoles primaires fermées",
+        unit: "écoles",
+        kind: "bars",
+        series: [sFerm!],
+        notPublished: true,
+        caption: [startNote(sFerm!), fermGap ? "n.p. : non publié, ce qui ne veut pas dire zéro." : null]
+          .filter(Boolean)
+          .join(" "),
+      });
+    const lineSpec = (id: string | null, title: string, unitFallback: string): ChartSpec | null => {
+      const s = S(id, title);
+      if (!enough(s)) return null;
+      return { key: id!, title, unit: byId.get(id!)?.unit ?? unitFallback, kind: "line", series: [s!], caption: startNote(s!) };
+    };
+    candidates.push(lineSpec(indicatorForRole("eleves_par_maitre", ids), "Élèves par enseignant", "élèves"));
+    candidates.push(lineSpec(ids.includes("taux_achevement_primaire") ? "taux_achevement_primaire" : null, "Taux d'achèvement du primaire", "%"));
+    const sPdi = S(ids.includes("pdi_total") ? "pdi_total" : null, "personnes déplacées internes");
+    if (enough(sPdi))
+      candidates.push({
+        key: "pdi",
+        title: "Personnes déplacées internes",
+        unit: "personnes",
+        kind: "bars",
+        series: [sPdi!],
+        caption: [startNote(sPdi!), "Dernière situation publiée : mars 2023."].filter(Boolean).join(" "),
+      });
+    candidates.push(lineSpec(indicatorForRole("redoublement", ids), "Taux de redoublement", "%"));
+    const charts = candidates.filter((c): c is ChartSpec => c != null).slice(0, 4);
 
-  const today = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(new Date());
+    // sources actually used on the sheet
+    const used = new Set<string>([
+      ...(abId ? [abId] : []),
+      ...context.map((r) => r.id),
+      ...charts.flatMap((c) => c.series.map((s) => s.id)),
+    ]);
+    const sources = [...new Set([...used].map((i) => byId.get(i)?.source).filter((s): s is string => !!s))];
+
+    const notes = collectNotes(charts, years);
+    const estimated = !!cur?.is_estimated;
+    return {
+      notes, abInd, cur, prev, fc, fcYear, rank, med, fcRank, riskClass, context, whenSet, years, charts, sources, estimated };
+  }, [state]);
+
+  const levelWord = card ? lower(LEVEL_LABEL[card.level] ?? "unité") : "province";
+  const levelPlural = card ? lower(LEVEL_LABEL_PLURAL[card.level] ?? "unités") : "provinces";
+  const region = card?.parents.find((p) => p.level === "region") ?? card?.parents[0] ?? null;
+  const former =
+    card?.former && card.level !== "region13"
+      ? [
+          card.former.region ? `région ${card.former.region}` : null,
+          card.former.province && card.level !== "region" ? `province ${card.former.province}` : null,
+        ]
+          .filter(Boolean)
+          .join(", ")
+      : "";
+  const demo = state.status === "ok" && state.source === "demo";
+
+  // reading sentence, generated from the data only
+  let reading: ReactNode = null;
+  if (card && view?.cur) {
+    const { cur, prev, rank, med } = view;
+    reading = (
+      <>
+        En {schoolYear(cur.year)}, le taux d&apos;abandon au primaire est de <b>{fmt(cur.value, "%")}</b>
+        {rank ? (
+          <>
+            , <Ord n={rank.rank} /> sur {rank.n} {levelPlural}
+          </>
+        ) : null}
+        .{prev && prev.value != null ? ` Il était de ${fmt(prev.value, "%")} en ${schoolYear(prev.year)}.` : ""}
+        {med != null ? ` La médiane des ${levelPlural} est de ${fmt(med, "%")}.` : ""}
+        {view.estimated && card.former?.province
+          ? ` Valeur estimée : la ${levelWord} reprend le taux de l'ancienne province ${card.former.province}, scindée en 2025.`
+          : ""}
+        {cur.note ? ` ${cur.note}` : ""}
+      </>
+    );
+  }
 
   return (
     <div className={f.page}>
       <div className={f.toolbar}>
-        <Link href={card ? `/?level=${card.level}&unit=${encodeURIComponent(card.pcode)}` : "/"} className={f.back}>
+        <Link href={`/?unit=${encodeURIComponent(card?.pcode ?? pcode)}`} className={f.back}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" className={f.ico}>
+            <path d="M5 12h14M5 12l6 6M5 12l6-6" />
+          </svg>
           Retour à l&apos;atlas
         </Link>
         <span className={f.spacer} />
-        {state.status === "ok" && state.source === "demo" && (
-          <span className={f.demo}>Données de démonstration, sans valeur statistique</span>
+        {demo && (
+          <span className={f.demo} role="status">
+            Données de démonstration, sans valeur statistique
+          </span>
         )}
         <button type="button" className={f.print} onClick={() => window.print()} disabled={!card}>
-          Imprimer / PDF
+          <svg viewBox="0 0 24 24" aria-hidden="true" className={f.ico}>
+            <path d="M17 17h2a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h2M17 9V5a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2v4M7 13h10v8H7z" />
+          </svg>
+          Imprimer ou enregistrer en PDF
         </button>
       </div>
 
-      <article className={f.sheet} aria-busy={state.status === "loading"}>
+      <article className={f.sheet} aria-busy={state.status === "loading"} aria-label="Fiche au format A4">
         {state.status === "loading" && <p className={f.status}>Chargement de la fiche…</p>}
         {state.status === "error" && (
           <p className={f.error} role="alert">
-            Fiche indisponible pour {pcode} : {state.message}
+            Fiche indisponible pour {pcode} : {state.message}
           </p>
         )}
 
-        {card && (
+        {card && view && (
           <>
+            <div className={f.top}>
+              <span>Atlas du risque de décrochage scolaire</span>
+              <span>
+                Fiche {levelWord}
+                {today ? `, éditée le ${today}` : ""}
+              </span>
+            </div>
+
             <header className={f.head}>
-              <p className={f.kicker}>
-                Atlas du risque de décrochage scolaire · Burkina Faso
-                <span className={f.kickerRight}>Fiche {LEVEL_LABEL[card.level]?.toLowerCase() ?? "unité"}</span>
-              </p>
-              <h1>{card.name}</h1>
-              <dl className={f.identity}>
-                <div>
-                  <dt>Niveau</dt>
-                  <dd>{LEVEL_LABEL[card.level] ?? card.level}</dd>
-                </div>
-                <div>
-                  <dt>Code</dt>
-                  <dd className={f.code}>{card.pcode}</dd>
-                </div>
-                {card.parents.map((p) => (
-                  <div key={p.pcode}>
-                    <dt>{LEVEL_LABEL[p.level] ?? p.level}</dt>
-                    <dd>{p.name}</dd>
-                  </div>
-                ))}
-                {former && (
+              <div>
+                <h1>{card.name}</h1>
+                <dl className={f.meta}>
+                  {region && region.pcode !== card.pcode && (
+                    <div>
+                      <dt>{LEVEL_LABEL[region.level] ?? "Région"}</dt>
+                      <dd>{region.name}</dd>
+                    </div>
+                  )}
                   <div>
-                    <dt>Ancien découpage</dt>
-                    <dd>{former}</dd>
+                    <dt>Code</dt>
+                    <dd>{card.pcode}</dd>
                   </div>
-                )}
-              </dl>
+                  {former && (
+                    <div>
+                      <dt>Avant 2025</dt>
+                      <dd>{former}</dd>
+                    </div>
+                  )}
+                  {view.estimated && (
+                    <div>
+                      <dt>Valeurs</dt>
+                      <dd>estimées</dd>
+                    </div>
+                  )}
+                </dl>
+              </div>
+              {state.status === "ok" && state.geo && <SituationMap geo={state.geo} pcode={card.pcode} name={card.name} />}
             </header>
 
-            <section className={f.block}>
-              <h2>Chiffres clés</h2>
-              {keyRows.length === 0 ? (
-                <p className={f.note}>Aucun des indicateurs clés n&apos;est renseigné pour cette unité.</p>
-              ) : (
-                <table className={f.table}>
-                  <thead>
-                    <tr>
-                      <th scope="col">Indicateur</th>
-                      <th scope="col" className={f.num}>
-                        Valeur
-                      </th>
-                      <th scope="col">Unité</th>
-                      <th scope="col" className={f.num}>
-                        Année
-                      </th>
-                      <th scope="col">Source</th>
-                    </tr>
-                  </thead>
+            {reading && <p className={f.reading}>{reading}</p>}
+
+            {view.cur ? (
+              <section className={f.band} aria-label="Chiffres observés">
+                <div>
+                  <span className={f.k}>Taux d&apos;abandon, {schoolYear(view.cur.year)}</span>
+                  <span className={f.v}>{fmt(view.cur.value, "%")}</span>
+                  <span className={f.d}>CP1 à CM1</span>
+                </div>
+                <div>
+                  <span className={f.k}>Sur un an</span>
+                  <span className={f.v}>
+                    {view.prev?.value != null && view.cur.value != null ? points(view.cur.value - view.prev.value) : "n.d."}
+                  </span>
+                  <span className={f.d}>par rapport à {schoolYear(view.cur.year - 1)}</span>
+                </div>
+                <div>
+                  <span className={f.k}>Rang observé</span>
+                  <span className={f.v}>
+                    {view.rank ? (
+                      <>
+                        <Ord n={view.rank.rank} /> <small>sur {view.rank.n}</small>
+                      </>
+                    ) : (
+                      "n.d."
+                    )}
+                  </span>
+                  <span className={f.d}>1 = taux le plus élevé</span>
+                </div>
+                <div>
+                  <span className={f.k}>Médiane des {levelPlural}</span>
+                  <span className={f.v}>{fmt(view.med, "%")}</span>
+                  <span className={f.d}>{schoolYear(view.cur.year)}</span>
+                </div>
+              </section>
+            ) : (
+              <p className={f.reading}>Pas de taux d&apos;abandon publié pour cette unité.</p>
+            )}
+
+            {view.fcYear != null && (
+              <section className={f.fcSec} aria-label={`Prévision ${schoolYear(view.fcYear)}`}>
+                <div className={f.secHead}>
+                  <h2>Prévision {schoolYear(view.fcYear)}</h2>
+                  {!view.fc && !view.riskClass && <span className={f.waitTag}>{WAIT}</span>}
+                </div>
+                <div className={f.slots}>
+                  <Slot k={`Taux prévu ${schoolYear(view.fcYear)}`} v={view.fc ? fmt(view.fc.value, "%") : null} />
+                  <Slot
+                    k="Intervalle de prévision"
+                    v={view.fc?.lo != null && view.fc.hi != null ? `${fmt1(view.fc.lo)} à ${fmt(view.fc.hi, "%")}` : null}
+                  />
+                  <Slot
+                    k="Rang prévu"
+                    v={
+                      view.fcRank ? (
+                        <>
+                          <Ord n={view.fcRank.rank} /> <small>sur {view.fcRank.n}</small>
+                        </>
+                      ) : null
+                    }
+                  />
+                  <Slot
+                    k="Classe de risque"
+                    v={view.riskClass ? view.riskClass[0].toLocaleUpperCase("fr-FR") + view.riskClass.slice(1) : null}
+                  />
+                </div>
+              </section>
+            )}
+
+            {view.context.length > 0 && (
+              <section className={f.ctx}>
+                <div className={f.secHead}>
+                  <h2>Contexte</h2>
+                  <span>
+                    {view.whenSet.size > 1
+                      ? "Dernière valeur disponible ; les indicateurs n'ont pas tous la même dernière année"
+                      : "Dernière valeur disponible"}
+                  </span>
+                </div>
+                <table className={f.ctxTable}>
                   <tbody>
-                    {keyRows.map((r) => (
+                    {view.context.map((r) => (
                       <tr key={r.id}>
                         <th scope="row">{r.label}</th>
                         <td className={f.num}>
-                          {fmt(r.point.value)}
-                          {r.point.is_estimated ? <abbr title="valeur estimée (province créée en 2025)">*</abbr> : null}
+                          {r.value}
+                          {r.estimated ? <abbr title="valeur estimée">*</abbr> : null}
                         </td>
-                        <td>{r.unit}</td>
-                        <td className={f.num}>
-                          {r.point.year}
-                          {r.point.kind === "forecast" ? " (prév.)" : ""}
-                        </td>
-                        <td className={f.src}>{r.source}</td>
+                        <td className={f.when}>{r.when}</td>
+                        <td className={f.remark}>{r.remark}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-              )}
-              <p className={f.note}>Dernière année observée pour chaque indicateur.</p>
-            </section>
-
-            <section className={f.block}>
-              <h2>{dropoutInd?.label ?? "Taux d'abandon"} : évolution</h2>
-              {chartRows.length === 0 ? (
-                <p className={f.note}>Pas de série du taux d&apos;abandon pour cette unité.</p>
-              ) : (
-                <>
-                  <div className={f.chart}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <ComposedChart data={chartRows} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
-                        <CartesianGrid stroke="#e3e5e8" vertical={false} />
-                        <XAxis
-                          dataKey="year"
-                          type="number"
-                          domain={["dataMin", "dataMax"]}
-                          ticks={chartRows.map((r) => r.year)}
-                          tickFormatter={(v: number) => String(v)}
-                          tick={{ fontSize: 11, fill: "#3b4148" }}
-                          stroke="#9aa1a8"
-                          padding={{ left: 10, right: 10 }}
-                        />
-                        <YAxis
-                          width={44}
-                          tick={{ fontSize: 11, fill: "#3b4148" }}
-                          stroke="#9aa1a8"
-                          tickFormatter={(v: number) => nfAxis.format(v)}
-                          domain={["auto", "auto"]}
-                        />
-                        {hasBand && (
-                          <Area dataKey="band" stroke="none" fill="#2c5a85" fillOpacity={0.16} isAnimationActive={false} />
-                        )}
-                        <Line
-                          dataKey="obs"
-                          stroke="#2c5a85"
-                          strokeWidth={2}
-                          dot={{ r: 2.5, fill: "#2c5a85", stroke: "#2c5a85" }}
-                          isAnimationActive={false}
-                          connectNulls={false}
-                        />
-                        {hasFc && (
-                          <Line
-                            dataKey="fc"
-                            stroke="#2c5a85"
-                            strokeWidth={2}
-                            strokeDasharray="5 4"
-                            dot={{ r: 2.5, fill: "#fff", stroke: "#2c5a85", strokeWidth: 1.5 }}
-                            isAnimationActive={false}
-                            connectNulls={false}
-                          />
-                        )}
-                      </ComposedChart>
-                    </ResponsiveContainer>
-                  </div>
-                  <p className={f.chartKey}>
-                    <span>
-                      <i className={f.kLine} /> observé
-                    </span>
-                    {hasFc && (
-                      <span>
-                        <i className={f.kDash} /> prévision
-                      </span>
-                    )}
-                    {hasBand && (
-                      <span>
-                        <i className={f.kBand} /> intervalle de prévision
-                      </span>
-                    )}
-                    <span className={f.chartUnit}>{dropoutInd?.unit ? `En ${dropoutInd.unit}` : ""}</span>
-                  </p>
-                </>
-              )}
-            </section>
-
-            {card.fiche?.risk_class && (
-              <section className={f.block}>
-                <h2>Classe de risque</h2>
-                <div className={f.risk}>
-                  <p className={f.riskClass}>{capitalize(card.fiche.risk_class)}</p>
-                  {card.fiche.rank != null && card.fiche.n != null && (
-                    <p className={f.riskRank}>
-                      Rang {card.fiche.rank} sur {card.fiche.n}{" "}
-                      {(LEVEL_LABEL_PLURAL[card.level] ?? "unités").toLowerCase()}
-                    </p>
-                  )}
-                </div>
-                <p className={f.note}>Classe et rang calculés à partir des prévisions.</p>
               </section>
             )}
 
-            {card.audio?.url && state.status === "ok" && (
-              <section className={f.block}>
-                <h2>Résumé audio</h2>
-                <audio className={f.audio} controls preload="none" src={mediaUrl(card.audio.url, state.source)}>
-                  Votre navigateur ne lit pas l&apos;audio HTML5.
-                </audio>
-                <dl className={f.audioText}>
-                  {card.audio.text_fr && (
-                    <div>
-                      <dt>Français</dt>
-                      <dd lang="fr">{card.audio.text_fr}</dd>
-                    </div>
-                  )}
-                  {card.audio.text_mos && (
-                    <div>
-                      <dt>Mooré</dt>
-                      <dd lang="mos">{card.audio.text_mos}</dd>
-                    </div>
-                  )}
-                </dl>
+            {view.charts.length > 0 && (
+              <section className={f.charts} aria-label="Évolution">
+                {view.charts.map((c) => (
+                  <MiniChart key={c.key} spec={c} years={view.years} fcYear={view.fcYear} sheetNotes={view.notes} />
+                ))}
               </section>
             )}
 
             <footer className={f.foot}>
-              {anyEstimated && (
-                <p>* Valeur estimée : province créée en 2025, valeur répartie depuis l&apos;ancien découpage.</p>
-              )}
-              {sources.length > 0 && (
-                <p>
-                  <strong>Sources des indicateurs</strong> : {sources.join(" ; ")}.
-                </p>
-              )}
               <p>
-                <strong>{DATA_CREDIT}</strong>. Fiche produite le {today}.
-                {state.status === "ok" && state.source === "demo" ? " Données de démonstration synthétiques." : ""}
+                <b>Sources.</b> {view.sources.join(" ; ")}
+                {view.sources.length ? " ; " : ""}contours : OCHA HDX, COD-AB v03.
+              </p>
+              <p>
+                <b>Lecture des années.</b> « {schoolYear(view.cur?.year ?? 2023)} » est l&apos;année scolaire pendant
+                laquelle les élèves ont quitté l&apos;école ; le taux est publié dans l&apos;annuaire{" "}
+                {schoolYear((view.cur?.year ?? 2023) + 1)}. Méthode détaillée : page « Méthode et
+                sources » de l&apos;atlas.
+                {view.context.some((r) => r.estimated) ? " * Valeur estimée (province issue d'une scission en 2025)." : ""}
+                {demo ? " Données de démonstration, sans valeur statistique." : ""}
               </p>
             </footer>
           </>
         )}
       </article>
+    </div>
+  );
+}
+
+function Slot({ k, v }: { k: string; v: ReactNode | null }) {
+  return (
+    <div className={v == null ? `${f.slot} ${f.slotWait}` : f.slot}>
+      <span className={f.slotK}>{k}</span>
+      <span className={f.slotV}>{v ?? WAIT}</span>
     </div>
   );
 }
