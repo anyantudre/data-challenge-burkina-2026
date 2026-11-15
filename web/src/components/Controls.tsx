@@ -44,7 +44,7 @@ function groupByTheme(list: Indicator[]): { label: string; items: Indicator[] }[
 
 /** Ends with a full stop; a narrow no-break space keeps « ; » and « : » on the line of the word before. */
 function sentence(t: string): string {
-  const x = t.trim().replace(/\s+([;:!?])/g, " $1");
+  const x = t.trim().replace(/\s+([;:!?])/g, "\u202f$1");
   return /[.!?]$/.test(x) ? x : `${x}.`;
 }
 
@@ -83,7 +83,7 @@ export default function Controls({
             disabled={!indicators || levelIndicators.length === 0}
             onChange={(e) => onIndicator(e.target.value)}
           >
-            {!indicators && <option value="">Chargement…</option>}
+            {!indicators && <option value="">Chargement...</option>}
             {indicators && levelIndicators.length === 0 && <option value="">Aucun indicateur à ce niveau</option>}
             {groups.length > 1
               ? groups.map((g) => (

@@ -49,12 +49,12 @@ def _query(sql: str, params: list | None = None) -> list[dict]:
 DROPOUT_PREFIX = "abandon_primaire"
 DROPOUT_HIGH = 50.0
 NOTE_CLIPPED = (
-    "Taux publié à 0 : le calcul par les flux donnait un taux négatif (plus d'élèves recensés "
-    "l'année suivante, par exemple au retour d'élèves déplacés), que la DGESS ramène à 0."
+    "Taux publié à 0 : le calcul donnait un taux négatif, car la classe comptait plus d'élèves "
+    "l'année suivante (retours d'élèves déplacés, par exemple). La DGESS publie alors 0."
 )
 NOTE_HIGH = (
-    "Valeur exceptionnelle : le calcul par les flux compte comme abandons tous les élèves non "
-    "recensés l'année suivante, y compris ceux des écoles fermées pour insécurité."
+    "Valeur exceptionnelle : le calcul compte comme abandons tous les élèves absents l'année "
+    "suivante, y compris ceux des écoles fermées pour insécurité."
 )
 
 

@@ -279,7 +279,7 @@ def parse_eds(log: CleaningLog) -> list[dict]:
     # Tableau 4.4, PDF p152: national only. Women 20-24 in first union before 15 and 18.
     page = 152
     lines = _lines(doc[page - 1])
-    i = lines.index("20–24")  # first occurrence is in the FEMME block
+    i = lines.index("20\u201324")  # first occurrence is in the FEMME block
     v15, v18 = _num(lines[i + 1]), _num(lines[i + 2])
     assert "FEMME" in lines[:i], "bloc FEMME attendu avant 20-24"
     for name, v in (("pct_femmes_20_24_union_avant_15", v15), ("pct_femmes_20_24_union_avant_18", v18)):

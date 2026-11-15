@@ -1,4 +1,4 @@
-# web — atlas du risque de décrochage scolaire
+# web : atlas du risque de décrochage scolaire
 
 Front Next.js (App Router, TypeScript) de la plateforme. Carte choroplèthe Leaflet par région (découpage 2025 ou 13 régions d'avant 2025), province ou commune, curseur d'années (observé / prévision), volet d'unité avec série, intervalle de prévision et résumé audio, fiche imprimable A4 par unité. Le contrat d'API (v0 et ajouts v1) est dans `../docs/api-contract.md`.
 

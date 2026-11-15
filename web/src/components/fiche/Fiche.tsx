@@ -50,7 +50,7 @@ function Ord({ n }: { n: number }) {
 /** Signed difference in points, one decimal: "+2,8 pt", "-0,4 pt". */
 function points(d: number): string {
   const v = Math.round(d * 10) / 10;
-  return `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmt1(Math.abs(v))} pt`;
+  return `${v > 0 ? "+" : v < 0 ? "\u2212" : ""}${fmt1(Math.abs(v))}\u00a0pt`;
 }
 
 function median(xs: number[]): number | null {
@@ -91,7 +91,7 @@ const CONTEXT: ContextSpec[] = [
   },
   // CONASUR stopped publishing the situation by commune after March 2023: later school years
   // carry that last situation (see docs/sources/contexte.md).
-  { ids: ["pdi_total"], label: "Personnes déplacées internes", remark: "dernière situation publiée : mars 2023" },
+  { ids: ["pdi_total"], label: "Personnes déplacées internes", remark: "dernière situation publiée\u00a0: mars 2023" },
   { ids: ["pop_5_14", "wp_pop_5_14"], label: "Population de 5 à 14 ans" },
   // One measure (2019), repeated every year in the data.
   { ids: ["incidence_pauvrete"], label: "Incidence de la pauvreté", dated: "2019" },
@@ -337,7 +337,7 @@ function MiniChart({
     <figure className={f.chartBox}>
       <figcaption className={f.chartHead}>
         <h3>{spec.title}</h3>
-        <span>{spec.unit === "%" ? "en %" : spec.unit}</span>
+        <span>{spec.unit === "%" ? "en\u00a0%" : spec.unit}</span>
       </figcaption>
       {spec.series.length > 1 && (
         <p className={f.chartKey}>
@@ -361,7 +361,7 @@ function MiniChart({
         <ol className={f.notes}>
           {notes.map((x) => (
             <li key={x.key}>
-              <b>{x.letter}</b> {schoolYear(x.year)} ({fmt(x.value, x.unit === "%" ? "%" : undefined)}) : {x.text}
+              <b>{x.letter}</b> {schoolYear(x.year)} ({fmt(x.value, x.unit === "%" ? "%" : undefined)})&nbsp;: {x.text}
             </li>
           ))}
         </ol>
@@ -369,12 +369,12 @@ function MiniChart({
       {spec.caption && <p className={f.cap}>{spec.caption}</p>}
       {fcPending && fcYear != null && (
         <p className={f.cap}>
-          <i className={f.kHatch} aria-hidden="true" /> {schoolYear(fcYear)} : prévision et intervalle en attente du modèle.
+          <i className={f.kHatch} aria-hidden="true" /> {schoolYear(fcYear)} : prévision et intervalle en attente du modèle.
         </p>
       )}
       {fcPoint && (
         <p className={f.cap}>
-          {schoolYear(fcPoint.year)} : prévision {fmt(fcPoint.value, "%")}
+          {schoolYear(fcPoint.year)} : prévision {fmt(fcPoint.value, "%")}
           {fcPoint.lo != null && fcPoint.hi != null ? `, intervalle ${fmt1(fcPoint.lo)} à ${fmt(fcPoint.hi, "%")}` : ""}.
         </p>
       )}
@@ -570,7 +570,7 @@ export default function Fiche({ pcode }: { pcode: string }) {
         series: [sF!, sG!],
         caption:
           lf && lg && lf.value != null && lg.value != null
-            ? `Écart ${schoolYear(lf.year)} : ${points(lf.value - lg.value)} (filles moins garçons).`
+            ? `Écart ${schoolYear(lf.year)}\u00a0: ${points(lf.value - lg.value)} (filles moins garçons).`
             : undefined,
       });
     }
@@ -587,7 +587,7 @@ export default function Fiche({ pcode }: { pcode: string }) {
         kind: "bars",
         series: [sFerm!],
         notPublished: true,
-        caption: [startNote(sFerm!), fermGap ? "n.p. : non publié, ce qui ne veut pas dire zéro." : null]
+        caption: [startNote(sFerm!), fermGap ? "n.p.\u00a0: non publié, ce qui ne veut pas dire zéro." : null]
           .filter(Boolean)
           .join(" "),
       });
@@ -606,7 +606,7 @@ export default function Fiche({ pcode }: { pcode: string }) {
         unit: "personnes",
         kind: "bars",
         series: [sPdi!],
-        caption: [startNote(sPdi!), "Dernière situation publiée : mars 2023."].filter(Boolean).join(" "),
+        caption: [startNote(sPdi!), "Dernière situation publiée\u00a0: mars 2023."].filter(Boolean).join(" "),
       });
     candidates.push(lineSpec(indicatorForRole("redoublement", ids), "Taux de redoublement", "%"));
     const charts = candidates.filter((c): c is ChartSpec => c != null).slice(0, 4);
@@ -654,7 +654,7 @@ export default function Fiche({ pcode }: { pcode: string }) {
         .{prev && prev.value != null ? ` Il était de ${fmt(prev.value, "%")} en ${schoolYear(prev.year)}.` : ""}
         {med != null ? ` La médiane des ${levelPlural} est de ${fmt(med, "%")}.` : ""}
         {view.estimated && card.former?.province
-          ? ` Valeur estimée : la ${levelWord} reprend le taux de l'ancienne province ${card.former.province}, scindée en 2025.`
+          ? ` Valeur estimée\u00a0: la ${levelWord} reprend le taux de l'ancienne province ${card.former.province}, scindée en 2025.`
           : ""}
         {cur.note ? ` ${cur.note}` : ""}
       </>
@@ -685,10 +685,10 @@ export default function Fiche({ pcode }: { pcode: string }) {
       </div>
 
       <article className={f.sheet} aria-busy={state.status === "loading"} aria-label="Fiche au format A4">
-        {state.status === "loading" && <p className={f.status}>Chargement de la fiche…</p>}
+        {state.status === "loading" && <p className={f.status}>Chargement de la fiche...</p>}
         {state.status === "error" && (
           <p className={f.error} role="alert">
-            Fiche indisponible pour {pcode} : {state.message}
+            Fiche indisponible pour {pcode} : {state.message}
           </p>
         )}
 
@@ -808,7 +808,7 @@ export default function Fiche({ pcode }: { pcode: string }) {
                   <h2>Contexte</h2>
                   <span>
                     {view.whenSet.size > 1
-                      ? "Dernière valeur disponible ; les indicateurs n'ont pas tous la même dernière année"
+                      ? "Dernière valeur disponible\u00a0; les indicateurs n'ont pas tous la même dernière année"
                       : "Dernière valeur disponible"}
                   </span>
                 </div>
@@ -840,14 +840,14 @@ export default function Fiche({ pcode }: { pcode: string }) {
 
             <footer className={f.foot}>
               <p>
-                <b>Sources.</b> {view.sources.join(" ; ")}
-                {view.sources.length ? " ; " : ""}contours : OCHA HDX, COD-AB v03.
+                <b>Sources.</b> {view.sources.join("\u00a0; ")}
+                {view.sources.length ? "\u00a0; " : ""}contours&nbsp;: OCHA HDX, COD-AB v03.
               </p>
               <p>
-                <b>Lecture des années.</b> « {schoolYear(view.cur?.year ?? 2023)} » est l&apos;année scolaire pendant
-                laquelle les élèves ont quitté l&apos;école ; le taux est publié dans l&apos;annuaire{" "}
-                {schoolYear((view.cur?.year ?? 2023) + 1)}. Méthode détaillée : page « Méthode et
-                sources » de l&apos;atlas.
+                <b>Lecture des années.</b> «&nbsp;{schoolYear(view.cur?.year ?? 2023)} » est l&apos;année scolaire pendant
+                laquelle les élèves ont quitté l&apos;école&nbsp;; le taux est publié dans l&apos;annuaire{" "}
+                {schoolYear((view.cur?.year ?? 2023) + 1)}. Méthode détaillée&nbsp;: page «&nbsp;Méthode et
+                sources&nbsp;» de l&apos;atlas.
                 {view.context.some((r) => r.estimated) ? " * Valeur estimée (province issue d'une scission en 2025)." : ""}
                 {demo ? " Données de démonstration, sans valeur statistique." : ""}
               </p>

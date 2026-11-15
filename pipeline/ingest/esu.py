@@ -103,7 +103,7 @@ def _origins() -> dict[str, str]:
 
 
 def _norm(s: str) -> str:
-    return re.sub(r"[\s  ]+", " ", str(s)).strip()
+    return re.sub(r"[\s\u00a0\u202f]+", " ", str(s)).strip()
 
 
 # ---------------------------------------------------------------- line loaders

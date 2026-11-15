@@ -37,21 +37,21 @@ const SOURCES: SourceItem[] = [
     who: "DGESS, annuaires statistiques de l'enseignement primaire 2017/18 à 2024/25",
     when: "années scolaires 2016/17 à 2023/24",
     where: "45 anciennes provinces, par classe et par sexe",
-    note: "Tableau des taux de promotion, de redoublement et d'abandon ; effectifs par classe des mêmes annuaires pour la pondération.",
+    note: "Tableau des taux de promotion, de redoublement et d'abandon\u00a0; effectifs par classe des mêmes annuaires pour la pondération.",
   },
   {
     what: "Effectifs, admission, scolarisation, achèvement, CEP",
     who: "DGESS, fichier statistique du préscolaire et du primaire remis aux participants",
     when: "2015/16 à 2024/25",
     where: "13 anciennes régions",
-    note: "Base officielle du concours, affichée au niveau « régions avant 2025 ».",
+    note: "Base officielle du concours, affichée au niveau «\u00a0régions avant 2025\u00a0».",
   },
   {
-    what: "Achèvement, scolarisation et élèves par enseignant par province ; écoles fermées",
+    what: "Achèvement, scolarisation et élèves par enseignant par province\u00a0; écoles fermées",
     who: "INSD, annuaires statistiques régionaux 2024",
-    when: "2013/14 à 2023/24 ; écoles fermées pour insécurité de 2020 à 2024",
+    when: "2013/14 à 2023/24\u00a0; écoles fermées pour insécurité de 2020 à 2024",
     where: "province et commune",
-    note: "Écoles fermées publiées pour certaines provinces seulement. Environ 3 100 valeurs incohérentes du tableau imprimé ont été écartées plutôt que devinées.",
+    note: "Écoles fermées publiées pour certaines provinces seulement. Environ 3 100 valeurs incohérentes du tableau imprimé sont écartées, sans être devinées.",
   },
   {
     what: "Contours administratifs",
@@ -62,10 +62,10 @@ const SOURCES: SourceItem[] = [
   },
   {
     what: "Population de 5 à 14 ans",
-    who: "OCHA HDX, COD-PS ; WorldPop R2025A (100 m)",
-    when: "2023 et 2024 (COD-PS) ; 2020 à 2026 (WorldPop)",
-    where: "anciennes provinces (COD-PS) ; communes (WorldPop)",
-    note: "Estimations et projections, pas un recensement annuel. Écart entre les deux sources de 1,5 % au plus au niveau national.",
+    who: "OCHA HDX, COD-PS\u00a0; WorldPop R2025A (100 m)",
+    when: "2023 et 2024 (COD-PS)\u00a0; 2020 à 2026 (WorldPop)",
+    where: "anciennes provinces (COD-PS)\u00a0; communes (WorldPop)",
+    note: "Estimations et projections, pas un recensement annuel. Écart entre les deux sources de 1,5\u00a0% au plus au niveau national.",
   },
   {
     what: "Personnes déplacées internes",
@@ -79,7 +79,7 @@ const SOURCES: SourceItem[] = [
     who: "INSD, profils régionaux de pauvreté",
     when: "2019",
     where: "34 provinces sur 45",
-    note: "Une seule mesure ; la valeur régionale est reprise pour les provinces non publiées.",
+    note: "Une seule mesure\u00a0; la valeur régionale est reprise pour les provinces non publiées.",
   },
   {
     what: "Variables d'environnement",
@@ -164,8 +164,8 @@ export default function MethodePage() {
           <h2 id="h-annee">Convention d&apos;année</h2>
           <p>
             Un abandon ne se constate qu&apos;à la rentrée suivante&nbsp;: les taux imprimés dans l&apos;annuaire
-            d&apos;une année décrivent le passage de l&apos;année précédente à celle-ci. Ce sens a été vérifié en recalculant
-            les taux à partir des effectifs. L&apos;atlas affiche toujours l&apos;année scolaire pendant
+            d&apos;une année décrivent le passage de l&apos;année précédente à celle-ci. Le recalcul des taux à
+            partir des effectifs confirme ce sens. L&apos;atlas affiche toujours l&apos;année scolaire pendant
             laquelle les élèves ont quitté l&apos;école.
           </p>
           <div className={m.tblwrap}>
@@ -274,9 +274,8 @@ export default function MethodePage() {
             </dd>
             <dt>Lecture d&apos;un 0</dt>
             <dd>
-              Un taux de 0&nbsp;% ne veut pas dire qu&apos;aucun élève n&apos;a quitté l&apos;école, mais que les entrées
-              ont compensé les sorties. Quand une note accompagne la valeur, la courbe et l&apos;infobulle
-              l&apos;affichent.
+              Un taux de 0&nbsp;% indique que les entrées ont compensé les sorties&nbsp;; des élèves ont pu
+              quitter l&apos;école la même année. La courbe et l&apos;infobulle affichent alors une note.
             </dd>
             <dt>Taux recalculé</dt>
             <dd>
@@ -288,9 +287,9 @@ export default function MethodePage() {
             <dt>Années atypiques</dt>
             <dd>
               Quand de nombreuses écoles ferment ou rouvrent, les effectifs d&apos;une province varient fortement et
-              un taux calculé sur les totaux ne décrit plus le parcours des élèves. Certaines années affichent
-              alors un taux très élevé ou nul&nbsp;; elles sont signalées par une note quand l&apos;explication est
-              connue.
+              un taux calculé sur les totaux ne décrit plus le parcours des élèves. Le taux de ces années est
+              alors très élevé ou nul. Une note accompagne tout taux d&apos;abandon publié à 0 et tout taux de
+              50&nbsp;% ou plus.
             </dd>
           </dl>
         </section>
@@ -305,17 +304,17 @@ export default function MethodePage() {
           <ul className={m.outputs}>
             <li>
               <b>Prévision 2024/25</b>
-              <span>taux en %, une décimale&nbsp;; carte, frise des années, panneau, fiche</span>
+              <span>taux en&nbsp;%, une décimale&nbsp;; carte, frise des années, panneau, fiche</span>
               <span className={m.wait}>En attente du modèle</span>
             </li>
             <li>
               <b>Intervalle de prévision</b>
-              <span>borne basse et borne haute, en %&nbsp;; infobulle, panneau, fiche</span>
+              <span>borne basse et borne haute, en&nbsp;%&nbsp;; infobulle, panneau, fiche</span>
               <span className={m.wait}>En attente du modèle</span>
             </li>
             <li>
               <b>Rang prévu</b>
-              <span>« 7<sup>e</sup> sur 47 », calculé à partir de la prévision&nbsp;; panneau, fiche, classement</span>
+              <span>«&nbsp;7<sup>e</sup> sur 47&nbsp;», calculé à partir de la prévision&nbsp;; panneau, fiche, classement</span>
               <span className={m.wait}>En attente du modèle</span>
             </li>
             <li>
@@ -357,11 +356,11 @@ export default function MethodePage() {
           <dl className={m.defs}>
             <dt>Chaîne de traitement</dt>
             <dd>
-              Scripts versionnés, de la lecture des fichiers d&apos;origine à la carte&nbsp;: copie des fichiers avec
-              leur adresse, leur empreinte et leur licence, nettoyage consigné dans un journal (valeur lue,
-              valeur retenue, règle), puis tables de l&apos;entrepôt construites et testées (unicité des clés,
-              sommes, conservation de la population, plages de valeurs, absence de fuite d&apos;information vers
-              le modèle).
+              Des scripts versionnés vont des fichiers d&apos;origine jusqu&apos;à la carte. Ils copient chaque
+              fichier avec son adresse, son empreinte et sa licence, notent chaque correction dans un journal
+              (valeur lue, valeur retenue, règle), puis construisent et testent les tables de l&apos;entrepôt&nbsp;:
+              unicité des clés, sommes, conservation de la population, plages de valeurs, absence de fuite
+              d&apos;information vers le modèle.
             </dd>
             <dt>Reproduire</dt>
             <dd>
@@ -375,7 +374,7 @@ export default function MethodePage() {
         </section>
 
         <footer className={m.foot}>
-          <span>Atlas du risque de décrochage scolaire, page « Méthode et sources »</span>
+          <span>Atlas du risque de décrochage scolaire, page «&nbsp;Méthode et sources&nbsp;»</span>
           <Link href="/">Retour à l&apos;atlas</Link>
         </footer>
       </main>

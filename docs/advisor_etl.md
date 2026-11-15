@@ -29,7 +29,7 @@ Rédigé le samedi 14 novembre 2026 après lecture du dépôt. Les hypothèses n
 | `dim_province` | ancienne province (clé stable `province_pcode_old`) | nom normalisé, `region13_pcode`, `region17_pcode`, `est_scindee`, date de validité de la réforme (2025-08-01) |
 | `bridge_province_2025` | ancienne × nouvelle province (47 lignes) | `poids` (WorldPop 5-14), 1,0 sauf Soum et Tapoa |
 | `dim_annee_scolaire` | année | `annee`, libellé `2017/18`, `session_cep = annee + 1` |
-| `dim_classe`, `dim_sexe`, `dim_indicateur`, `dim_source` | — | CP1..CM2 ordonnées ; G/F/T ; définition, unité, formule ; manifeste |
+| `dim_classe`, `dim_sexe`, `dim_indicateur`, `dim_source` | - | CP1..CM2 ordonnées ; G/F/T ; définition, unité, formule ; manifeste |
 | `fct_flux_scolaire` | province × année × classe × sexe | `taux_promotion`, `taux_redoublement`, `taux_abandon_publie`, `taux_abandon_brut`, `est_ecrete` |
 | `fct_effectifs` | province × année × sexe (× classe si l'annuaire le donne **[H]**) | élèves, enseignants, salles, écoles |
 | `fct_region_dgess` | région 13 × année × sexe × indicateur | Excel principal + tableaux de bord (dont causes d'abandon) |
@@ -41,12 +41,12 @@ Rédigé le samedi 14 novembre 2026 après lecture du dépôt. Les hypothèses n
 **Réforme 13 → 17.** La province est la clé stable ; la région n'est qu'un attribut à deux versions. Toute série régionale à 17 se **recalcule depuis les provinces** (comptes sommés, taux pondérés par les effectifs), jamais par ventilation d'un taux régional. Les séries de l'Excel (13 régions) restent en 13 et servent de contrôle. Les 4 provinces issues de Soum et Tapoa héritent du taux de la province mère avec `is_estimated = true` ; les comptes sont répartis par le pont. **[H]** chaque nouvelle région est une réunion de provinces entières ; à tester sur COD-AB.
 
 **Cible.**
-- Garder trois colonnes : `taux_abandon_publie`, `taux_abandon_brut = 100 − promotion − redoublement` (signé) et `est_ecrete` (publié = 0 et brut < 0). Vérifier ce soir sur 20 cellules que l'écrêtage est bien l'explication **[H]**. Un brut négatif n'est pas une erreur : c'est une entrée nette d'élèves (transferts, déplacés), à garder comme signal.
+- Garder trois colonnes : `taux_abandon_publie`, `taux_abandon_brut = 100 - promotion - redoublement` (signé) et `est_ecrete` (publié = 0 et brut < 0). Vérifier ce soir sur 20 cellules que l'écrêtage est bien l'explication **[H]**. Un brut négatif n'est pas une erreur : c'est une entrée nette d'élèves (transferts, déplacés), à garder comme signal.
 - Cible principale `y` : taux d'abandon du cycle = moyenne des taux bruts par classe pondérée par les effectifs de la classe l'année t, calculée sur CP1 à CM1, puis écrêtée à 0 **au niveau agrégé**. CM2 à part : sa sortie se confond avec le passage au post-primaire **[H]**. Sans effectifs par classe et province, moyenne simple et on le dit.
 - Indicateur secondaire pour l'analyste : survie CP1 → CM2 par cohorte reconstituée (méthode UNESCO). Plus parlant sur une carte, mais trop sensible aux zéros pour servir de cible.
-- Vérifier à quelle transition se rapporte le taux de l'annuaire N (N−1 → N ou N → N+1) **[H]** et stocker `annee_flux` explicitement : toute la question de fuite en dépend.
+- Vérifier à quelle transition se rapporte le taux de l'annuaire N (N-1 → N ou N → N+1) **[H]** et stocker `annee_flux` explicitement : toute la question de fuite en dépend.
 
-**Table de features.** Clé `(province_pcode_old, annee, sexe)`. `y_abandon` = flux de t vers t+1. Features connues à la rentrée t : abandon et redoublement décalés (t−1, t−2), élèves par maître et par salle en t, écoles fermées et PDI à date fixe (dernier relevé ≤ 31 octobre de t, la même règle chaque année), population 5-14, pauvreté, région. Colonnes `split` (`train`, `test`, `predict`) et `label_disponible` ; les lignes 2025 sont présentes avec `y` nul pour la prévision. Environ 45 × 7 × 3 ≈ 950 lignes : prévenir le membre 2 que c'est un problème à petit n, où la référence « persistance » sera dure à battre.
+**Table de features.** Clé `(province_pcode_old, annee, sexe)`. `y_abandon` = flux de t vers t+1. Features connues à la rentrée t : abandon et redoublement décalés (t-1, t-2), élèves par maître et par salle en t, écoles fermées et PDI à date fixe (dernier relevé ≤ 31 octobre de t, la même règle chaque année), population 5-14, pauvreté, région. Colonnes `split` (`train`, `test`, `predict`) et `label_disponible` ; les lignes 2025 sont présentes avec `y` nul pour la prévision. Environ 45 × 7 × 3 ≈ 950 lignes : prévenir le membre 2 que c'est un problème à petit n, où la référence « persistance » sera dure à battre.
 
 **Service.** L'API FastAPI reste pour le local. Pour l'adresse publique, exporter les réponses en JSON statiques (`make export-web`) et héberger le front en statique sous un nom neutre. La carte sert : taux observé, prévision avec intervalle, rang, drapeaux « estimé » et « écrêté », bascule 13/17 régions.
 
@@ -104,7 +104,7 @@ Plus le PDF de 15 pages, le code (`git archive`) et la déclaration d'IA : 8 fic
 | Dim. 15 | parseur PDF de I.8, comparaison PDF/CSV, Excel principal, `fct_flux_scolaire`, contrôles croisés ; question du code d'équipe à 17 h | v1 le soir, cible validée |
 | Lun. 16 | effectifs, enseignants et salles des annuaires ; ESU et PDI ; `export_depots` ; premier dépôt le soir | v2 à midi avec le contexte |
 | Mar. 17 | prévisions sur la carte, export statique, adresse neutre, `make all` sur clone propre | **gel des features à midi** |
-| Mer. 18 | sections 2, 3 et 7 du rapport, contrôle d'anonymat, dépôt final avant 20 h | — |
+| Mer. 18 | sections 2, 3 et 7 du rapport, contrôle d'anonymat, dépôt final avant 20 h | - |
 
 ## 6. Décisions à prendre
 

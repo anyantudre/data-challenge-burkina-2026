@@ -33,7 +33,7 @@ Grain canonique : **ancienne province × année scolaire (année de début) × c
 | `dim_province` | ancienne province (45) | nom normalisé, région à 13 et région à 17, `est_scindee` |
 | `bridge_province_2025` | ancienne × nouvelle province (47) | poids de répartition (population 5-14 ans WorldPop) ; 1,0 sauf Soum et Tapoa |
 | `dim_annee_scolaire` | année | `annee` (début), libellé `2024/25`, `session_cep` |
-| `dim_classe`, `dim_sexe`, `dim_indicateur`, `dim_source` | — | CP1 à CM2 ordonnées ; G, F, T ; définition, unité, formule ; manifeste |
+| `dim_classe`, `dim_sexe`, `dim_indicateur`, `dim_source` | - | CP1 à CM2 ordonnées ; G, F, T ; définition, unité, formule ; manifeste |
 | `fct_flux_scolaire` | province × année × classe × sexe | promotion, redoublement, abandon publié, abandon recalculé, `est_ecrete` |
 | `fct_effectifs` | province × année × classe × sexe | élèves, redoublants, enseignants, salles, écoles |
 | `fct_region_dgess` | région 13 × année × sexe × indicateur | Excel principal et tableaux de bord, dont les causes d'abandon |
@@ -77,5 +77,5 @@ Le journal de nettoyage (`journal_nettoyage.csv`) consigne, pour chaque correcti
 
 Règles :
 1. Une variable n'est utilisable que si elle est connue à la rentrée de l'année `t` ; les relevés mensuels sont pris au dernier relevé avant le 31 octobre.
-2. Le sens exact du taux de l'annuaire N (transition N−1 → N ou N → N+1) sera confirmé dimanche, avant toute modélisation.
+2. Le sens exact du taux de l'annuaire N (transition N-1 → N ou N → N+1) sera confirmé dimanche, avant toute modélisation.
 3. **Sortie** attendue du data scientist : `data/gold/forecast_province.parquet` (`province_pcode_old`, `annee`, `sexe`, `indicator_id`, `value`, `lo`, `hi`, `model`).

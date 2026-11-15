@@ -41,10 +41,10 @@ def test_parse_year(tok, expected):
 @pytest.mark.parametrize("title,expected", [
     ("Tableau 02.04.012 : Effectifs des élèves du primaire par commune et par sexe", "effectif_primaire"),
     ("Tableau 02.04.013 : Effectifs des enseignants du primaire par commune et par sexe", "enseignants_primaire"),
-    ("Tableau 02.04.017 : Taux d’achèvement au primaire par province et par sexe (en %)", "taux_achevement_primaire"),
+    ("Tableau 02.04.017 : Taux d\u2019achèvement au primaire par province et par sexe (en %)", "taux_achevement_primaire"),
     ("Tableau 02.04.015 : Taux brut d'admission au CP1 par province et par sexe (en %)", "tba_primaire"),
-    ("Tableau 02.04.018 : Effectifs des élèves présentés au Certificat d’études primaires (CEP)", "presentes_cep"),
-    ("Tableau 02.04.023 : Effectifs des élèves du post-primaire de l’enseignement général par commune",
+    ("Tableau 02.04.018 : Effectifs des élèves présentés au Certificat d\u2019études primaires (CEP)", "presentes_cep"),
+    ("Tableau 02.04.023 : Effectifs des élèves du post-primaire de l\u2019enseignement général par commune",
      "effectif_post_primaire"),
     ("Tableau 02.04.20: Nombre d'établissements du primaire fermés pour insécurité par commune",
      "ecoles_fermees_primaire"),

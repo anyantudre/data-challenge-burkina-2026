@@ -57,7 +57,7 @@ def to_number(text):
         return None
     if isinstance(text, (int, float)):
         return float(text)
-    s = str(text).strip().replace(" ", "").replace("\xa0", "").replace(" ", "").replace(",", ".")
+    s = str(text).strip().replace("\u202f", "").replace("\xa0", "").replace(" ", "").replace(",", ".")
     if re.fullmatch(r"-?\d+(\.\d+)?", s):
         return float(s)
     return None

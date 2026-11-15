@@ -17,7 +17,7 @@ import {
 } from "recharts";
 import Link from "next/link";
 import { api, ApiError, type Source } from "@/lib/api";
-import { fmt, fmt1, LEVEL_LABEL, ordinal, schoolYear } from "@/lib/format";
+import { fmt, fmt1, LEVEL_LABEL, ordinal, schoolYear, numberFormat } from "@/lib/format";
 import { chartScale } from "@/lib/series";
 import type { Indicator, SeriesPoint, UnitCard } from "@/lib/types";
 import AudioSummary from "./AudioSummary";
@@ -46,7 +46,7 @@ const MUTED = "#5d646c";
 const RULE = "#d6d9dd";
 const RULE_STRONG = "#9aa1a8";
 
-const nfDelta = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1, signDisplay: "exceptZero" });
+const nfDelta = numberFormat({ maximumFractionDigits: 1, signDisplay: "exceptZero" });
 
 /** "1er" / "12e" with the suffix raised. */
 function Ordinal({ n }: { n: number }) {
@@ -91,7 +91,7 @@ export default function UnitPanel({ pcode, indicator, year, onBack, onSource, ra
     return (
       <div className={s.panel} aria-busy="true">
         <p className={s.status} role="status">
-          Chargement de l&apos;unité {pcode}…
+          Chargement de l&apos;unité {pcode}...
         </p>
       </div>
     );
@@ -214,7 +214,7 @@ function Loaded({
       )}
 
       {!indicator ? (
-        <p className={s.status}>Chargement de l&apos;indicateur…</p>
+        <p className={s.status}>Chargement de l&apos;indicateur...</p>
       ) : observed.length === 0 && forecasts.length === 0 ? (
         <section className={s.section}>
           <p className={s.status}>
@@ -240,7 +240,7 @@ function Loaded({
               <div>
                 <span className={s.k}>Sur un an</span>
                 <span className={s.v}>
-                  {delta == null ? "n.d." : `${nfDelta.format(delta)}${isRate ? " pt" : unit ? ` ${unit}` : ""}`}
+                  {delta == null ? "n.d." : `${nfDelta.format(delta)}${isRate ? "\u00a0pt" : unit ? `\u00a0${unit}` : ""}`}
                 </span>
               </div>
               <div>
@@ -270,7 +270,7 @@ function Loaded({
                 ) : (
                   <>
                     <Blank />
-                    {isRate ? " %" : ""}
+                    {isRate ? "\u00a0%" : ""}
                   </>
                 )}
               </ForecastSlot>
@@ -280,7 +280,7 @@ function Loaded({
                 ) : (
                   <>
                     <Blank small /> à <Blank small />
-                    {isRate ? " %" : ""}
+                    {isRate ? "\u00a0%" : ""}
                   </>
                 )}
               </ForecastSlot>

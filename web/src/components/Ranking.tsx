@@ -114,7 +114,7 @@ export default function Ranking({ ranked, total, indicator, level, year, hovered
         <p className={s.empty}>
           {indicator
             ? `Aucune valeur pour ${schoolYear(year)} à ce niveau. Choisissez une autre année ou un autre niveau.`
-            : "Chargement du classement…"}
+            : "Chargement du classement\..."}
         </p>
       ) : (
         <>
@@ -158,8 +158,8 @@ export default function Ranking({ ranked, total, indicator, level, year, hovered
             </p>
           ))}
           <p className={s.note}>
-            Colonne « Prévision » réservée au modèle : rang prévu et classe de risque (faible, modéré, élevé, très
-            élevé). En attente du modèle : aucune valeur tant qu&apos;il n&apos;est pas livré.
+            La colonne « Prévision » recevra le rang prévu et la classe de risque (faible, modéré, élevé, très
+            élevé) quand le modèle sera livré.
           </p>
         </>
       )}

@@ -126,8 +126,8 @@ Le PDF du règlement ne contient pas de texte caché : tout le texte blanc corre
 | WorldPop R2025A | **gardée** (déjà intégrée) | population 5-14 ans par commune, 2020-2026 | dénominateur par commune quand l'INSD ne le donne pas |
 | AlphaEarth (Earth Engine) | **gardée, rôle secondaire** | variables du modèle | apport innovant, mais à valider par un test : on ne la garde dans le modèle que si elle améliore la prévision |
 | Modèles mooré (traduction, synthèse vocale) | **gardée** | fiches audio des provinces | promis dans la note d'intention ; fort sur « impact » et « innovation » |
-| ACLED | **écartée** | — | licence restrictive pour l'IA et le ML ; les écoles fermées INSD/ESU couvrent le besoin |
-| VIIRS, surface de friction MAP, Meta RWI | **en réserve** | — | à ajouter seulement s'il reste du temps |
+| ACLED | **écartée** | - | licence restrictive pour l'IA et le ML ; les écoles fermées INSD/ESU couvrent le besoin |
+| VIIRS, surface de friction MAP, Meta RWI | **en réserve** | - | à ajouter seulement s'il reste du temps |
 | INSD Open Data for Africa, microdonnées (EHCVM, EDS) | **en réserve** | variables de contexte (pauvreté) | accès lent ; contacts INSD indiqués dans le règlement si besoin |
 
 Chaque source a sa fiche dans `docs/sources/` (producteur, publication, année, licence), comme le règlement le demande.

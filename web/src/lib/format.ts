@@ -1,6 +1,15 @@
-const nf0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
-const nf1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
-const nf2 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
+/**
+ * French number formatter. Intl separates thousands with a narrow no-break space (U+202F);
+ * the atlas uses the ordinary no-break space (U+00A0) everywhere, as typed French text does.
+ */
+export function numberFormat(opts: Intl.NumberFormatOptions): { format: (v: number) => string } {
+  const nf = new Intl.NumberFormat("fr-FR", opts);
+  return { format: (v: number) => nf.format(v).replace(/\u202f/g, "\u00a0") };
+}
+
+const nf0 = numberFormat({ maximumFractionDigits: 0 });
+const nf1 = numberFormat({ maximumFractionDigits: 1 });
+const nf2 = numberFormat({ maximumFractionDigits: 2 });
 
 /** French number: narrow no-break space for thousands, comma decimals; rates keep one decimal at most. */
 export function fmt(v: number | null | undefined, unit?: string): string {
@@ -8,7 +17,7 @@ export function fmt(v: number | null | undefined, unit?: string): string {
   const a = Math.abs(v);
   const s = a >= 1000 ? nf0.format(v) : unit === "%" || a >= 100 ? nf1.format(v) : nf2.format(v);
   if (!unit) return s;
-  return unit === "%" ? `${s} %` : `${s} ${unit}`;
+  return unit === "%" ? `${s}\u202f%` : `${s} ${unit}`;
 }
 
 /** Number with at most one decimal (legend breaks, axis labels). */

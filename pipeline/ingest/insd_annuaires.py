@@ -158,7 +158,7 @@ CATEGORIES = {
     "public": "public", "publique": "public", "pubic": "public", "prive": "prive", "privee": "prive",
     "general": "other", "technique": "other", "laic": "other", "confessionnel": "other",
 }
-NULL_TOKENS = {"nd", "n d", "-", "–", "—", "…", "...", "x", "na", "/"}
+NULL_TOKENS = {"nd", "n d", "-", "\u2013", "\u2014", "…", "...", "x", "na", "/"}
 
 YEAR_PAIR = re.compile(r"^((?:19|20)\d\d)\s*[/-]\s*((?:19|20)?\d\d)$")
 YEAR_SHORT = re.compile(r"^(\d\d)\s*[/-]\s*(\d\d)$")

@@ -119,37 +119,37 @@ are read from the next line.
 The rates were recomputed from pupils E and repeaters R by grade with the UNESCO reconstructed
 cohort method, for the transition t → t+1:
 
-- promotion_g = (E[g+1, t+1] − R[g+1, t+1]) / E[g, t]
+- promotion_g = (E[g+1, t+1] - R[g+1, t+1]) / E[g, t]
 - redoublement_g = R[g, t+1] / E[g, t]
-- abandon_g = 100 − promotion_g − redoublement_g
+- abandon_g = 100 - promotion_g - redoublement_g
 
 Then they were compared with the rates printed in yearbook N under both conventions
 (province level, |difference| ≤ 0.1 point):
 
 | convention | repetition | promotion | dropout | dropout, cells not clipped to 0 |
 |---|---|---|---|---|
-| **N−1 → N** | **97.5 %** (n = 6 435, median gap 0.03) | 86.1 % | 84.4 % | **97.8 %** (n = 4 597) |
+| **N-1 → N** | **97.5 %** (n = 6 435, median gap 0.03) | 86.1 % | 84.4 % | **97.8 %** (n = 4 597) |
 | N → N+1 | 6.9 % (median gap 0.98) | 1.3 % | 1.0 % | 0.9 % |
 
 **Conclusion: the rates printed in the yearbook of school year N describe the transition from
-N−1 to N.** They are computed from the enrolment of yearbook N−1 and the enrolment and repeaters
+N-1 to N.** They are computed from the enrolment of yearbook N-1 and the enrolment and repeaters
 of yearbook N. Example: the 2024/25 yearbook gives the 2023/24 → 2024/25 flows.
 
-Examples (sexe T, published / recomputed N−1 → N / recomputed N → N+1):
+Examples (sexe T, published / recomputed N-1 → N / recomputed N → N+1):
 
 | province, grade, yearbook | promotion | repetition | dropout |
 |---|---|---|---|
 | Kadiogo, CP1, 2024/25 | 97.8 / 97.75 / n.a. | 0.0 / 0.01 / n.a. | 2.2 / 2.24 / n.a. |
 | Oudalan, CE1, 2024/25 | 85.2 / 85.19 / n.a. | 1.8 / 1.78 / n.a. | 13.0 / 13.02 / n.a. |
-| Kossi, CM1, 2023/24 | 65.3 / 65.27 / 98.31 | 4.4 / 4.38 / 4.26 | 30.4 / 30.36 / −2.58 |
+| Kossi, CM1, 2023/24 | 65.3 / 65.27 / 98.31 | 4.4 / 4.38 / 4.26 | 30.4 / 30.36 / -2.58 |
 
 Kadiogo detail: E(CP1, 2023/24) = 112 510; E(CP2, 2024/25) = 112 704 of which R = 2 725;
-promotion = (112 704 − 2 725) / 112 510 = 97.75 %.
+promotion = (112 704 - 2 725) / 112 510 = 97.75 %.
 
 Consequences:
 
-- In `dgess_flux_pdf` and in `dgess_flux_recalcule`, `annee = N` holds the flows N−1 → N.
-  `dgess_flux_recalcule.annee_depart` = N − 1.
+- In `dgess_flux_pdf` and in `dgess_flux_recalcule`, `annee = N` holds the flows N-1 → N.
+  `dgess_flux_recalcule.annee_depart` = N - 1.
 - To predict dropout during school year t → t+1 from data known at the start of year t, the
   target is the rate printed in yearbook t+1.
 - The rates of yearbook 2017/18 (`annee` 2017) are the 2016/17 → 2017/18 flows. They are
@@ -157,7 +157,7 @@ Consequences:
 
 ### Clipping
 
-When the recomputed dropout is negative, the yearbook prints 0 and promotion = 100 − repetition.
+When the recomputed dropout is negative, the yearbook prints 0 and promotion = 100 - repetition.
 This holds for all 764 clipped cells that can be recomputed (published dropout 0 ↔ recomputed
 dropout < 0.05 in 100 % of them). `dgess_flux_recalcule.taux_abandon_recalc` keeps the signed
 value: 11.8 % of the recomputed dropout rates are negative.

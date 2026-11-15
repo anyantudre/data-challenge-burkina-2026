@@ -1,3 +1,4 @@
+import { numberFormat } from "./format";
 // Chart rows for an observed + forecast series with a prediction interval (Recharts).
 import type { SeriesPoint } from "./types";
 
@@ -30,7 +31,7 @@ export function toChartRows(series: SeriesPoint[]): ChartRow[] {
   });
 }
 
-export const nfAxis = new Intl.NumberFormat("fr-FR", { notation: "compact", maximumFractionDigits: 1 });
+export const nfAxis = numberFormat({ notation: "compact", maximumFractionDigits: 1 });
 
 export interface ChartScale {
   min: number;

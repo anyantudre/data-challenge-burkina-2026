@@ -1,7 +1,7 @@
 // Map legend (direction C): title with the unit, five fixed quantile classes, no data,
 // estimated provinces, the forecast slot waiting for the model, and how the classes are built.
 import { PALETTE, type Classes } from "@/lib/classify";
-import { fmt, schoolYear } from "@/lib/format";
+import { fmt, schoolYear, numberFormat } from "@/lib/format";
 import type { Indicator } from "@/lib/types";
 import s from "./legend.module.css";
 
@@ -35,7 +35,7 @@ function unitPhrase(unit: string | undefined, label: string): string | null {
  */
 function breakFormat(breaks: number[]): (v: number) => string {
   const make = (d: number) =>
-    new Intl.NumberFormat("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
+    numberFormat({ minimumFractionDigits: d, maximumFractionDigits: d });
   if (breaks.every((b) => Math.abs(b) >= 100 || Number.isInteger(b))) return make(0).format;
   const one = make(1);
   const collide = breaks.some((b, i) => i > 0 && b !== breaks[i - 1] && one.format(b) === one.format(breaks[i - 1]));

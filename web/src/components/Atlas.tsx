@@ -19,7 +19,7 @@ import s from "./atlas.module.css";
 
 const ChoroplethMap = dynamic(() => import("./ChoroplethMap"), {
   ssr: false,
-  loading: () => <p className={s.mapStatus}>Chargement de la carte…</p>,
+  loading: () => <p className={s.mapStatus}>Chargement de la carte...</p>,
 });
 
 const isLevel = (v: string | null): v is Level => v != null && (LEVELS as string[]).includes(v);
@@ -140,7 +140,7 @@ export default function Atlas() {
       return;
     }
     const ctrl = new AbortController();
-    setLoading("Chargement des contours…");
+    setLoading("Chargement des contours\...");
     api
       .geo(level, ctrl.signal)
       .then((r) => {
