@@ -292,6 +292,8 @@
   position: relative;
   flex: 1;
   min-height: 0;
+  /* Leaflet panes and controls use z-index up to 1000: keep them inside the map. */
+  isolation: isolate;
 }
 .mapStatus {
   position: absolute;
@@ -396,7 +398,7 @@
   /* unit panel: bottom sheet over the page */
   .sheetOpen .right {
     position: fixed;
-    z-index: 1000;
+    z-index: 1100;
     left: 0;
     right: 0;
     bottom: 0;
