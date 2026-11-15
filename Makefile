@@ -1,7 +1,7 @@
 PY ?= .venv/Scripts/python
 DBT ?= ../.venv/Scripts/dbt
 
-.PHONY: setup ingest features transform build test api web clean livraison
+.PHONY: setup ingest features transform build test api web clean livraison model
 
 setup:
 	python -m venv .venv
@@ -30,6 +30,9 @@ transform:         ## silver -> gold (dbt models + tests)
 	cd dbt && $(DBT) build --profiles-dir .
 
 build: ingest features transform
+
+model:            ## dropout model: backtest selection, test score, forecast (MODEL_INPUT=path optional)
+	$(PY) -m pipeline.model.entrainement $(MODEL_INPUT)
 
 test:
 	$(PY) -m pytest -q tests

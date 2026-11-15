@@ -53,6 +53,7 @@ make setup        # environnement Python + dépendances du front
 make build        # ingestion de toutes les sources puis dbt build (modèles et tests)
 make test         # tests Python
 make livraison    # tables de travail du modèle dans data/gold/livraison_v0.zip
+make model        # sélection (backtest), test, prévision : data/gold/forecast_province.parquet
 make api          # API sur http://localhost:8000 (documentation : /docs)
 make web          # carte sur http://localhost:3017
 ```
