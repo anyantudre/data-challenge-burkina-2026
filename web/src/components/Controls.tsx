@@ -44,7 +44,7 @@ function groupByTheme(list: Indicator[]): { label: string; items: Indicator[] }[
 
 /** Ends with a full stop; a narrow no-break space keeps « ; » and « : » on the line of the word before. */
 function sentence(t: string): string {
-  const x = t.trim().replace(/\s+([;:!?])/g, "\u202f$1");
+  const x = t.trim().replace(/\s+([;:!?])/g, "\u00a0$1");
   return /[.!?]$/.test(x) ? x : `${x}.`;
 }
 

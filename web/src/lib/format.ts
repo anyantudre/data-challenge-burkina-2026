@@ -17,7 +17,7 @@ export function fmt(v: number | null | undefined, unit?: string): string {
   const a = Math.abs(v);
   const s = a >= 1000 ? nf0.format(v) : unit === "%" || a >= 100 ? nf1.format(v) : nf2.format(v);
   if (!unit) return s;
-  return unit === "%" ? `${s}\u202f%` : `${s} ${unit}`;
+  return unit === "%" ? `${s}\u00a0%` : `${s} ${unit}`;
 }
 
 /** Number with at most one decimal (legend breaks, axis labels). */
