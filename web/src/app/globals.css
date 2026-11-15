@@ -69,26 +69,14 @@ select {
   white-space: nowrap;
 }
 
-/* Leaflet overrides: quiet, institutional */
+/* Leaflet overrides: no basemap, white ground, square 44 px zoom buttons */
 .leaflet-container {
   font-family: var(--font-sans-stack);
-  background: #f2f2f0;
+  background: #fff;
 }
-.leaflet-tooltip.unit-tip {
-  border-radius: 0;
-  border: 1px solid var(--rule-strong);
-  box-shadow: none;
-  padding: 6px 8px;
-  color: var(--ink);
-  font-size: 13px;
-  line-height: 1.35;
-}
-.leaflet-tooltip.unit-tip .tip-name {
-  font-weight: 600;
-}
-.leaflet-tooltip.unit-tip .tip-meta {
-  color: var(--muted);
-  font-size: 12px;
+.leaflet-container:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 .leaflet-bar,
 .leaflet-bar a {
@@ -98,15 +86,43 @@ select {
   border: 1px solid var(--rule-strong) !important;
   box-shadow: none !important;
 }
-.leaflet-control-attribution {
-  font-size: 11px;
+.leaflet-bar a,
+.leaflet-touch .leaflet-bar a {
+  width: 44px;
+  height: 44px;
+  line-height: 42px;
+  font-size: 20px;
+  font-weight: 400;
+  color: var(--ink);
+  background: #fff;
 }
-.leaflet-tile-pane .basemap {
-  filter: grayscale(1) contrast(0.85) brightness(1.08);
-  opacity: 0.75;
+.leaflet-bar a:hover,
+.leaflet-bar a:focus-visible {
+  background: var(--tint);
+  color: var(--ink);
+}
+.leaflet-bar a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.leaflet-bar a.leaflet-disabled {
+  color: var(--rule-strong);
+  background: #fff;
+}
+.leaflet-bottom.leaflet-right .leaflet-control {
+  margin: 0 8px 8px 0;
+}
+.leaflet-interactive:focus {
+  outline: none;
+}
+/* Touch screens zoom with two fingers; on a phone-width map the buttons would cover the south-east. */
+@media (pointer: coarse) and (max-width: 767.98px) {
+  .leaflet-control-zoom {
+    display: none;
+  }
 }
 
-/* Print: A4 portrait, 14 mm margins (printable fiche); never print map tiles. */
+/* Print: A4 portrait, 14 mm margins (printable fiche); never print map controls. */
 @page {
   size: A4 portrait;
   margin: 14mm;
@@ -117,7 +133,6 @@ select {
     height: auto;
     background: #fff;
   }
-  .leaflet-tile-pane,
   .leaflet-control-container {
     display: none;
   }
