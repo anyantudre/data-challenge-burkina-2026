@@ -43,6 +43,8 @@ export interface ValueRow {
   kind: Kind;
   /** true when moved from the former division by surface share (provinces split in 2025). */
   is_estimated?: boolean;
+  /** Short explanation of an unusual value (e.g. schools closed counted as dropouts, rate clipped to 0). */
+  note?: string | null;
 }
 
 export interface IndicatorValues {

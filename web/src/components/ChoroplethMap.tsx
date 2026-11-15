@@ -19,6 +19,10 @@ export interface ChoroplethMapProps {
   classes: Classes | null;
   selected: string | null;
   onSelect: (pcode: string) => void;
+  /** Unit hovered in the ranking (linked hover); the map outlines it. */
+  hovered?: string | null;
+  /** Called with the pcode under the pointer, null when it leaves. */
+  onHover?: (pcode: string | null) => void;
 }
 
 // CARTO Positron now needs an API key: default to OSM tiles (desaturated in CSS),

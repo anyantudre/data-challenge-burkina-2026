@@ -2,12 +2,32 @@ const nf0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
 const nf1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 const nf2 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
 
+/** French number: narrow no-break space for thousands, comma decimals; rates keep one decimal at most. */
 export function fmt(v: number | null | undefined, unit?: string): string {
-  if (v == null || Number.isNaN(v)) return "pas de donnée";
+  if (v == null || Number.isNaN(v)) return "n.d.";
   const a = Math.abs(v);
-  const s = a >= 1000 ? nf0.format(v) : a >= 100 ? nf1.format(v) : nf2.format(v);
+  const s = a >= 1000 ? nf0.format(v) : unit === "%" || a >= 100 ? nf1.format(v) : nf2.format(v);
   if (!unit) return s;
-  return unit === "%" ? `${s} %` : `${s} ${unit}`;
+  return unit === "%" ? `${s} %` : `${s} ${unit}`;
+}
+
+/** Number with at most one decimal (legend breaks, axis labels). */
+export function fmt1(v: number | null | undefined): string {
+  return v == null || Number.isNaN(v) ? "n.d." : nf1.format(v);
+}
+
+/**
+ * Data year t is the school year t/t+1 (pupils leave during that year; published in the
+ * yearbook of t+1/t+2). Always display "2023/24", never "2023" alone.
+ */
+export function schoolYear(y: number | null | undefined): string {
+  if (y == null || !Number.isFinite(y)) return "n.d.";
+  return `${y}/${String((y + 1) % 100).padStart(2, "0")}`;
+}
+
+/** Ordinal for ranks: 1er, 2e, 3e... */
+export function ordinal(n: number): string {
+  return n === 1 ? "1er" : `${n}e`;
 }
 
 export const LEVEL_LABEL: Record<string, string> = {
@@ -26,8 +46,16 @@ export const LEVEL_LABEL_PLURAL: Record<string, string> = {
 
 /** Labels of the level selector (official unit counts). */
 export const LEVEL_OPTION_LABEL: Record<string, string> = {
-  region: "Régions (2025, 17)",
-  region13: "Régions (avant 2025, 13)",
-  province: "Provinces (47)",
-  commune: "Communes (351)",
+  region: "Régions 2025",
+  region13: "Régions avant 2025",
+  province: "Provinces",
+  commune: "Communes",
+};
+
+/** Official unit counts per level (shown next to the level options). */
+export const LEVEL_COUNT: Record<string, number> = {
+  region: 17,
+  region13: 13,
+  province: 47,
+  commune: 351,
 };

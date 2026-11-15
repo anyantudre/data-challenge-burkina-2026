@@ -3,14 +3,18 @@
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, ApiError, API_URL, type Source } from "@/lib/api";
+import Link from "next/link";
+import { api, ApiError, type Source } from "@/lib/api";
 import { quantileClasses } from "@/lib/classify";
-import { LEVEL_LABEL_PLURAL, LEVEL_OPTION_LABEL } from "@/lib/format";
+import { fmt, LEVEL_LABEL_PLURAL, schoolYear } from "@/lib/format";
 import { closestAtLevel } from "@/lib/indicators";
+import { rankUnits } from "@/lib/ranking";
 import { LEVELS, type GeoLevel, type Indicator, type IndicatorValues, type Level, type ValueRow } from "@/lib/types";
+import Controls from "./Controls";
 import Legend from "./Legend";
-import UnitDrawer from "./UnitDrawer";
-import YearSlider from "./YearSlider";
+import Ranking from "./Ranking";
+import UnitPanel from "./UnitPanel";
+import YearStrip from "./YearStrip";
 import s from "./atlas.module.css";
 
 const ChoroplethMap = dynamic(() => import("./ChoroplethMap"), {
@@ -19,6 +23,22 @@ const ChoroplethMap = dynamic(() => import("./ChoroplethMap"), {
 });
 
 const isLevel = (v: string | null): v is Level => v != null && (LEVELS as string[]).includes(v);
+
+/** Below this width the columns stack (map first) and the unit panel becomes a bottom sheet. */
+const NARROW = "(max-width: 1023.98px)";
+const isNarrow = () => typeof window !== "undefined" && window.matchMedia(NARROW).matches;
+
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia(NARROW);
+    const on = () => setNarrow(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return narrow;
+}
 
 /** URL search params are the single source of truth for the view (shareable links). */
 function useViewParams() {
@@ -38,6 +58,10 @@ function useViewParams() {
     level: sp.get("level"),
     year: sp.get("year"),
     unit: sp.get("unit"),
+    /** Left column: open unless "0". */
+    left: sp.get("gauche"),
+    /** Right column: closed by default, open when "1" or when a unit is selected. */
+    right: sp.get("droite"),
     set,
   };
 }
@@ -168,14 +192,17 @@ export default function Atlas() {
   const currentValues = values && indicator && values.indicator === indicator.id && values.level === level ? values : null;
 
   // ---- derived: years, forecast years, fixed class breaks ----
-  const { years, forecastYears, classes, hasEstimated } = useMemo(() => {
+  const { years, forecastYears, classes, hasEstimated, rowsByYear } = useMemo(() => {
     const rows = currentValues?.rows ?? [];
     // `indicator.years` merges every level (region13 may run a year longer than provinces):
     // use the years of this level's rows when there are any.
     const ys = new Set<number>(rows.length ? [] : (indicator?.years ?? []));
     const observed = new Set<number>();
     const seen = new Set<number>();
+    const byYear = new Map<number, Map<string, ValueRow>>();
     for (const r of rows) {
+      if (!byYear.has(r.year)) byYear.set(r.year, new Map());
+      byYear.get(r.year)!.set(r.pcode, r);
       ys.add(r.year);
       seen.add(r.year);
       if (r.kind === "observed") observed.add(r.year);
@@ -187,6 +214,7 @@ export default function Atlas() {
       forecastYears: fc,
       classes: quantileClasses(rows.map((r) => r.value).filter((v): v is number => v != null)),
       hasEstimated: rows.some((r) => r.is_estimated),
+      rowsByYear: byYear,
     };
   }, [currentValues, indicator]);
 
@@ -194,11 +222,12 @@ export default function Atlas() {
   const lastObserved = [...years].reverse().find((y) => !forecastYears.has(y)) ?? years[years.length - 1] ?? null;
   const year = years.includes(paramYear) ? paramYear : lastObserved;
 
-  const valueByPcode = useMemo(() => {
-    const m = new Map<string, ValueRow>();
-    for (const r of currentValues?.rows ?? []) if (r.year === year) m.set(r.pcode, r);
-    return m;
-  }, [currentValues, year]);
+  const valueByPcode = useMemo(
+    () => (year != null ? rowsByYear.get(year) : undefined) ?? new Map<string, ValueRow>(),
+    [rowsByYear, year],
+  );
+  // School year after the last observed one: the model's forecast slot (empty until it delivers).
+  const forecastYear = lastObserved != null ? lastObserved + 1 : null;
 
   const units = useMemo(
     () =>
@@ -210,159 +239,201 @@ export default function Atlas() {
   const selected = params.unit && units.some((u) => u.pcode === params.unit) ? params.unit : null;
   const selectedRaw = params.unit; // may belong to another level; drawer still shows it
 
-  const select = useCallback((pcode: string | null) => set({ unit: pcode }), [set]);
-  const closeDrawer = useCallback(() => select(null), [select]);
+  // Opening a unit always opens the right column; "back" keeps the column open on the ranking.
+  const select = useCallback(
+    (pcode: string | null) => set(pcode ? { unit: pcode, droite: "1" } : { unit: null }),
+    [set],
+  );
+  const backToRanking = useCallback(() => set({ unit: null, droite: "1" }), [set]);
   const setYear = useCallback((y: number) => set({ year: String(y) }), [set]);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const isNarrowView = useNarrow();
+
+  const ranked = useMemo(() => rankUnits(units, valueByPcode, indicator), [units, valueByPcode, indicator]);
+  const selectedRank = useMemo(() => {
+    const r = selectedRaw ? ranked.find((x) => x.pcode === selectedRaw) : undefined;
+    return r ? { rank: r.rank, n: units.length } : null;
+  }, [ranked, selectedRaw, units.length]);
+
+  // Columns: left open unless gauche=0; right open when droite=1 or a unit is selected.
+  const leftOpen = params.left !== "0";
+  const rightOpen = params.right === "1" || !!selectedRaw;
+  // Narrow screens: settings start folded so the ranking follows the map and the strip.
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const toggleLeft = useCallback(() => {
+    if (isNarrow()) setSettingsOpen((o) => !o);
+    else set({ gauche: leftOpen ? "0" : null });
+  }, [set, leftOpen]);
+  const toggleRight = useCallback(() => {
+    if (rightOpen) set({ droite: "0", unit: null });
+    else set({ droite: "1" });
+  }, [set, rightOpen]);
+
+  // Escape: panel back to the ranking (closes the bottom sheet on narrow screens).
+  useEffect(() => {
+    if (!selectedRaw) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (isNarrow()) select(null);
+      else backToRanking();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedRaw, select, backToRanking]);
 
   const covered = valueByPcode.size;
+  const unitWord = LEVEL_LABEL_PLURAL[level].toLowerCase();
+  const top3 = ranked.slice(0, 3);
+  const isFcYear = year != null && forecastYears.has(year);
+
+  const bodyClass = [
+    s.body,
+    leftOpen ? "" : s.leftClosed,
+    rightOpen ? "" : s.rightClosed,
+    settingsOpen ? s.settingsOpen : "",
+    selectedRaw ? s.sheetOpen : "",
+  ].join(" ");
 
   return (
     <div className={s.shell}>
       <header className={s.masthead}>
         <h1>Atlas du risque de décrochage scolaire</h1>
-        <span className={s.sub}>Burkina Faso · découpage administratif 2025</span>
+        <span className={s.sub}>Burkina Faso, découpage administratif 2025</span>
         <span className={s.spacer} />
         {demo && (
           <span className={s.demo} role="status">
-            <strong>Données de démonstration</strong> — API injoignable, valeurs synthétiques sans valeur
-            statistique
+            <strong>Données de démonstration</strong> : API injoignable, valeurs synthétiques sans valeur statistique
           </span>
         )}
+        <Link className={s.headLink} href="/methode">
+          Méthode et sources
+        </Link>
       </header>
 
-      <div className={`${s.body} ${selectedRaw ? s.withDrawer : ""}`}>
-        <nav className={s.panel} aria-label="Paramètres de la carte">
-          <div className={s.section}>
-            <label className={s.label} htmlFor="indicator">
-              Indicateur
-            </label>
-            <select
-              id="indicator"
-              className={s.select}
-              value={indicator?.id ?? ""}
-              disabled={!indicators || levelIndicators.length === 0}
-              onChange={(e) => {
-                setPlaying(false);
-                set({ ind: e.target.value, year: null });
-              }}
-            >
-              {!indicators && <option value="">Chargement…</option>}
-              {indicators && levelIndicators.length === 0 && <option value="">Aucun indicateur à ce niveau</option>}
-              {levelIndicators.map((i) => (
-                <option key={i.id} value={i.id}>
-                  {i.label}
-                </option>
-              ))}
-            </select>
-            {swapped && indicator && (
-              <p className={s.note} role="status">
-                « {swapped.label} » n&apos;existe pas pour les {LEVEL_LABEL_PLURAL[level].toLowerCase()} : indicateur
-                le plus proche affiché.
-              </p>
-            )}
-            {indicator?.description && <p className={s.note}>{indicator.description}</p>}
-          </div>
-
-          <fieldset className={s.section}>
-            <legend>Niveau</legend>
-            <div className={s.segmented}>
-              {levelOptions.map((l) => (
-                <label key={l}>
-                  <input
-                    type="radio"
-                    name="level"
-                    value={l}
-                    checked={level === l}
-                    onChange={() => {
-                      setPlaying(false);
-                      set({ level: l, unit: null });
-                    }}
-                  />
-                  <span>{LEVEL_OPTION_LABEL[l]}</span>
-                </label>
-              ))}
-            </div>
-            {level === "region13" && (
-              <p className={s.note}>
-                Découpage en vigueur avant la réforme de 2025, celui du fichier statistique officiel de la DGESS.
-              </p>
-            )}
-            {region13Available === false && (
-              <p className={s.note}>
-                {level13Unavailable
-                  ? "Les régions d'avant 2025 ne sont pas encore servies par l'API : affichage des régions 2025."
-                  : "Les régions d'avant 2025 (13) ne sont pas encore servies par l'API."}
-              </p>
-            )}
-            {indicators && !indicator && (
-              <p className={s.note}>Aucun indicateur n&apos;est disponible à ce niveau : contours seuls.</p>
-            )}
-          </fieldset>
-
-          <div className={s.section}>
-            <span className={s.label} id="year-label">
-              Année
+      <div className={bodyClass}>
+        {/* ---------- left column: settings, legend, go to, source ---------- */}
+        <nav className={s.left} aria-label="Réglages de la carte">
+          <div className={s.colHead}>
+            <h2 className={s.colTitle}>Réglages</h2>
+            <span className={s.settingsSummary}>
+              {unitWord}, {schoolYear(year)}
             </span>
-            <YearSlider
-              years={years}
-              forecastYears={forecastYears}
-              year={year}
-              onChange={setYear}
-              playing={playing}
-              onPlayingChange={setPlaying}
-            />
-          </div>
-
-          <div className={s.section}>
-            <span className={s.label}>Légende</span>
-            <Legend indicator={indicator} classes={classes} hasEstimated={hasEstimated} />
-          </div>
-
-          <div className={s.section}>
-            <label className={s.label} htmlFor="unit-picker">
-              Aller à une unité
-            </label>
-            <select
-              id="unit-picker"
-              className={s.select}
-              value={selected ?? ""}
-              onChange={(e) => select(e.target.value || null)}
-              disabled={units.length === 0}
+            <button
+              type="button"
+              className={s.fold}
+              onClick={toggleLeft}
+              aria-expanded={leftOpen}
+              aria-controls="left-content"
+              aria-label={leftOpen ? "Replier les réglages" : "Ouvrir les réglages"}
             >
-              <option value="">— {LEVEL_LABEL_PLURAL[level]} ({units.length}) —</option>
-              {units.map((u) => (
-                <option key={u.pcode} value={u.pcode}>
-                  {u.name}
-                  {u.adm1_name ? ` (${u.adm1_name})` : ""}
-                </option>
-              ))}
-            </select>
+              <span aria-hidden="true" className={s.foldIcon} />
+            </button>
           </div>
-
-          <div className={s.section}>
-            <dl className={s.meta}>
-              {indicator && (
-                <>
-                  <dt>Source</dt>
-                  <dd>{indicator.source}</dd>
-                </>
+          <button type="button" className={s.rail} onClick={toggleLeft} aria-label="Ouvrir les réglages">
+            <span>Réglages</span>
+          </button>
+          <div id="left-content" className={s.colBody}>
+            <Controls
+              indicators={indicators}
+              levelIndicators={levelIndicators}
+              indicator={indicator}
+              swapped={swapped}
+              level={level}
+              levelOptions={levelOptions}
+              region13Available={region13Available}
+              level13Unavailable={level13Unavailable}
+              onIndicator={(id) => {
+                setPlaying(false);
+                set({ ind: id, year: null });
+              }}
+              onLevel={(l) => {
+                setPlaying(false);
+                set({ level: l, unit: null });
+              }}
+            />
+            <div className={s.block}>
+              <h3 className={s.blockTitle}>Légende</h3>
+              <Legend indicator={indicator} classes={classes} hasEstimated={hasEstimated} />
+            </div>
+            <div className={s.block}>
+              <label className={s.blockTitle} htmlFor="unit-picker">
+                Aller à une unité
+              </label>
+              <select
+                id="unit-picker"
+                className={s.select}
+                value={selected ?? ""}
+                onChange={(e) => select(e.target.value || null)}
+                disabled={units.length === 0}
+              >
+                <option value="">
+                  {LEVEL_LABEL_PLURAL[level]} ({units.length})
+                </option>
+                {units.map((u) => (
+                  <option key={u.pcode} value={u.pcode}>
+                    {u.name}
+                    {u.adm1_name ? ` (${u.adm1_name})` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className={s.block}>
+              <dl className={s.meta}>
+                {indicator && (
+                  <>
+                    <dt>Source</dt>
+                    <dd>{indicator.source}</dd>
+                  </>
+                )}
+                <dt>Couverture</dt>
+                <dd>
+                  {covered} {unitWord} sur {units.length} renseignées en {schoolYear(year)}
+                </dd>
+              </dl>
+              {error && (
+                <p className={s.error} role="alert">
+                  {error}
+                </p>
               )}
-              <dt>Couverture</dt>
-              <dd>
-                {covered} / {units.length} unités renseignées en {year ?? "—"}
-              </dd>
-              <dt>Service</dt>
-              <dd>{demo ? "fixtures locales (démonstration)" : API_URL}</dd>
-            </dl>
-            {error && (
-              <p className={s.error} role="alert">
-                {error}
-              </p>
-            )}
+            </div>
           </div>
         </nav>
 
-        <main className={s.mapWrap}>
+        {/* ---------- centre: title, top 3, map, year strip ---------- */}
+        <main className={s.centre}>
+          <div className={s.mapHead}>
+            <h2 className={s.mapTitle}>
+              {indicator ? indicator.label : "Carte"}, {unitWord}, {schoolYear(year)}
+              {isFcYear ? " (prévision)" : ""}
+            </h2>
+            {top3.length > 0 && (
+              <div className={s.top}>
+                <p className={s.topText}>
+                  {LEVEL_LABEL_PLURAL[level]} les plus touchées en {schoolYear(year)} :{" "}
+                  {top3.map((r, i) => (
+                    <span key={r.pcode}>
+                      <button
+                        type="button"
+                        className={s.topLink}
+                        onClick={() => select(r.pcode)}
+                        onMouseEnter={() => setHovered(r.pcode)}
+                        onMouseLeave={() => setHovered(null)}
+                      >
+                        {r.name}
+                      </button>{" "}
+                      <span className={s.topValue}>{fmt(r.value, indicator?.unit)}</span>
+                      {i < top3.length - 1 ? ", " : ""}
+                    </span>
+                  ))}
+                </p>
+                {!rightOpen && (
+                  <button type="button" className={s.button} onClick={() => set({ droite: "1" })}>
+                    Voir le classement complet
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
           <div className={s.map}>
             <ChoroplethMap
               geo={geo}
@@ -373,27 +444,77 @@ export default function Atlas() {
               classes={classes}
               selected={selected}
               onSelect={select}
+              hovered={hovered}
+              onHover={setHovered}
+            />
+            {loading && <p className={s.mapStatus}>{loading}</p>}
+          </div>
+          <div className={s.strip}>
+            <YearStrip
+              years={years}
+              forecastYears={forecastYears}
+              year={year}
+              onChange={setYear}
+              playing={playing}
+              onPlayingChange={setPlaying}
+              geo={geo}
+              level={level}
+              rowsByYear={rowsByYear}
+              classes={classes}
+              forecastYear={forecastYear}
             />
           </div>
-          {indicator && (
-            <p className={s.mapCaption}>
-              <strong>{indicator.label}</strong>, {LEVEL_LABEL_PLURAL[level].toLowerCase()}, {year ?? "—"}
-              {year != null && forecastYears.has(year) ? " (prévision)" : ""}
-            </p>
-          )}
-          {loading && <p className={s.mapStatus}>{loading}</p>}
         </main>
 
-        {selectedRaw && (
-          <UnitDrawer
-            key={selectedRaw}
-            pcode={selectedRaw}
-            indicator={indicator}
-            year={year}
-            onClose={closeDrawer}
-            onSource={noteSource}
-          />
-        )}
+        {/* ---------- right column: ranking, or the unit panel ---------- */}
+        <aside className={s.right} aria-label={selectedRaw ? "Panneau de l'unité" : "Classement"}>
+          <div className={s.colHead}>
+            {selectedRaw ? (
+              <button type="button" className={s.back} onClick={() => (isNarrow() ? select(null) : backToRanking())}>
+                <span aria-hidden="true">←</span> {isNarrowView ? "Fermer" : "Retour au classement"}
+              </button>
+            ) : (
+              <h2 className={s.colTitle}>Classement</h2>
+            )}
+            <button
+              type="button"
+              className={`${s.fold} ${s.foldRight}`}
+              onClick={toggleRight}
+              aria-expanded={rightOpen}
+              aria-controls="right-content"
+              aria-label={rightOpen ? "Replier le panneau" : "Ouvrir le classement"}
+            >
+              <span aria-hidden="true" className={s.foldIcon} />
+            </button>
+          </div>
+          <button type="button" className={s.rail} onClick={toggleRight} aria-label="Ouvrir le classement">
+            <span>Classement</span>
+          </button>
+          <div id="right-content" className={s.colBody}>
+            {selectedRaw ? (
+              <UnitPanel
+                key={selectedRaw}
+                pcode={selectedRaw}
+                indicator={indicator}
+                year={year}
+                onBack={backToRanking}
+                onSource={noteSource}
+                rank={selectedRank}
+              />
+            ) : (
+              <Ranking
+                ranked={ranked}
+                total={units.length}
+                indicator={indicator}
+                level={level}
+                year={year}
+                hovered={hovered}
+                onHover={setHovered}
+                onSelect={select}
+              />
+            )}
+          </div>
+        </aside>
       </div>
     </div>
   );

@@ -1,0 +1,70 @@
+/* Left column: settings and legend (direction C). Lane 2 refines. */
+.block {
+  margin: 0;
+  padding: 16px 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  min-width: 0;
+}
+.label {
+  display: block;
+  padding: 0;
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 0;
+  background: #fff;
+}
+.note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.levels {
+  display: grid;
+  gap: 6px;
+}
+.level {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+.level input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.level > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--rule-strong);
+  background: #fff;
+}
+.count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.level input:checked + span {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.level input:checked + span .count {
+  color: #fff;
+}
+.level input:focus-visible + span {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
