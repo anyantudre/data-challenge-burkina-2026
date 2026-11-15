@@ -7,7 +7,10 @@ Protocol (no peeking at the test year):
    reported, not used to choose.
 3. Interval: 10th and 90th percentiles of the chosen model's backtest residuals (80 % interval);
    its coverage on the test year is reported.
-4. Forecast: the chosen model is refitted on train + test and predicts the `predict` rows.
+4. Forecast: the chosen model is refitted on train + test and predicts the `predict` rows. Its
+   interval follows the same rule (the `n_backtest` most recent origins), rolled forward to the
+   time of the forecast: once the test year is known it becomes the last calibration origin. The
+   rule itself is not tuned on the test year.
 
 Usage: python -m pipeline.model.entrainement [path/to/feat_province_annee.parquet]
 Outputs (data/gold/, never committed): forecast_province.parquet, predictions_test.parquet,
@@ -38,6 +41,19 @@ def _bornes(yhat: np.ndarray, q_lo: float, q_hi: float) -> tuple[np.ndarray, np.
     return (np.clip(np.expm1(base + q_lo), 0, 100), np.clip(np.expm1(base + q_hi), 0, 100))
 
 
+def _quantiles_residus(bt: pd.DataFrame) -> tuple[float, float]:
+    """Residual quantiles on the log1p scale: the error grows with the level, so a low-dropout
+    province gets a narrow interval."""
+    resid = np.log1p(bt[TARGET]) - np.log1p(bt["yhat"])
+    a = (1 - NIVEAU_INTERVALLE) / 2
+    return float(resid.quantile(a)), float(resid.quantile(1 - a))
+
+
+def _origines(annees, n: int) -> list[int]:
+    """The n most recent backtest origins, keeping at least 2 years to learn from."""
+    return [int(y) for y in sorted(annees)[2:]][-n:]
+
+
 def _split(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     labelled = df[df["label_disponible"].astype(bool) & df[TARGET].notna()]
     return (
@@ -55,8 +71,7 @@ def run(path: str | Path | None = None, out_dir: Path = GOLD, n_backtest: int = 
     train, test, pred = _split(df)
 
     # 1. selection on the rolling backtest (train years only, keep >= 2 years to learn from)
-    train_years = sorted(train["annee"].unique())
-    bt_years = [y for y in train_years[2:]][-n_backtest:]
+    bt_years = _origines(train["annee"].unique(), n_backtest)
     backtests = {name: backtest_glissant(train, make, bt_years) for name, make in CANDIDATS.items()}
     selection = {
         name: metriques(bt[TARGET], bt["yhat"])["mae"] for name, bt in backtests.items()
@@ -71,20 +86,20 @@ def run(path: str | Path | None = None, out_dir: Path = GOLD, n_backtest: int = 
         test_preds.append(test[[*KEY, TARGET]].assign(yhat=yhat, model=name))
     test_preds = pd.concat(test_preds, ignore_index=True)
 
-    # 3. empirical interval from the chosen model's backtest residuals, on the log1p scale:
-    #    the error grows with the level, so a low-dropout province gets a narrow interval
-    resid = np.log1p(backtests[best][TARGET]) - np.log1p(backtests[best]["yhat"])
-    a = (1 - NIVEAU_INTERVALLE) / 2
-    q_lo, q_hi = float(resid.quantile(a)), float(resid.quantile(1 - a))
+    # 3. empirical interval from the chosen model's backtest residuals (train years only)
+    q_lo, q_hi = _quantiles_residus(backtests[best])
     tb = test_preds[test_preds["model"] == best]
     lo_t, hi_t = _bornes(tb["yhat"].to_numpy(), q_lo, q_hi)
     couverture = float(((tb[TARGET] >= lo_t) & (tb[TARGET] <= hi_t)).mean())
     largeur = float(np.median(hi_t - lo_t))
 
-    # 4. refit on train + test, forecast
-    final = CANDIDATS[best]().fit(pd.concat([train, test]))
+    # 4. refit on train + test, forecast; same calibration rule, rolled forward to the test year
+    known = pd.concat([train, test])
+    final = CANDIDATS[best]().fit(known)
     yhat = final.predict(pred) if len(pred) else np.array([])
-    lo, hi = _bornes(yhat, q_lo, q_hi)
+    cal_years = _origines(known["annee"].unique(), n_backtest)
+    qf_lo, qf_hi = _quantiles_residus(backtest_glissant(known, CANDIDATS[best], cal_years))
+    lo, hi = _bornes(yhat, qf_lo, qf_hi)
     forecast = pred[KEY].assign(
         indicator_id=INDICATOR_ID,
         value=np.round(yhat, 2),
@@ -104,7 +119,13 @@ def run(path: str | Path | None = None, out_dir: Path = GOLD, n_backtest: int = 
         "annee_prevision": sorted(int(y) for y in pred["annee"].unique()),
         "test": test_scores,
         "intervalle": {"niveau": NIVEAU_INTERVALLE, "echelle": "log1p", "q_lo": q_lo, "q_hi": q_hi,
+                       "annees_calibration": [int(y) for y in bt_years],
                        "couverture_test": couverture, "largeur_mediane_test": largeur},
+        "intervalle_prevision": {
+            "niveau": NIVEAU_INTERVALLE, "echelle": "log1p", "q_lo": qf_lo, "q_hi": qf_hi,
+            "annees_calibration": cal_years,
+            "largeur_mediane": float(np.median(hi - lo)) if len(pred) else None,
+        },
         "variables": getattr(final, "features_", ["abandon_lag1"] if best == "persistance" else []),
         "version_table": str(df["version_table"].iloc[0]) if "version_table" in df else None,
     }
@@ -120,3 +141,7 @@ if __name__ == "__main__":
           + ", ".join(f"{k}={v:.2f}" for k, v in r["selection_mae_backtest"].items()) + ")")
     print(f"Couverture de l'intervalle {r['intervalle']['niveau']:.0%} sur le test : "
           f"{r['intervalle']['couverture_test']:.0%}")
+    ip = r["intervalle_prevision"]
+    if ip["largeur_mediane"] is not None:
+        print(f"Intervalle de la prévision (calibré sur {ip['annees_calibration']}) : "
+              f"largeur médiane {ip['largeur_mediane']:.1f} points")

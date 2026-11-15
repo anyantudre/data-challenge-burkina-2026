@@ -123,6 +123,9 @@ def test_run_writes_a_forecast_that_follows_the_output_contract(tmp_path):
     assert report["modele_retenu"] in modeles.CANDIDATS
     assert report["annees_backtest"] == [2020, 2021, 2022]
     assert report["annee_test"] == [2023]
+    # the test interval is calibrated on train years only; the forecast one rolls forward
+    assert report["intervalle"]["annees_calibration"] == [2020, 2021, 2022]
+    assert report["intervalle_prevision"]["annees_calibration"] == [2021, 2022, 2023]
     # on a trending synthetic series, a fitted model must beat the province mean on the test year
     mae = {m: next(r["mae"] for r in rows if r["sexe"] == "T") for m, rows in report["test"].items()}
     assert min(mae["ridge"], mae["gbm"]) < mae["moyenne_province"]
