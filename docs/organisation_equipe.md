@@ -13,20 +13,22 @@ Deux personnes, quatre rôles :
 
 Le membre 1 fournit les données propres et le membre 2 renvoie les prévisions, toujours dans le même format. Ce contrat évite de se bloquer l'un l'autre.
 
-- **Entrée du membre 2.** L'entrepôt `data/warehouse.duckdb`, tables `dim_unit`, `dim_indicator`, `fct_indicator` et `feat_alphaearth_commune`, ainsi que la table DGESS régionale (à venir). Le membre 1 ne change pas une colonne sans prévenir.
-- **Sortie du membre 2.** `data/gold/forecast_<niveau>.parquet`, avec une ligne par unité, année et indicateur :
+- **Entrée du membre 2.** Les tables de travail de la livraison (`data/gold/livraison_vN/`, avec son `LISEZ-MOI.txt`), surtout `feat_province_annee` : une ligne par ancienne province, année scolaire et sexe. Le membre 1 ne change pas une colonne sans prévenir.
+- **Sortie du membre 2.** `data/gold/forecast_province.parquet`, avec une ligne par ancienne province, année et sexe :
 
 | colonne | type | description |
 |---|---|---|
-| level | texte | `region`, `province` ou `commune` |
-| pcode | texte | code HDX COD-AB v03 |
-| year | entier | année de début de l'année scolaire |
-| indicator_id | texte | identifiant du `dim_indicator` (ex. `risque_decrochage`) |
-| value | réel | valeur prévue |
+| province_pcode_old | texte | code HDX de l'une des 45 anciennes provinces, la clé de `feat_province_annee` |
+| annee | entier | année de début de l'année scolaire prévue (2024 pour 2024/25) |
+| sexe | texte | `T` (ensemble), et `F`, `G` si le modèle les prévoit |
+| indicator_id | texte | identifiant du `dim_indicator`, ici `abandon_primaire` |
+| value | réel | taux prévu, en % |
 | lo, hi | réel | bornes de l'intervalle de prévision |
 | model | texte | nom et version du modèle |
 
-dbt ajoute ces lignes à `fct_indicator` avec `kind = 'forecast'`. La carte et l'API les affichent sans autre changement.
+**Pourquoi les anciennes provinces.** Les taux observés n'existent que dans le découpage des annuaires (45 provinces, 13 régions). Le modèle apprend et prévoit donc dans ce découpage, sans les lignes recopiées des provinces créées en 2025.
+
+**Passage au découpage 2025 (membre 1).** dbt convertira les prévisions avec `bridge_province_2025`, la table déjà utilisée pour les valeurs observées. Les 43 provinces inchangées gardent leur valeur. Les 4 provinces issues du Soum et de la Tapoa reprendront la prévision et l'intervalle de l'ancienne province et seront marquées estimées. Les 17 régions de 2025 et les 13 anciennes régions seront recalculées à partir des provinces, pondérées par les effectifs. Les lignes entreront dans `fct_indicator` avec `kind = 'forecast'`. La carte, le classement et les fiches les afficheront sans autre changement.
 
 ## Plan jour par jour
 
