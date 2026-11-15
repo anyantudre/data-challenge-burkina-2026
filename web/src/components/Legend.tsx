@@ -99,10 +99,10 @@ export default function Legend({ indicator, classes, hasEstimated, forecastYear,
             <span>province estimée (créée en 2025, valeur de l&apos;ancienne province)</span>
           </li>
         )}
-        {!forecastReady && (
+        {!forecastReady && fcYear != null && (
           <li>
             <span className={`${s.swatch} ${s.waiting}`} aria-hidden="true" />
-            <span>Prévision {fcYear != null ? `${schoolYear(fcYear)} ` : ""}: en attente du modèle</span>
+            <span>Prévision {schoolYear(fcYear)} : en attente du modèle</span>
           </li>
         )}
       </ul>
