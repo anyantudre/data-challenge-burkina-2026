@@ -106,7 +106,13 @@ function tipHtml(p: UnitProperties, props: ChoroplethMapProps): string {
   const { valueByPcode, indicator, year, level, forecastRows } = props;
   const row = valueByPcode.get(p.pcode);
   const unit = indicator?.unit;
-  const fcYear = props.forecastYear ?? (indicator?.years.length ? Math.max(...indicator.years) + 1 : null);
+  // null = no forecast for this view (the model covers the dropout rate per province only).
+  const fcYear =
+    props.forecastYear === undefined
+      ? indicator?.years.length
+        ? Math.max(...indicator.years) + 1
+        : null
+      : props.forecastYear;
   const h: string[] = [`<div class="${s.tipName}">${esc(p.name)}</div>`];
   h.push(`<div class="${s.tipSub}">${esc(parentLine(p, level))}</div>`);
   if (!indicator) return h.join("");

@@ -4,7 +4,7 @@
 // Contract owned by Atlas.tsx. Hover is linked both ways with the map through `hovered` / `onHover`.
 import { useState } from "react";
 import { fmt, LEVEL_LABEL, LEVEL_LABEL_PLURAL, schoolYear } from "@/lib/format";
-import type { RankedUnit } from "@/lib/ranking";
+import { isNeutral, type RankedUnit } from "@/lib/ranking";
 import type { Indicator, Level } from "@/lib/types";
 import s from "./ranking.module.css";
 
@@ -31,7 +31,8 @@ export default function Ranking({ ranked, total, indicator, level, year, hovered
   const plural = LEVEL_LABEL_PLURAL[level];
   const word = plural.toLowerCase();
   const unit = indicator?.unit;
-  const worseFirst = indicator?.higher_is_worse !== false;
+  const neutral = isNeutral(indicator);
+  const worseFirst = neutral || indicator?.higher_is_worse !== false;
   const isForecast = ranked.length > 0 && ranked.every((r) => r.row.kind === "forecast");
 
   // Bar scale: values with a note (exceptional years) do not squash the others.
@@ -100,7 +101,7 @@ export default function Ranking({ ranked, total, indicator, level, year, hovered
     <section className={s.ranking} aria-labelledby="ranking-title">
       <header className={s.head}>
         <h2 id="ranking-title" className={s.title}>
-          {plural} les plus touchées
+          {neutral ? `${plural} : valeurs les plus élevées` : `${plural} les plus touchées`}
         </h2>
         <p className={s.sub}>
           {indicator ? indicator.label : "Indicateur"}, {schoolYear(year)}

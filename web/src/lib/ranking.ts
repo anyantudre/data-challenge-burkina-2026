@@ -12,7 +12,17 @@ export interface RankedUnit {
 }
 
 /**
- * Units with a value for `year`, worst first. "Worst" follows `higher_is_worse`
+ * Indicators with no "better" or "worse" direction (population, enrolment, number of schools...):
+ * ranked from the highest value, without speaking of units "les plus touchées".
+ */
+const NEUTRAL = /^(pop_|wp_|density|share_girls|part_filles|effectif|nouveaux_inscrits|ecoles_primaire$)/;
+
+export function isNeutral(indicator: Indicator | null): boolean {
+  return !!indicator && NEUTRAL.test(indicator.id);
+}
+
+/**
+ * Units with a value for `year`, worst first (highest first for neutral indicators). "Worst" follows `higher_is_worse`
  * (dropout: higher is worse). Ties share the same rank (1, 2, 2, 4).
  */
 export function rankUnits(
@@ -20,7 +30,7 @@ export function rankUnits(
   rowsForYear: Map<string, ValueRow>,
   indicator: Indicator | null,
 ): RankedUnit[] {
-  const worseFirst = indicator?.higher_is_worse !== false;
+  const worseFirst = isNeutral(indicator) || indicator?.higher_is_worse !== false;
   const list = units
     .map((u) => ({ u, row: rowsForYear.get(u.pcode) }))
     .filter((x): x is { u: UnitProperties; row: ValueRow } => x.row?.value != null && Number.isFinite(x.row.value))

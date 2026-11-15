@@ -8,7 +8,7 @@ import { api, ApiError, type Source } from "@/lib/api";
 import { quantileClasses } from "@/lib/classify";
 import { fmt, LEVEL_LABEL_PLURAL, schoolYear } from "@/lib/format";
 import { closestAtLevel } from "@/lib/indicators";
-import { rankUnits } from "@/lib/ranking";
+import { isNeutral, rankUnits } from "@/lib/ranking";
 import { LEVELS, type GeoLevel, type Indicator, type IndicatorValues, type Level, type ValueRow } from "@/lib/types";
 import Controls from "./Controls";
 import Legend from "./Legend";
@@ -287,6 +287,7 @@ export default function Atlas() {
   const covered = valueByPcode.size;
   const unitWord = LEVEL_LABEL_PLURAL[level].toLowerCase();
   const top3 = ranked.slice(0, 3);
+  const neutral = isNeutral(indicator);
   const isFcYear = year != null && forecastYears.has(year);
 
   const bodyClass = [
@@ -420,7 +421,8 @@ export default function Atlas() {
             {top3.length > 0 && (
               <div className={s.top}>
                 <p className={s.topText}>
-                  {LEVEL_LABEL_PLURAL[level]} les plus touchées en {schoolYear(year)} :{" "}
+                  {neutral ? "Valeurs les plus élevées" : `${LEVEL_LABEL_PLURAL[level]} les plus touchées`} en{" "}
+                  {schoolYear(year)} :{" "}
                   {top3.map((r, i) => (
                     <span key={r.pcode}>
                       <button
@@ -457,6 +459,8 @@ export default function Atlas() {
               onSelect={select}
               hovered={hovered}
               onHover={setHovered}
+              forecastYear={forecastYear}
+              forecastRows={forecastYear != null ? rowsByYear.get(forecastYear) : undefined}
             />
             {loading && <p className={s.mapStatus}>{loading}</p>}
           </div>
