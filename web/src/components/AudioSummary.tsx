@@ -1,34 +1,123 @@
+"use client";
+
+// Audio summary of a unit (direction B): "en préparation" while no file exists, a plain player once it does.
+// Never autoplays; the French and Mooré texts sit under the player, folded.
+import { useRef, useState } from "react";
 import { mediaUrl, type Source } from "@/lib/api";
 import type { UnitAudio } from "@/lib/types";
-import s from "./atlas.module.css";
+import s from "./audioSummary.module.css";
 
 const LANG_LABEL: Record<string, string> = { mos: "mooré", fr: "français" };
 
-/** HTML5 player for the unit's audio summary, with the French and Mooré texts under it. */
-export default function AudioSummary({ audio, source }: { audio: UnitAudio; source: Source }) {
-  const lang = LANG_LABEL[audio.lang] ?? audio.lang;
+function clock(t: number): string {
+  if (!Number.isFinite(t) || t < 0) return "0:00";
+  const m = Math.floor(t / 60);
+  const sec = Math.floor(t % 60);
+  return `${m}:${String(sec).padStart(2, "0")}`;
+}
+
+export default function AudioSummary({ audio, source }: { audio: UnitAudio | null | undefined; source: Source }) {
+  const lang = audio ? (LANG_LABEL[audio.lang] ?? audio.lang) : "mooré";
+  if (!audio?.url) {
+    return (
+      <div className={`${s.audio} ${s.wait}`}>
+        <div className={s.head}>
+          <h3 className={s.title}>Résumé audio en {lang}</h3>
+          <span className={s.tag}>En préparation</span>
+        </div>
+        <p className={s.state}>
+          Enregistrement en préparation. Le lecteur apparaîtra ici, avec le texte en français et en mooré.
+        </p>
+      </div>
+    );
+  }
+  return <Player audio={audio} lang={lang} src={mediaUrl(audio.url, source)} />;
+}
+
+function Player({ audio, lang, src }: { audio: UnitAudio; lang: string; src: string }) {
+  const ref = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [time, setTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [failed, setFailed] = useState(false);
+
+  const toggle = () => {
+    const el = ref.current;
+    if (!el) return;
+    if (el.paused) el.play().catch(() => setFailed(true));
+    else el.pause();
+  };
+
   return (
-    <figure className={s.audio}>
-      <figcaption className={s.audioCaption}>Résumé audio ({lang})</figcaption>
-      <audio className={s.audioPlayer} controls preload="none" src={mediaUrl(audio.url, source)}>
-        Votre navigateur ne lit pas l&apos;audio HTML5.
-      </audio>
+    <div className={s.audio}>
+      <div className={s.head}>
+        <h3 className={s.title}>Résumé audio en {lang}</h3>
+        {duration > 0 && <span className={s.dur}>{clock(duration)}</span>}
+      </div>
+      <audio
+        ref={ref}
+        src={src}
+        preload="metadata"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)}
+        onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+        onDurationChange={(e) => setDuration(e.currentTarget.duration)}
+        onError={() => setFailed(true)}
+      />
+      {failed ? (
+        <p className={s.state} role="status">
+          Lecture impossible : le fichier audio n&apos;a pas pu être chargé.
+        </p>
+      ) : (
+        <div className={s.row}>
+          <button
+            type="button"
+            className={s.play}
+            onClick={toggle}
+            aria-label={playing ? "Mettre en pause le résumé audio" : "Lire le résumé audio"}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              {playing ? <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <path d="M8 5.5v13l10.5-6.5z" />}
+            </svg>
+          </button>
+          <input
+            className={s.seek}
+            type="range"
+            min={0}
+            max={duration || 0}
+            step={0.1}
+            value={Math.min(time, duration || 0)}
+            disabled={!duration}
+            onChange={(e) => {
+              const el = ref.current;
+              if (el) el.currentTime = Number(e.target.value);
+            }}
+            aria-label="Position dans le résumé audio"
+            aria-valuetext={`${clock(time)} sur ${clock(duration)}`}
+          />
+          <span className={s.time} aria-hidden="true">
+            {clock(time)} / {clock(duration)}
+          </span>
+        </div>
+      )}
       {(audio.text_fr || audio.text_mos) && (
-        <dl className={s.audioText}>
+        <div className={s.texts}>
           {audio.text_fr && (
-            <>
-              <dt>Français</dt>
-              <dd lang="fr">{audio.text_fr}</dd>
-            </>
+            <details className={s.text}>
+              <summary>Texte en français</summary>
+              <p lang="fr">{audio.text_fr}</p>
+            </details>
           )}
           {audio.text_mos && (
-            <>
-              <dt>Mooré</dt>
-              <dd lang="mos">{audio.text_mos}</dd>
-            </>
+            <details className={s.text}>
+              <summary>Texte en mooré</summary>
+              <p lang="mos">{audio.text_mos}</p>
+            </details>
           )}
-        </dl>
+        </div>
       )}
-    </figure>
+    </div>
   );
 }

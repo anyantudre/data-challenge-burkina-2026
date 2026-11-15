@@ -1,0 +1,438 @@
+/* Unit panel (direction B): right column at 1024 px and up, bottom sheet below (shell). */
+.panel {
+  --hatch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Cpath d='M-1 1l2-2M0 6l6-6M5 7l2-2' stroke='%23c3c8ce' stroke-width='1'/%3E%3C/svg%3E");
+  --wash: #eaf0f6;
+  padding-top: 14px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.status {
+  margin: 8px 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* ---------- header ---------- */
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--ink);
+}
+.headText {
+  min-width: 0;
+}
+.name {
+  font-size: 24px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+/* focus is moved here programmatically (tabindex -1, not a tab stop): no ring */
+.name:focus {
+  outline: none;
+}
+.meta {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.button:hover {
+  background: var(--tint);
+}
+.icon {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.est {
+  margin: 10px 0 0;
+  padding-left: 8px;
+  border-left: 2px dashed var(--ink);
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* ---------- sections ---------- */
+.section {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.last {
+  border-bottom: 0;
+}
+.h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-family: var(--font-sans-stack);
+  font-size: 14px;
+  font-weight: 600;
+}
+.muted {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.indicator {
+  margin: -2px 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+/* observed figures */
+.kpis {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1fr;
+  border: 1px solid var(--rule);
+}
+.kpis > div {
+  min-width: 0;
+  padding: 7px 9px;
+  border-left: 1px solid var(--rule);
+}
+.kpis > div:first-child {
+  border-left: 0;
+}
+.k {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.v {
+  display: block;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.v sup {
+  font-size: 0.55em;
+}
+.v small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* ---------- model slots ---------- */
+.waitTag {
+  padding: 1px 6px;
+  border: 1px dashed var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.fcGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.slot {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  background: var(--bg);
+}
+.slotPending {
+  border: 1px dashed var(--rule-strong);
+  background: var(--bg) var(--hatch);
+}
+.slotLabel {
+  display: block;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.slotPending .slotLabel,
+.slotPending .slotValue,
+.slotWait {
+  width: fit-content;
+  margin-left: -3px;
+  padding: 0 3px;
+  background: var(--bg);
+}
+.slotValue {
+  display: block;
+  margin: 4px 0 2px;
+  font-size: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.slotValue sup {
+  font-size: 0.55em;
+}
+.slotValue small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.slotPending .slotValue {
+  color: var(--muted);
+  font-weight: 400;
+}
+.slotWait {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.blank {
+  display: inline-block;
+  width: 2.6em;
+  height: 0.9em;
+  border-bottom: 1.5px dashed var(--rule-strong);
+  vertical-align: baseline;
+}
+.blankSm {
+  width: 1.5em;
+}
+.risk {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  margin: 2px 0;
+  white-space: normal;
+}
+.risk span {
+  padding: 2px 0;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  text-align: center;
+  white-space: nowrap;
+}
+.risk .riskOn {
+  border-color: var(--ink);
+  background: var(--accent-ink);
+  color: #fff;
+  font-weight: 600;
+}
+.slotValue:has(> .risk) {
+  width: auto;
+  margin-left: 0;
+  padding: 0;
+  background: transparent;
+}
+
+/* ---------- curve ---------- */
+.chart {
+  height: 180px;
+  margin: 4px -4px 0 -6px;
+}
+.chart :global(.recharts-surface) {
+  overflow: visible;
+}
+.notes {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.notes li {
+  display: flex;
+  gap: 8px;
+  padding: 2px 0;
+}
+.notes b {
+  flex: none;
+  width: 12px;
+}
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.key i {
+  flex: none;
+  display: inline-block;
+}
+.kLine {
+  width: 18px;
+  border-top: 2px solid var(--accent);
+}
+.kDash {
+  width: 18px;
+  border-top: 2px dashed var(--accent);
+}
+.kBand {
+  width: 16px;
+  height: 10px;
+  background: rgba(44, 90, 133, 0.16);
+}
+.kHatch {
+  width: 16px;
+  height: 10px;
+  border: 1px dashed var(--rule-strong);
+  background: var(--bg) var(--hatch);
+}
+.tooltip {
+  max-width: 220px;
+  padding: 6px 8px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.tooltip p {
+  margin: 0;
+}
+
+/* ---------- table ---------- */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.table thead th {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--ink);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+.table tbody th,
+.table td {
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--rule);
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+.table .r {
+  text-align: right;
+}
+.table tr.cur th,
+.table tr.cur td {
+  background: var(--wash);
+  font-weight: 600;
+}
+.table tr.fcRow th,
+.table tr.fcRow td {
+  color: var(--ink-2);
+  font-style: italic;
+}
+.table tr.pendingRow th,
+.table tr.pendingRow td {
+  background: var(--hatch);
+  color: var(--muted);
+}
+.table tr.pendingRow span {
+  padding: 0 3px;
+  background: var(--bg);
+}
+.table td.r:first-of-type {
+  white-space: nowrap;
+}
+.noteMark {
+  margin-left: 2px;
+  font-size: 0.75em;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--ink);
+}
+abbr.noteMark {
+  cursor: help;
+}
+.small {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+/* ---------- errors ---------- */
+.errorBox {
+  padding: 12px 14px;
+  border: 1px solid var(--rule-strong);
+  border-left: 3px solid var(--warn-ink);
+  background: var(--warn-bg);
+}
+.errorTitle {
+  font-family: var(--font-sans-stack);
+  font-size: 15px;
+}
+.errorBox p {
+  margin: 6px 0 0;
+  color: var(--ink-2);
+  line-height: 1.45;
+}
+.errorActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+.linkButton {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.linkButton:hover {
+  color: var(--ink);
+}
+
+@media (max-width: 1023.98px) {
+  .panel {
+    padding-top: 10px;
+  }
+}
+@media (max-width: 400px) {
+  .head {
+    flex-wrap: wrap;
+  }
+  .v {
+    font-size: 19px;
+  }
+}
