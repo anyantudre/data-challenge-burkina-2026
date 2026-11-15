@@ -63,3 +63,15 @@ def test_region13_level():
     assert {r["pcode"] for r in body["rows"]} <= {f["properties"]["pcode"] for f in fc["features"]}
     card = client.get("/units/R13_BF46").json()
     assert card["level"] == "region13" and "abandon_primaire" in card["series"]
+
+
+def test_unusual_dropout_values_carry_a_note():
+    from api.main import _note
+
+    assert _note("abandon_primaire", 0.0, "observed").startswith("Taux publié à 0")
+    assert _note("abandon_primaire_filles", 97.6, "observed").startswith("Valeur exceptionnelle")
+    assert _note("abandon_primaire", 12.3, "observed") is None
+    assert _note("abandon_primaire", 0.0, "forecast") is None
+    assert _note("pop_5_14", 0.0, "observed") is None
+    rows = client.get("/indicators/abandon_primaire/values", params={"level": "province"}).json()["rows"]
+    assert all("note" in r for r in rows)
