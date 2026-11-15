@@ -1,0 +1,136 @@
+/* Audio summary (direction B): pending state and plain player. */
+.audio {
+  border: 1px solid var(--rule);
+  padding: 10px 12px 12px;
+}
+.wait {
+  border-style: dashed;
+  border-color: var(--rule-strong);
+}
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.title {
+  font-family: var(--font-sans-stack);
+  font-size: 14px;
+  font-weight: 600;
+}
+.tag {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px dashed var(--rule-strong);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dur {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.state {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.play {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer;
+}
+.play:hover {
+  background: var(--tint);
+}
+.play svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+.seek {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.seek:disabled {
+  cursor: default;
+}
+.time {
+  flex: none;
+  min-width: 76px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.texts {
+  margin-top: 6px;
+  border-top: 1px solid var(--rule);
+}
+.text {
+  border-bottom: 1px solid var(--rule);
+}
+.text:last-child {
+  border-bottom: 0;
+}
+.text summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent-ink);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.text summary::-webkit-details-marker {
+  display: none;
+}
+.text summary::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin: 0 10px 0 2px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 160ms ease-out;
+}
+.text[open] summary::before {
+  transform: rotate(45deg);
+}
+.text summary:hover {
+  color: var(--ink);
+}
+.text p {
+  margin: 0 0 10px;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+@media (prefers-reduced-motion: reduce) {
+  .text summary::before {
+    transition: none;
+  }
+}
