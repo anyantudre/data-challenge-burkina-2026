@@ -1,0 +1,61 @@
+/* Map legend (direction C). Sits inside the shell's .block under its "Légende" title. */
+.legend {
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.title {
+  margin: 0 0 10px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.swatch {
+  flex: none;
+  width: 22px;
+  height: 15px;
+  margin-top: 1px;
+  border: 1px solid rgba(22, 25, 29, 0.14);
+}
+/* Same hatch as the map's "pas de donnée" pattern. */
+.noData {
+  background: repeating-linear-gradient(135deg, #9a9a9a 0 1.2px, #f3f3f3 1.2px 5px);
+}
+/* Estimated province: dark dashed outline, as on the map. */
+.estimated {
+  background: #a9c0d8;
+  border: 1.5px dashed var(--ink);
+}
+/* Model slot not delivered yet: light hatch with a dashed frame. */
+.waiting {
+  background: repeating-linear-gradient(135deg, #dfe5eb 0 1.5px, #f6f8fa 1.5px 7px);
+  border: 1px dashed var(--rule-strong);
+}
+.extreme {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.extreme + .note {
+  margin-top: 4px;
+}
