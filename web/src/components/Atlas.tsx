@@ -263,11 +263,15 @@ export default function Atlas() {
   const rightOpen = params.right === "1" || !!selectedRaw;
   // Narrow screens: settings start folded so the ranking follows the map and the strip.
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Column entry motion is enabled by the first fold or unfold (never plays on first load).
+  const [animated, setAnimated] = useState(false);
   const toggleLeft = useCallback(() => {
+    setAnimated(true);
     if (isNarrow()) setSettingsOpen((o) => !o);
     else set({ gauche: leftOpen ? "0" : null });
   }, [set, leftOpen]);
   const toggleRight = useCallback(() => {
+    setAnimated(true);
     if (rightOpen) set({ droite: "0", unit: null });
     else set({ droite: "1" });
   }, [set, rightOpen]);
@@ -296,6 +300,7 @@ export default function Atlas() {
     rightOpen ? "" : s.rightClosed,
     settingsOpen ? s.settingsOpen : "",
     selectedRaw ? s.sheetOpen : "",
+    animated ? s.animated : "",
   ].join(" ");
 
   return (

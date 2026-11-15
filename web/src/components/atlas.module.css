@@ -53,7 +53,8 @@
 .body {
   --left-w: 300px;
   --right-w: 380px;
-  --rail-w: 44px;
+  /* 44 px rail + its 1 px rule */
+  --rail-w: 45px;
   display: grid;
   grid-template-columns: var(--left-w) minmax(0, 1fr) var(--right-w);
   min-height: 0;
@@ -137,6 +138,9 @@
   min-height: 0;
   overflow-y: auto;
   padding: 0 20px 20px;
+}
+/* entry motion only when the reader opens a column, never on first load */
+.animated .colBody {
   animation: colIn 220ms ease-out both;
 }
 .right .colBody {
@@ -270,7 +274,9 @@
 }
 .topLink {
   display: inline;
-  padding: 0;
+  /* inline link in a sentence: a 44 px tall hit area without moving the line */
+  padding: 12px 0;
+  margin: -12px 0;
   border: 0;
   background: none;
   font: inherit;
@@ -418,7 +424,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .colBody,
+  .animated .colBody,
   .sheetOpen .right {
     animation: none;
   }
