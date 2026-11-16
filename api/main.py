@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import json
+import logging
+import math
 import os
 from functools import lru_cache
+from itertools import groupby
 from pathlib import Path
 from typing import Literal
 
@@ -19,7 +22,9 @@ WAREHOUSE = Path(os.environ.get("WAREHOUSE_PATH", ROOT / "data" / "warehouse.duc
 GEO_DIR = Path(os.environ.get("GEO_DIR", ROOT / "data" / "gold" / "geo"))
 # Audio fiches in Mooré: <pcode>.json (texts, file name) + the audio file, both generated.
 AUDIO_DIR = Path(os.environ.get("AUDIO_DIR", ROOT / "data" / "gold" / "audio"))
-VERSION = "0.1.0"
+# Model outputs: modele_evaluation.json (make model) and residus_backtest.json (make residus).
+MODEL_DIR = Path(os.environ.get("MODEL_DIR", ROOT / "data" / "gold"))
+VERSION = "0.2.0"
 
 Level = Literal["region", "province", "commune", "region13"]
 
@@ -28,8 +33,8 @@ app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.environ.get("CORS_ORIGINS", "http://localhost:3000,http://localhost:3017").split(","),
-    allow_methods=["GET"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST"],  # POST: assistant routes (api.agent), when installed
+    allow_headers=["Content-Type"],
 )
 AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/audio", StaticFiles(directory=AUDIO_DIR), name="audio")
@@ -49,11 +54,11 @@ def _query(sql: str, params: list | None = None) -> list[dict]:
 DROPOUT_PREFIX = "abandon_primaire"
 DROPOUT_HIGH = 50.0
 NOTE_CLIPPED = (
-    "Taux publié à 0 : le calcul donnait un taux négatif, car la classe comptait plus d'élèves "
+    "Taux publié à 0\u00a0: le calcul donnait un taux négatif, car la classe comptait plus d'élèves "
     "l'année suivante (retours d'élèves déplacés, par exemple). La DGESS publie alors 0."
 )
 NOTE_HIGH = (
-    "Valeur exceptionnelle : le calcul compte comme abandons tous les élèves absents l'année "
+    "Valeur exceptionnelle\u00a0: le calcul compte comme abandons tous les élèves absents l'année "
     "suivante, y compris ceux des écoles fermées pour insécurité."
 )
 
@@ -67,6 +72,56 @@ def _note(indicator_id: str, value: float | None, kind: str) -> str | None:
     if value >= DROPOUT_HIGH:
         return NOTE_HIGH
     return None
+
+
+# Completion rate (TAP): a few published values are hard to believe (1.8 % in a province that
+# had 55 % the year before). They are kept, with a note, so the reader does not rank on them.
+TAP_PREFIX = "taux_achevement_primaire"
+TAP_LOW = 10.0
+TAP_BREAK = 0.5  # relative change from the previous year
+NOTE_TAP_LOW = (
+    "Valeur très basse (moins de 10\u00a0%)\u00a0: à vérifier avant toute comparaison. Elle peut venir "
+    "d'écoles fermées pour insécurité comme d'un effectif mal saisi à la source."
+)
+NOTE_TAP_BREAK = (
+    "Variation de plus de 50\u00a0% par rapport à l'année précédente\u00a0: à vérifier avant de "
+    "comparer les années."
+)
+
+
+def _plausibilite(indicator_id: str, rows: list[dict]) -> None:
+    """Add a note to implausible observed completion rates of ONE unit (rows sorted by year).
+
+    A value is flagged when it is below 10 %, or when it moves by more than 50 % from the
+    previous year's value; a flagged year is not used as the reference of the next one, so the
+    return to a normal level after an outlier is not flagged too. Existing notes are kept."""
+    if not indicator_id.startswith(TAP_PREFIX):
+        return
+    prev: tuple[int, float] | None = None  # (year, value) of the last plausible observation
+    for r in rows:
+        v = r.get("value")
+        if r.get("kind") != "observed" or v is None:
+            continue
+        note = None
+        if v < TAP_LOW:
+            note = NOTE_TAP_LOW
+        elif (prev is not None and r["year"] - prev[0] == 1 and prev[1] > 0
+              and abs(v - prev[1]) / prev[1] > TAP_BREAK):
+            note = NOTE_TAP_BREAK
+        if note is None:
+            prev = (r["year"], v)
+        elif r.get("note") is None:
+            r["note"] = note
+
+
+# A forecast that rests on a series with at least 2 flagged years (clipped to 0, or 50 % and
+# above) is shown as unstable: the median of past rates is then a weak guide.
+INSTABLE_MIN = 2
+
+
+def _annees_signalees(rows: list[dict]) -> list[int]:
+    """Years of the observed rows that carry a note."""
+    return [r["year"] for r in rows if r.get("kind") == "observed" and r.get("note")]
 
 
 # Risk classes of the forecast dropout rate (%), thresholds proposed with the model:
@@ -153,6 +208,8 @@ def indicator_values(indicator_id: str, level: Level = Query("province")) -> dic
     for r in rows:
         r["note"] = _note(indicator_id, r["value"], r["kind"])
         r["risk_class"] = _risk(indicator_id, r["value"], r["kind"])
+    for _, unit_rows in groupby(rows, key=lambda r: r["pcode"]):  # sorted by pcode, year
+        _plausibilite(indicator_id, list(unit_rows))
     return {"indicator": indicator_id, "level": level, "rows": rows}
 
 
@@ -180,7 +237,14 @@ def unit(pcode: str) -> dict:
         r["note"] = _note(ind, r["value"], r["kind"])
         r["risk_class"] = _risk(ind, r["value"], r["kind"])
         series.setdefault(ind, []).append(r)
+    for ind, rows in series.items():
+        _plausibilite(ind, rows)
 
+    fiche = _forecast_card(u["level"], u["pcode"])
+    if fiche is not None:
+        flagged = _annees_signalees(series.get(DROPOUT_PREFIX, []))
+        fiche["annees_signalees"] = flagged
+        fiche["instable"] = len(flagged) >= INSTABLE_MIN
     card = {
         "pcode": u["pcode"],
         "name": u["name"],
@@ -188,7 +252,7 @@ def unit(pcode: str) -> dict:
         "parents": parents,
         "former": {"region": u["former_region_name"], "province": u["former_province_name"]},
         "series": series,
-        "fiche": _forecast_card(u["level"], u["pcode"]),
+        "fiche": fiche,
     }
     meta = AUDIO_DIR / f"{pcode}.json"
     if meta.exists():
@@ -197,3 +261,82 @@ def unit(pcode: str) -> dict:
             card["audio"] = {"lang": a.get("lang", "mos"), "url": f"/audio/{a['file']}",
                              "text_fr": a.get("text_fr"), "text_mos": a.get("text_mos")}
     return card
+
+
+# --------------------------------------------------------------------------- model summary
+
+def _finite(x):
+    """JSON-safe copy: NaN and infinities become None (Starlette refuses them)."""
+    if isinstance(x, float):
+        return x if math.isfinite(x) else None
+    if isinstance(x, dict):
+        return {k: _finite(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_finite(v) for v in x]
+    return x
+
+
+def _read_json(name: str) -> dict | None:
+    path = MODEL_DIR / name
+    if not path.exists():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@app.get("/model")
+def model(sexe: Literal["T", "F", "G"] = Query("T")) -> dict:
+    """Summary of the dropout model: the candidates and their test scores, the retained model,
+    its 80 % interval and, when exported, the backtest residual quantiles of the forecast
+    interval (so a client can draw ranks with the same uncertainty as the pipeline)."""
+    ev = _read_json("modele_evaluation.json")
+    if ev is None:
+        raise HTTPException(404, "modèle pas encore entraîné (make model)")
+    best = ev["modele_retenu"]
+    candidats = []
+    for name, rows in ev.get("test", {}).items():
+        by_sex = {r["sexe"]: {k: v for k, v in r.items() if k != "sexe"} for r in rows}
+        candidats.append({
+            "model": name,
+            "retenu": name == best,
+            "mae_backtest": ev.get("selection_mae_backtest", {}).get(name),
+            "test": by_sex.get(sexe),
+        })
+    ip = ev.get("intervalle_prevision", {})
+    it = ev.get("intervalle", {})
+    res = _read_json("residus_backtest.json")
+    residus = None
+    if res is not None:
+        residus = {k: res.get(k) for k in ("echelle", "probs", "quantiles", "n", "annees_calibration", "modele")}
+    return _finite({
+        "modele_retenu": best,
+        "sexe": sexe,
+        "annees_backtest": ev.get("annees_backtest", []),
+        "annee_test": (ev.get("annee_test") or [None])[0],
+        "annee_prevision": (ev.get("annee_prevision") or [None])[0],
+        "candidats": candidats,
+        "intervalle": {
+            "niveau": ip.get("niveau"), "echelle": ip.get("echelle"),
+            "q_lo": ip.get("q_lo"), "q_hi": ip.get("q_hi"),
+            "annees_calibration": ip.get("annees_calibration"),
+            "largeur_mediane": ip.get("largeur_mediane"),
+        },
+        "intervalle_test": {
+            "q_lo": it.get("q_lo"), "q_hi": it.get("q_hi"),
+            "annees_calibration": it.get("annees_calibration"),
+            "couverture": it.get("couverture_test"), "largeur_mediane": it.get("largeur_mediane_test"),
+        },
+        "residus": residus,
+        "points_test": [p for p in (res or {}).get("points_test", []) if p.get("sexe") == sexe],
+        "sources": ["data/gold/modele_evaluation.json", "data/gold/residus_backtest.json"],
+    })
+
+
+# --------------------------------------------------------------------------- assistant
+# Optional: the assistant package may be absent (or its dependencies missing); the atlas API
+# must start anyway. Imported last because api.agent reuses the helpers defined above.
+try:
+    from api.agent.router import router as _agent_router
+except ImportError as exc:  # depends on the installed packages
+    logging.getLogger(__name__).warning("assistant non chargé : %s", exc)
+else:
+    app.include_router(_agent_router)

@@ -101,3 +101,61 @@ def test_unit_card_has_forecast_rank_when_forecasts_exist():
     assert card["fiche"]["rank"] == 1
     assert card["fiche"]["n"] == len({r["pcode"] for r in fc})
     assert card["fiche"]["risk_class"] == top["risk_class"]
+
+
+def test_implausible_completion_rates_carry_a_note():
+    from api.main import NOTE_TAP_BREAK, NOTE_TAP_LOW, _plausibilite
+
+    def obs(year, value, note=None):
+        return {"year": year, "value": value, "kind": "observed", "note": note}
+
+    rows = [obs(2020, 55.3), obs(2021, 1.8), obs(2022, 50.0), obs(2023, 20.0)]
+    _plausibilite("taux_achevement_primaire", rows)
+    # below 10 %; the return to 50 is not compared with the flagged 2021; 50 -> 20 breaks
+    assert [r["note"] for r in rows] == [None, NOTE_TAP_LOW, None, NOTE_TAP_BREAK]
+    rows = [obs(2017, 32.4), obs(2018, 14.3), obs(2019, 30.0, "déjà là")]
+    _plausibilite("taux_achevement_primaire_filles", rows)
+    assert rows[1]["note"] == NOTE_TAP_BREAK and rows[2]["note"] == "déjà là"
+    rows = [obs(2020, 5.0)]
+    _plausibilite("tbs_primaire", rows)
+    assert rows[0]["note"] is None
+
+    body = client.get("/indicators/taux_achevement_primaire/values", params={"level": "province"}).json()
+    if not body["rows"]:
+        pytest.skip("completion rate not built")
+    low = [r for r in body["rows"] if r["kind"] == "observed" and r["value"] is not None and r["value"] < 10]
+    assert all(r["note"] == NOTE_TAP_LOW for r in low)
+    card = client.get(f"/units/{low[0]['pcode']}").json()
+    same = [r for r in card["series"]["taux_achevement_primaire"] if r["year"] == low[0]["year"]]
+    assert same[0]["note"] == NOTE_TAP_LOW
+
+
+def test_unstable_forecast_flag():
+    card = client.get("/units/BF6403").json()  # Yagha: several clipped or exceptional years
+    if card.get("fiche") is None:
+        pytest.skip("no forecast in the warehouse")
+    assert card["fiche"]["instable"] is True
+    notes = [r["year"] for r in card["series"]["abandon_primaire"] if r["kind"] == "observed" and r["note"]]
+    assert card["fiche"]["annees_signalees"] == notes and len(notes) >= 2
+    stable = client.get("/units/BF6201").json()["fiche"]
+    assert stable["instable"] is (len(stable["annees_signalees"]) >= 2)
+
+
+def test_model_summary_on_the_built_model():
+    from api.main import MODEL_DIR
+
+    if not (MODEL_DIR / "modele_evaluation.json").exists():
+        pytest.skip("model not trained")
+    body = client.get("/model").json()
+    assert len(body["candidats"]) == 6
+    assert [c["model"] for c in body["candidats"] if c["retenu"]] == [body["modele_retenu"]]
+    assert all(c["test"]["mae"] is not None for c in body["candidats"])
+    assert body["intervalle"]["q_lo"] <= 0 <= body["intervalle"]["q_hi"]
+    if body["residus"] is None:
+        pytest.skip("residuals not exported (make residus)")
+    q = body["residus"]["quantiles"]
+    assert len(q) == len(body["residus"]["probs"]) == 21
+    assert q == sorted(q)
+    assert abs(min(q[2], 0) - body["intervalle"]["q_lo"]) < 1e-9
+    assert abs(max(q[18], 0) - body["intervalle"]["q_hi"]) < 1e-9
+    assert body["points_test"] and all(p["sexe"] == "T" for p in body["points_test"])
