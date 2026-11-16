@@ -1,7 +1,8 @@
 "use client";
 
-// Audio summary of a unit (direction B): "en préparation" while no file exists, a plain player once it does.
-// Never autoplays; the French and Mooré texts sit under the player, folded.
+// Audio summary of a unit in Mooré: nothing is shown until the generated file exists. The voice is a
+// synthetic voice and the Mooré text a machine translation not yet reviewed: both are said next to
+// the player. Never autoplays; the Mooré and French texts sit under the player, folded.
 import { useRef, useState } from "react";
 import { mediaUrl, type Source } from "@/lib/api";
 import type { UnitAudio } from "@/lib/types";
@@ -17,20 +18,8 @@ function clock(t: number): string {
 }
 
 export default function AudioSummary({ audio, source }: { audio: UnitAudio | null | undefined; source: Source }) {
-  const lang = audio ? (LANG_LABEL[audio.lang] ?? audio.lang) : "mooré";
-  if (!audio?.url) {
-    return (
-      <div className={`${s.audio} ${s.wait}`}>
-        <div className={s.head}>
-          <h3 className={s.title}>Résumé audio en {lang}</h3>
-          <span className={s.tag}>En préparation</span>
-        </div>
-        <p className={s.state}>
-          Enregistrement en préparation. Le lecteur apparaîtra ici, avec le texte en français et en mooré.
-        </p>
-      </div>
-    );
-  }
+  if (!audio?.url) return null;
+  const lang = LANG_LABEL[audio.lang] ?? audio.lang;
   return <Player audio={audio} lang={lang} src={mediaUrl(audio.url, source)} />;
 }
 
@@ -40,6 +29,7 @@ function Player({ audio, lang, src }: { audio: UnitAudio; lang: string; src: str
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [failed, setFailed] = useState(false);
+  const translated = audio.lang !== "fr";
 
   const toggle = () => {
     const el = ref.current;
@@ -49,11 +39,15 @@ function Player({ audio, lang, src }: { audio: UnitAudio; lang: string; src: str
   };
 
   return (
-    <div className={s.audio}>
+    <section className={s.audio} aria-label={`Résumé audio en ${lang}`}>
       <div className={s.head}>
         <h3 className={s.title}>Résumé audio en {lang}</h3>
         {duration > 0 && <span className={s.dur}>{clock(duration)}</span>}
       </div>
+      <ul className={s.tags} aria-label="Nature du résumé">
+        <li className={s.tag}>Voix de synthèse</li>
+        {translated && <li className={s.tag}>Traduction automatique, non relue</li>}
+      </ul>
       <audio
         ref={ref}
         src={src}
@@ -68,7 +62,7 @@ function Player({ audio, lang, src }: { audio: UnitAudio; lang: string; src: str
       />
       {failed ? (
         <p className={s.state} role="status">
-          Lecture impossible : le fichier audio n&apos;a pas pu être chargé.
+          Lecture impossible&nbsp;: le fichier audio n&apos;a pas pu être chargé.
         </p>
       ) : (
         <div className={s.row}>
@@ -102,22 +96,22 @@ function Player({ audio, lang, src }: { audio: UnitAudio; lang: string; src: str
           </span>
         </div>
       )}
-      {(audio.text_fr || audio.text_mos) && (
+      {(audio.text_mos || audio.text_fr) && (
         <div className={s.texts}>
-          {audio.text_fr && (
-            <details className={s.text}>
-              <summary>Texte en français</summary>
-              <p lang="fr">{audio.text_fr}</p>
-            </details>
-          )}
           {audio.text_mos && (
             <details className={s.text}>
               <summary>Texte en mooré</summary>
               <p lang="mos">{audio.text_mos}</p>
             </details>
           )}
+          {audio.text_fr && (
+            <details className={s.text}>
+              <summary>Texte en français</summary>
+              <p lang="fr">{audio.text_fr}</p>
+            </details>
+          )}
         </div>
       )}
-    </div>
+    </section>
   );
 }

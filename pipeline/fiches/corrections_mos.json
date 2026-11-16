@@ -1,0 +1,4 @@
+{
+  "_lisez_moi": "Corrections d'une personne qui parle moore, par gabarit (cle = id du gabarit de generer_fiches.py). Le texte garde les marqueurs {NOM} {REGION} {ANCIENNE} {N1} {N2}, sans aucun chiffre ni nom de lieu. Une correction remplace la traduction automatique du gabarit pour toutes les fiches. Aucune relecture n'a encore eu lieu.",
+  "gabarits": {}
+}
