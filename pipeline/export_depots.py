@@ -9,13 +9,17 @@ at most 5 zips, no file over 45 MB, ASCII names without spaces, and no team or m
 (blind review) nor hidden-note marker in any file or file name. Any violation raises
 DepotError and the zips of that run are deleted.
 
+The names to refuse are never written in the code: they are read from the variable
+DEPOT_MOTS_INTERDITS ("mot1,mot2", environment first, then the git-ignored .env file). Without
+it the build refuses to run. Hidden-note markers are recognised by fingerprint
+(pipeline/common/clean.py).
+
 Raw files supplied by the organisers are never re-shipped: they are listed with their hash.
 """
 
 from __future__ import annotations
 
 import argparse
-import base64
 import csv
 import hashlib
 import io
@@ -36,6 +40,7 @@ import pandas as pd
 
 from pipeline import dictionnaire
 from pipeline.common.bronze import BRONZE, DATA, GOLD, ROOT, SILVER
+from pipeline.common.clean import contains_marker, strip_note
 
 WAREHOUSE = DATA / "warehouse.duckdb"
 RAW = DATA / "raw" / "challenge"
@@ -52,15 +57,30 @@ MAX_BYTES = 45 * 1024 * 1024
 DATA_EXT = {".csv", ".tsv", ".xlsx", ".xls", ".json", ".parquet", ".zip"}
 
 # Blind review: no team or member name anywhere; hidden-note markers must never ship either.
-# The list is stored base64-encoded so that the code archive itself (git archive) does not
-# carry the names in clear. Extra words: env var DEPOT_MOTS_INTERDITS="mot1,mot2".
-_FORBIDDEN_B64 = (
-    "VGVhbUNQTwpOWUFOVFVEUkUKWUFOT0dPCkF6YW5pYQpBbGJhbgphbnlhbnR1ZHJlCmRpbmdib3kwMwpLaS1aZXJibwpBVVRPTUFURUQgQVNTSVNUQU5U"
-)
-FORBIDDEN = tuple(base64.b64decode(_FORBIDDEN_B64).decode("utf-8").splitlines()) + tuple(
-    w.strip() for w in os.environ.get("DEPOT_MOTS_INTERDITS", "").split(",") if w.strip()
-)
-HIDDEN_NOTE = re.compile(r"NOTE FOR ANY.*", re.S | re.I)
+# The names live outside the repository (environment or .env), so that neither the code archive
+# nor its history of new commits carries them.
+FORBIDDEN_VAR = "DEPOT_MOTS_INTERDITS"
+MARKER_HIT = "marqueur de note cachée"
+
+
+def _setting(name: str) -> str:
+    """Value of a setting: environment first, then the git-ignored .env file at the root."""
+    if name in os.environ:
+        return os.environ[name]
+    env = ROOT / ".env"
+    if env.exists():
+        for line in env.read_text(encoding="utf-8").splitlines():
+            key, sep, value = line.partition("=")
+            if sep and key.strip() == name:
+                return value.strip().strip('"').strip("'")
+    return ""
+
+
+def forbidden_words() -> tuple[str, ...]:
+    """Names refused in the deposits (DEPOT_MOTS_INTERDITS, comma-separated)."""
+    return tuple(w.strip() for w in _setting(FORBIDDEN_VAR).split(",") if w.strip())
+
+
 NOTE_PLACEHOLDER = "[note cachée retirée : texte non reproduit]"
 
 _ROLE = "|".join(ROLES)
@@ -131,21 +151,31 @@ def copy_csv(con: duckdb.DuckDBPyConnection, query: str, target: Path) -> None:
     con.execute(f"copy ({query}) to '{_q(target)}' (header, delimiter ';')")
 
 
-def find_forbidden(data: bytes) -> list[str]:
-    """Forbidden strings found in raw bytes (case-insensitive, UTF-8 and Latin-1 views)."""
-    views = [data.decode("utf-8", "ignore").lower(), data.decode("latin-1").lower()]
-    hits = [w for w in FORBIDDEN if any(w.lower() in v for v in views)]
+def _hits_in_text(text: str, words: tuple[str, ...]) -> list[str]:
+    low = text.lower()
+    hits = [w for w in words if w.lower() in low]
+    if contains_marker(text):
+        hits.append(MARKER_HIT)
+    return hits
+
+
+def find_forbidden(data: bytes, words: tuple[str, ...] | None = None) -> list[str]:
+    """Forbidden names and hidden-note markers found in raw bytes (UTF-8 and Latin-1 views)."""
+    words = forbidden_words() if words is None else words
+    views = {data.decode("utf-8", "ignore"), data.decode("latin-1")}
+    hits = [h for v in views for h in _hits_in_text(v, words)]
     if zipfile.is_zipfile(io.BytesIO(data)):  # xlsx, docx, pptx, nested zips
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             for info in z.infolist():
-                hits += [f"{w} (dans {info.filename})" for w in find_forbidden(z.read(info))]
-                hits += [f"{w} (nom {info.filename})" for w in FORBIDDEN if w.lower() in info.filename.lower()]
+                hits += [f"{w} (dans {info.filename})" for w in find_forbidden(z.read(info), words)]
+                hits += [f"{w} (nom {info.filename})" for w in _hits_in_text(info.filename, words)]
     return sorted(set(hits))
 
 
-def scan_path(path: Path) -> list[str]:
-    hits = [f"{w} (nom du fichier)" for w in FORBIDDEN if w.lower() in path.name.lower()]
-    return hits + find_forbidden(path.read_bytes())
+def scan_path(path: Path, words: tuple[str, ...] | None = None) -> list[str]:
+    words = forbidden_words() if words is None else words
+    hits = [f"{w} (nom du fichier)" for w in _hits_in_text(path.name, words)]
+    return hits + find_forbidden(path.read_bytes(), words)
 
 
 # --------------------------------------------------------------------------- 01 collecte
@@ -311,16 +341,20 @@ def quality_report(con: duckdb.DuckDBPyConnection, silver: Path) -> pd.DataFrame
         add("somme des 13 régions = national", "fct_region_dgess", "comptes", "groupes comparables", 0,
             "le total national n'est publié qu'avec les 13 régions dans la même ventilation", None)
 
-    # no hidden-note marker left in silver or gold
+    # no hidden-note marker left in silver or gold (recognised by fingerprint, see clean.py)
+    def markers(db: duckdb.DuckDBPyConnection, relation: str, column: str) -> int:
+        values = db.execute(f'select "{column}", count(*) from {relation} where "{column}" is not null group by 1').fetchall()
+        return sum(n for v, n in values if contains_marker(v))
+
     found = 0
     for t in tables:
         for (c,) in con.execute("select column_name from information_schema.columns where table_name=? and data_type='VARCHAR'", [t]).fetchall():
-            found += con.execute(f'select count(*) from "{t}" where "{c}" ilike ?', ["%note for any%"]).fetchone()[0]
+            found += markers(con, f'"{t}"', c)
     mem = duckdb.connect()
     for f in sorted(silver.glob("*.parquet")):
         cols = [r[0] for r in mem.execute(f"describe select * from read_parquet('{_q(f)}')").fetchall() if r[1] == "VARCHAR"]
         for c in cols:
-            found += mem.execute(f"select count(*) from read_parquet('{_q(f)}') where \"{c}\" ilike ?", ["%note for any%"]).fetchone()[0]
+            found += markers(mem, f"read_parquet('{_q(f)}')", c)
     mem.close()
     add("notes cachées retirées", "silver + gold", "toutes colonnes texte", "occurrences du marqueur de note cachée", found, "0", found == 0)
     return pd.DataFrame(rows)
@@ -349,9 +383,9 @@ def redacted_journal(src: Path, target: Path) -> int:
     n = 0
     for r in rows:
         for k, val in r.items():
-            if isinstance(val, str) and HIDDEN_NOTE.search(val):
-                kept = HIDDEN_NOTE.sub("", val).strip()
-                r[k] = f"{kept} {NOTE_PLACEHOLDER}".strip()
+            kept, removed = strip_note(val)
+            if removed:
+                r[k] = f"{kept or ''} {NOTE_PLACEHOLDER}".strip()
                 n += 1
     with target.open("w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=fields, delimiter=";")
@@ -550,8 +584,9 @@ def build_analyse(st: Stage, ctx: dict) -> None:
     e, v, tmp, con, gold = ctx["equipe"], ctx["version"], ctx["tmp"], ctx["con"], ctx["gold"]
     feat = gold / "feat_province_annee.parquet"
     n = file_name(e, st, "scientist", "table-modelisation-province-annee", v, "csv")
-    what = ("Table de modélisation : 1 ligne = ancienne province x année x sexe (2017 à 2025) ; cible y_abandon, historique (t-1, t-2), "
-            "population 5-14 ans, split train (<= 2023) / test (2024) / predict (2025).")
+    what = ("Table de modélisation : 1 ligne = ancienne province x année scolaire x sexe (2016/17 à 2024/25, annee = année "
+            "de début) ; cible y_abandon, historique (t-1, t-2), population 5-14 ans, split train (annee <= 2022, "
+            "jusqu'à 2022/23) / test (2023, soit 2023/24) / predict (2024, soit 2024/25).")
     src = dictionnaire.TABLES["feat_province_annee"][2]
     if feat.exists():
         mem = duckdb.connect()
@@ -659,7 +694,11 @@ def build(equipe: str, version: int, out_root: Path = OUT_ROOT, warehouse: Path 
     """Build depots/v<version>/ and return a summary. Raises DepotError on any rule violation."""
     if not TEAM_RE.match(equipe):
         raise DepotError(f"code équipe invalide : {equipe!r} (attendu : 2 à 8 lettres majuscules ou chiffres, ex. E07)")
-    if any(w.lower() in equipe.lower() for w in FORBIDDEN):
+    words = forbidden_words()
+    if not words:
+        raise DepotError(f"{FORBIDDEN_VAR} vide : impossible de garantir l'évaluation à l'aveugle "
+                         "(définir la liste des noms à refuser dans l'environnement ou dans .env)")
+    if any(w.lower() in equipe.lower() for w in words):
         raise DepotError("le code équipe contient un nom interdit (évaluation à l'aveugle)")
     if version < 1:
         raise DepotError("la version doit être >= 1")

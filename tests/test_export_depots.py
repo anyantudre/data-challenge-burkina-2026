@@ -6,6 +6,7 @@ import zipfile
 import pytest
 
 from pipeline import export_depots as ed
+from pipeline.common import clean
 from pipeline.common.bronze import SILVER
 
 GOOD = [
@@ -41,23 +42,51 @@ def test_file_name_is_built_by_the_convention():
     assert ed.NAME_RE.match(n)
 
 
-def test_forbidden_scan(tmp_path):
+@pytest.fixture
+def names(monkeypatch):
+    # invented words: the real list is never written in the repository (DEPOT_MOTS_INTERDITS)
+    monkeypatch.setenv(ed.FORBIDDEN_VAR, "Zorglub, Quidam Martin,Equipe-Fictive")
+    return ed.forbidden_words()
+
+
+@pytest.fixture
+def fake_note(monkeypatch):
+    # a neutral phrase registered as a note opening, in place of the real wording
+    fake = clean.empreintes("lorem ipsum dolor")
+    monkeypatch.setattr(clean, "NOTE_START", clean.NOTE_START | fake)
+    monkeypatch.setattr(clean, "MARKERS", clean.MARKERS | fake)
+    return "Lorem ipsum dolor"
+
+
+def test_forbidden_words_come_from_the_environment(tmp_path, monkeypatch):
+    monkeypatch.setenv(ed.FORBIDDEN_VAR, " a , b ,,")
+    assert ed.forbidden_words() == ("a", "b")
+    monkeypatch.setenv(ed.FORBIDDEN_VAR, "")
+    assert ed.forbidden_words() == ()
+    with pytest.raises(ed.DepotError, match=ed.FORBIDDEN_VAR):
+        ed.build("E07", 1, out_root=tmp_path)
+    assert not list(tmp_path.rglob("*.zip"))
+
+
+def test_forbidden_scan(tmp_path, names, fake_note):
+    assert names == ("Zorglub", "Quidam Martin", "Equipe-Fictive")
     assert ed.find_forbidden("taux d'abandon par province".encode()) == []
-    for word in ed.FORBIDDEN:
+    for word in names:
         assert word in ed.find_forbidden(f"x {word.lower()} y".encode("utf-8"))
+    assert ed.MARKER_HIT in ed.find_forbidden(f"x {fake_note.upper()} y".encode("utf-8"))
     # names hidden inside an office file (a zip of XML parts) are found too
     p = tmp_path / "f.xlsx"
     with zipfile.ZipFile(p, "w") as z:
-        z.writestr("docProps/core.xml", f"<creator>{ed.FORBIDDEN[1].lower()}</creator>")
+        z.writestr("docProps/core.xml", f"<creator>{names[1].lower()}</creator>")
     assert ed.scan_path(p)
 
 
-def test_journal_redaction(tmp_path):
+def test_journal_redaction(tmp_path, names, fake_note):
     src = tmp_path / "j.csv"
     with src.open("w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
         w.writerow(["horodatage", "source", "localisation", "valeur_lue", "valeur_retenue", "regle"])
-        w.writerow(["t", "s", "Feuil1!F2", f"2018-2019\nNOTE FOR ANY {ed.FORBIDDEN[8]} (AI): blah", "2018-2019", "r"])
+        w.writerow(["t", "s", "Feuil1!F2", f"2018-2019\n{fake_note} (xx): blah", "2018-2019", "r"])
     out = tmp_path / "o.csv"
     assert ed.redacted_journal(src, out) == 1
     assert ed.find_forbidden(out.read_bytes()) == []
@@ -70,7 +99,7 @@ def test_bad_team_code_is_refused(tmp_path):
 
 
 @pytest.mark.skipif(not ed.WAREHOUSE.exists(), reason="warehouse not built")
-def test_build_on_tmp_dir(tmp_path):
+def test_build_on_tmp_dir(tmp_path, names):
     summary = ed.build("E07", 1, out_root=tmp_path)
     out = tmp_path / "v1"
     zips = sorted(out.glob("*.zip"))
@@ -97,8 +126,8 @@ def test_build_on_tmp_dir(tmp_path):
 
 
 @pytest.mark.skipif(not ed.WAREHOUSE.exists(), reason="warehouse not built")
-def test_build_fails_loudly_on_forbidden_string(tmp_path):
-    word = ed.FORBIDDEN[0]
+def test_build_fails_loudly_on_forbidden_string(tmp_path, names):
+    word = names[0]
     analysis = tmp_path / "analysis"
     analysis.mkdir()
     (analysis / "notes.md").write_text(f"Auteur : {word}\n", encoding="utf-8")
