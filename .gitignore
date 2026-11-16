@@ -23,3 +23,5 @@ dbt/.user.yml
 *.pdf
 .impeccable/
 depots/
+
+.venv-moore/
