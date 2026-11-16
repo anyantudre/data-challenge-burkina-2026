@@ -23,13 +23,39 @@ supply as (  -- schools, classrooms and teachers are published on the T rows onl
     from {{ ref('fct_effectifs') }}
     where classe = 'ENSEMBLE' and sexe = 'T'
 ),
-ctx as (
-    select province_pcode_old, annee,
-           max(value) filter (where indicator_id = 'ecoles_fermees_primaire') as ecoles_fermees,
-           max(value) filter (where indicator_id = 'pdi_total') as pdi,
-           max(value) filter (where indicator_id = 'pdi_enfants') as pdi_enfants,
-           max(value) filter (where indicator_id = 'incidence_pauvrete') as pauvrete
+-- Context known at the start of school year t (fct_contexte holds real observations only):
+--   closed schools: calendar year t-1 (the figure of year t falls during school year t);
+--   displaced persons: last situation available at the start of t (as-of join, so 2024 reads
+--       the March 2023 situation, the last one published);
+--   poverty: the single 2019 value, the same for every year.
+fermees as (
+    select province_pcode_old, annee, value as ecoles_fermees
     from {{ ref('fct_contexte') }}
+    where indicator_id = 'ecoles_fermees_primaire'
+),
+pdi_obs as (
+    select province_pcode_old, annee,
+           max(value) filter (where indicator_id = 'pdi_total') as pdi,
+           max(value) filter (where indicator_id = 'pdi_enfants') as pdi_enfants
+    from {{ ref('fct_contexte') }}
+    where indicator_id in ('pdi_total', 'pdi_enfants')
+    group by all
+),
+pdi_asof as (
+    select g.province_pcode_old, g.annee, max(p.annee) as annee_pdi
+    from (select distinct province_pcode_old, annee from grid) g
+    join pdi_obs p on p.province_pcode_old = g.province_pcode_old and p.annee <= g.annee
+    group by all
+),
+pdi as (
+    select a.province_pcode_old, a.annee, p.pdi, p.pdi_enfants
+    from pdi_asof a
+    join pdi_obs p on p.province_pcode_old = a.province_pcode_old and p.annee = a.annee_pdi
+),
+pauvrete as (
+    select province_pcode_old, max(value) as pauvrete
+    from {{ ref('fct_contexte') }}
+    where indicator_id = 'incidence_pauvrete'
     group by all
 ),
 pop as (
@@ -57,12 +83,12 @@ select
     round(s.eleves_total / nullif(s.salles, 0), 1) as eleves_par_salle,
     s.ecoles,
     round(case g.sexe when 'F' then pop.f when 'G' then pop.m else pop.t end) as pop_5_14,
-    ctx.ecoles_fermees,
-    round(ctx.ecoles_fermees / nullif(s.ecoles, 0) * 100, 2) as part_ecoles_fermees,
-    ctx.pdi,
-    ctx.pdi_enfants,
-    round(ctx.pdi / nullif(pop.t, 0) * 1000, 1) as pdi_pour_1000_enfants_5_14,
-    ctx.pauvrete,
+    ef.ecoles_fermees,
+    round(ef.ecoles_fermees / nullif(s1.ecoles, 0) * 100, 2) as part_ecoles_fermees,  -- both of year t-1
+    pdi.pdi,
+    pdi.pdi_enfants,
+    round(pdi.pdi / nullif(pop.t, 0) * 1000, 1) as pdi_pour_1000_enfants_5_14,
+    pv.pauvrete,
     -- satellite: composite of year t-1, complete before the start of school year t
     ae.ae_pc1, ae.ae_pc2, ae.ae_pc3, ae.ae_pc4, ae.ae_pc5, ae.ae_pc6, ae.ae_pc7, ae.ae_pc8,
     case when g.annee <= 2022 then 'train' when g.annee = 2023 then 'test' else 'predict' end as split,
@@ -74,7 +100,10 @@ left join a a1 on a1.province_pcode_old = g.province_pcode_old and a1.annee = g.
 left join a a2 on a2.province_pcode_old = g.province_pcode_old and a2.annee = g.annee - 2 and a2.sexe = g.sexe
 left join eff e on e.province_pcode_old = g.province_pcode_old and e.annee = g.annee and e.sexe = g.sexe
 left join supply s on s.province_pcode_old = g.province_pcode_old and s.annee = g.annee
-left join ctx on ctx.province_pcode_old = g.province_pcode_old and ctx.annee = g.annee
+left join supply s1 on s1.province_pcode_old = g.province_pcode_old and s1.annee = g.annee - 1
+left join fermees ef on ef.province_pcode_old = g.province_pcode_old and ef.annee = g.annee - 1
+left join pdi on pdi.province_pcode_old = g.province_pcode_old and pdi.annee = g.annee
+left join pauvrete pv on pv.province_pcode_old = g.province_pcode_old
 left join {{ ref('stg_alphaearth_province') }} ae
   on ae.province_pcode_old = g.province_pcode_old and ae.annee = g.annee - 1
 left join pop on pop.province_pcode_old = g.province_pcode_old and pop.annee = g.annee
