@@ -13,6 +13,17 @@
   --focus: #2c5a85;
   --font-serif-stack: var(--font-serif), "Source Serif 4", Georgia, "Times New Roman", serif;
   --font-sans-stack: var(--font-sans), "Source Sans 3", "Segoe UI", Arial, sans-serif;
+
+  /* Layout of the shell: icon rail, unfolded navigation, right panel. */
+  --rail-w: 56px;
+  --nav-w: 288px;
+  --aside-w: 400px;
+  /* "No data" hatch, same pattern as the map (white ground, grey line at 45 degrees, 6 px). */
+  --hatch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Crect width='6' height='6' fill='%23ffffff'/%3E%3Cpath d='M-1 1l2-2M0 6l6-6M5 7l2-2' stroke='%23c3c8ce' stroke-width='1.4'/%3E%3C/svg%3E");
+  /* Units outside a filter or a highlight. */
+  --dim-opacity: 0.35;
+  /* Overlays above the map (Leaflet panes and controls stop at 1000). */
+  --z-overlay: 1100;
 }
 
 *,
@@ -64,9 +75,61 @@ select {
   position: absolute !important;
   width: 1px;
   height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* Skip link: hidden until focused, then pinned top left above everything. */
+.skip-link {
+  position: absolute;
+  z-index: calc(var(--z-overlay) + 10);
+  top: 8px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  background: var(--accent-ink);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: none;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Inline badges: estimated value (province created in 2025), machine translation. */
+.badge-estime,
+.badge-mt {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid var(--rule-strong);
+  font-family: var(--font-sans-stack);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: 0.01em;
+  vertical-align: 0.1em;
+  white-space: nowrap;
+}
+.badge-estime {
+  border-style: dashed;
+  border-color: var(--ink);
+  color: var(--ink);
+  background: #fff;
+}
+.badge-mt {
+  color: var(--warn-ink);
+  background: var(--warn-bg);
+  border-color: currentColor;
 }
 
 /* Leaflet overrides: no basemap, white ground, square 44 px zoom buttons */

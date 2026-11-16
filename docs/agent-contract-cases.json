@@ -1,0 +1,204 @@
+{
+  "version": "1.0.0",
+  "screen": {
+    "regles": [
+      "Une province est retenue si chaque critère et le preset sont satisfaits (ET logique).",
+      "Valeur d'un critère : ligne (pcode, indicateur, annee), observée ou prévue. annee null : la plus récente année observée de l'indicateur pour cette province.",
+      "Indicateur dont l'id commence par ecoles_fermees : annee A lit la valeur de A-1 (fermetures de l'année précédente). annee null : la plus récente année observée, sans décalage.",
+      "Valeur absente, nulle ou signalée (portant une note) : manquante. Pas de repli sur une autre année.",
+      "Comparaison stricte des nombres, sans arrondi : >= ou <=.",
+      "Preset vigilance : prévision de abandon_primaire à l'année de prévision Y >= 10.",
+      "Preset priorite : prévision Y >= 20, ou prévision Y >= 10 avec abandon_primaire observé en Y-1 strictement supérieur à celui de Y-3. Prévision manquante : manquant. Prévision entre 10 et 20 avec Y-1 ou Y-3 manquant : manquant.",
+      "Un critère échoué rend la province exclue, même si un autre critère est manquant. Sinon un critère manquant la rend non évaluable, avec la liste des indicateurs manquants (ordre : preset, puis critères ; sans doublon).",
+      "enfants5_14 : somme de pop_5_14 (plus récente année observée) sur les provinces retenues, valeurs manquantes ignorées.",
+      "Listes triées par pcode."
+    ],
+    "annee_prevision": 2024,
+    "table": {
+      "BF0001": {
+        "abandon_primaire": { "2021": { "v": 8.0 }, "2023": { "v": 12.0 }, "2024": { "v": 25.0, "kind": "forecast" } },
+        "redoublement_primaire": { "2022": { "v": 3.0 }, "2023": { "v": 6.0 } },
+        "pop_5_14": { "2023": { "v": 1000 } }
+      },
+      "BF0002": {
+        "abandon_primaire": { "2021": { "v": 9.0 }, "2023": { "v": 14.0 }, "2024": { "v": 15.0, "kind": "forecast" } },
+        "redoublement_primaire": { "2023": { "v": 9.0 } },
+        "pop_5_14": { "2023": { "v": 2000 } }
+      },
+      "BF0003": {
+        "abandon_primaire": { "2021": { "v": 9.0 }, "2023": { "v": 7.0 }, "2024": { "v": 15.0, "kind": "forecast" } },
+        "redoublement_primaire": { "2023": { "v": 4.0 } },
+        "pop_5_14": { "2023": { "v": 500 } }
+      },
+      "BF0004": {
+        "abandon_primaire": { "2021": { "v": 5.0 }, "2023": { "v": 0.0, "note": true }, "2024": { "v": 12.0, "kind": "forecast" } },
+        "pop_5_14": { "2023": { "v": 800 } }
+      },
+      "BF0005": {
+        "abandon_primaire": { "2021": { "v": 4.0 }, "2023": { "v": 5.0 }, "2024": { "v": 6.0, "kind": "forecast" } },
+        "redoublement_primaire": { "2023": { "v": 3.0 } },
+        "pop_5_14": { "2023": { "v": 300 } }
+      },
+      "BF0006": {
+        "abandon_primaire": { "2021": { "v": 6.0 }, "2023": { "v": 8.0 } },
+        "redoublement_primaire": { "2023": { "v": 5.0 } }
+      },
+      "BF0007": {
+        "abandon_primaire": { "2021": { "v": 20.0 }, "2023": { "v": 18.0 }, "2024": { "v": 30.0, "kind": "forecast" } },
+        "redoublement_primaire": { "2023": { "v": 2.0, "note": true } },
+        "ecoles_fermees_primaire_province": { "2023": { "v": 12.0 }, "2024": { "v": 0.0 } },
+        "pop_5_14": { "2023": { "v": 400 } }
+      }
+    },
+    "cas": [
+      {
+        "nom": "vigilance seule",
+        "filtre": { "criteres": [], "preset": "vigilance" },
+        "attendu": {
+          "retenues": ["BF0001", "BF0002", "BF0003", "BF0004", "BF0007"],
+          "exclues": ["BF0005"],
+          "non_evaluables": [{ "pcode": "BF0006", "criteres_manquants": ["abandon_primaire"] }],
+          "enfants5_14": 4700
+        }
+      },
+      {
+        "nom": "priorite seule",
+        "filtre": { "criteres": [], "preset": "priorite" },
+        "attendu": {
+          "retenues": ["BF0001", "BF0002", "BF0007"],
+          "exclues": ["BF0003", "BF0005"],
+          "non_evaluables": [
+            { "pcode": "BF0004", "criteres_manquants": ["abandon_primaire"] },
+            { "pcode": "BF0006", "criteres_manquants": ["abandon_primaire"] }
+          ],
+          "enfants5_14": 3400
+        }
+      },
+      {
+        "nom": "deux critères, dernière année observée et année prévue",
+        "filtre": {
+          "criteres": [
+            { "indicateur": "redoublement_primaire", "op": "<=", "seuil": 5, "annee": null },
+            { "indicateur": "abandon_primaire", "op": ">=", "seuil": 10, "annee": 2024 }
+          ],
+          "preset": null
+        },
+        "attendu": {
+          "retenues": ["BF0003"],
+          "exclues": ["BF0001", "BF0002", "BF0005"],
+          "non_evaluables": [
+            { "pcode": "BF0004", "criteres_manquants": ["redoublement_primaire"] },
+            { "pcode": "BF0006", "criteres_manquants": ["abandon_primaire"] },
+            { "pcode": "BF0007", "criteres_manquants": ["redoublement_primaire"] }
+          ],
+          "enfants5_14": 500
+        }
+      },
+      {
+        "nom": "un critère échoué l'emporte sur un critère manquant",
+        "filtre": {
+          "criteres": [{ "indicateur": "redoublement_primaire", "op": "<=", "seuil": 4, "annee": null }],
+          "preset": "vigilance"
+        },
+        "attendu": {
+          "retenues": ["BF0003"],
+          "exclues": ["BF0001", "BF0002", "BF0005", "BF0006"],
+          "non_evaluables": [
+            { "pcode": "BF0004", "criteres_manquants": ["redoublement_primaire"] },
+            { "pcode": "BF0007", "criteres_manquants": ["redoublement_primaire"] }
+          ],
+          "enfants5_14": 500
+        }
+      },
+      {
+        "nom": "écoles fermées lues en t-1",
+        "filtre": {
+          "criteres": [{ "indicateur": "ecoles_fermees_primaire_province", "op": ">=", "seuil": 10, "annee": 2024 }],
+          "preset": null
+        },
+        "attendu": {
+          "retenues": ["BF0007"],
+          "exclues": [],
+          "non_evaluables": [
+            { "pcode": "BF0001", "criteres_manquants": ["ecoles_fermees_primaire_province"] },
+            { "pcode": "BF0002", "criteres_manquants": ["ecoles_fermees_primaire_province"] },
+            { "pcode": "BF0003", "criteres_manquants": ["ecoles_fermees_primaire_province"] },
+            { "pcode": "BF0004", "criteres_manquants": ["ecoles_fermees_primaire_province"] },
+            { "pcode": "BF0005", "criteres_manquants": ["ecoles_fermees_primaire_province"] },
+            { "pcode": "BF0006", "criteres_manquants": ["ecoles_fermees_primaire_province"] }
+          ],
+          "enfants5_14": 400
+        }
+      }
+    ]
+  },
+  "exemple_flux": {
+    "requete": {
+      "session_id": "exemple-0001",
+      "lang": "fr",
+      "messages": [{ "role": "user", "content": "Que retenir pour Loroum en 2024/25\u00a0?" }],
+      "context": {
+        "ind": "abandon_primaire",
+        "level": "province",
+        "year": 2024,
+        "unit": "BF5401",
+        "sel": [],
+        "sel_label": null,
+        "onglet": "assistant"
+      }
+    },
+    "evenements": [
+      { "event": "meta", "session_id": "exemple-0001", "mode": "llm", "provider": "groq", "model": null, "lang": "fr", "contract": "1.0.0" },
+      { "event": "tool_start", "id": "t1", "name": "unit_profile", "label_fr": "Profil d'une unité", "args": { "pcode": "BF5401", "inds": [] } },
+      { "event": "tool_end", "id": "t1", "name": "unit_profile", "ok": true, "duration_ms": 38, "summary_fr": "Loroum, province de Yaadga\u00a0: série 2016/17 à 2023/24 et prévision 2024/25" },
+      { "event": "tool_start", "id": "t2", "name": "ui_highlight", "label_fr": "Surbrillance sur la carte", "args": { "pcodes": ["BF5401"], "label": "Loroum" } },
+      { "event": "ui", "action": { "type": "highlight", "pcodes": ["BF5401"], "mode": "replace", "label": "Loroum", "recadrer": true } },
+      { "event": "tool_end", "id": "t2", "name": "ui_highlight", "ok": true, "duration_ms": 2, "summary_fr": "1 province surlignée" },
+      { "event": "tool_start", "id": "t3", "name": "make_chart", "label_fr": "Graphique", "args": { "kind": "line", "ind": "abandon_primaire", "pcodes": ["BF5401"] } },
+      {
+        "event": "chart",
+        "chart": {
+          "kind": "line",
+          "title": "Taux d'abandon au primaire, Loroum",
+          "unit": "%",
+          "series": [
+            {
+              "pcode": "BF5401",
+              "name": "Loroum",
+              "points": [
+                { "year": 2016, "value": 13.08, "lo": null, "hi": null, "kind": "observed", "signale": false },
+                { "year": 2017, "value": 39.39, "lo": null, "hi": null, "kind": "observed", "signale": false },
+                { "year": 2018, "value": 23.79, "lo": null, "hi": null, "kind": "observed", "signale": false },
+                { "year": 2019, "value": 31.99, "lo": null, "hi": null, "kind": "observed", "signale": false },
+                { "year": 2020, "value": 97.6, "lo": null, "hi": null, "kind": "observed", "signale": true },
+                { "year": 2021, "value": 0.0, "lo": null, "hi": null, "kind": "observed", "signale": true },
+                { "year": 2022, "value": 0.69, "lo": null, "hi": null, "kind": "observed", "signale": false },
+                { "year": 2023, "value": 34.34, "lo": null, "hi": null, "kind": "observed", "signale": false },
+                { "year": 2024, "value": 27.89, "lo": 6.31, "hi": 79.38, "kind": "forecast", "signale": false }
+              ]
+            }
+          ],
+          "source": "DGESS, annuaires statistiques du primaire 2017/18 à 2024/25"
+        }
+      },
+      { "event": "tool_end", "id": "t3", "name": "make_chart", "ok": true, "duration_ms": 21, "summary_fr": "Courbe de 9 points" },
+      { "event": "delta", "text": "Loroum (Yaadga)\u00a0: taux d'abandon prévu de 27,9\u00a0% en 2024/25, classe «\u00a0très élevé\u00a0», " },
+      { "event": "delta", "text": "2e sur 47 provinces. L'intervalle à 80\u00a0% va de 6,3 à 79,4\u00a0%. " },
+      { "event": "delta", "text": "Les valeurs de 2020/21 et 2021/22 sont signalées (écoles fermées, taux écrêté à 0) et se lisent avec prudence." },
+      {
+        "event": "citations",
+        "citations": [
+          { "id": "methode:modele", "title": "Le modèle de prévision", "href": "/methode#modele", "excerpt": null },
+          { "id": "methode:ecretage", "title": "Écrêtage à 0 et taux recalculé", "href": "/methode#ecretage", "excerpt": null }
+        ]
+      },
+      { "event": "check", "status": "ok", "unverified": [] },
+      { "event": "done", "reason": "end" }
+    ],
+    "erreur": [
+      { "event": "meta", "session_id": "exemple-0002", "mode": "llm", "provider": "groq", "model": null, "lang": "fr", "contract": "1.0.0" },
+      { "event": "error", "code": "quota", "message": "Limite d'utilisation atteinte. Réessayez plus tard ou utilisez le mode guidé.", "retry_after": 30 },
+      { "event": "done", "reason": "error" }
+    ]
+  }
+}

@@ -25,3 +25,6 @@ dbt/.user.yml
 depots/
 
 .venv-moore/
+.venv-tts/
+data/work/
+/models/
