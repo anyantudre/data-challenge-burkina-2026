@@ -1,11 +1,7 @@
-/* Audio summary (direction B): pending state and plain player. */
+/* Audio summary in Mooré: plain player, synthetic voice and machine translation said next to it. */
 .audio {
   border: 1px solid var(--rule);
   padding: 10px 12px 12px;
-}
-.wait {
-  border-style: dashed;
-  border-color: var(--rule-strong);
 }
 .head {
   display: flex;
@@ -18,14 +14,21 @@
   font-size: 14px;
   font-weight: 600;
 }
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
 .tag {
-  flex: none;
   padding: 1px 6px;
-  border: 1px dashed var(--rule-strong);
+  border: 1px solid var(--rule-strong);
   color: var(--ink-2);
   font-size: 12px;
   font-weight: 600;
-  white-space: nowrap;
+  line-height: 1.5;
 }
 .dur {
   color: var(--muted);

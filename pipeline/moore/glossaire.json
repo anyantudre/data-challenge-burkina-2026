@@ -1,0 +1,30 @@
+{
+  "_lisez_moi": "Glossaire fige des chaines d'interface en moore. Chaque terme vient de la traduction automatique d'une phrase porteuse (champ porteuse), pas d'une relecture : il reste a faire valider par une personne qui parle moore. Un terme s'applique quand la valeur francaise entiere est ce terme (casse et ponctuation ignorees). Les cles de ne_pas_traduire restent en francais ; un groupe de groupes_distincts dont deux valeurs moore se confondent reste entierement en francais.",
+  "termes": {
+    "abandon scolaire": {"mos": "lekoll basgo", "porteuse": "L'abandon scolaire."},
+    "province": {"mos": "porvẽnsã", "porteuse": "Province Yagha, région Liptako."},
+    "région": {"mos": "reezõ", "porteuse": "Province Yagha, région Liptako."},
+    "prévision": {"mos": "sẽn togse", "porteuse": "La prévision."},
+    "classement": {"mos": "sõdgre", "porteuse": "Le classement des provinces."},
+    "carte": {"mos": "kart", "porteuse": "La carte du pays."},
+    "filles": {"mos": "kom-pugli", "porteuse": "Les filles et les garçons."},
+    "garçons": {"mos": "kom-dibli", "porteuse": "Les filles et les garçons."},
+    "faible": {"mos": "bilfu", "porteuse": "Le danger est petit."},
+    "modéré": {"mos": "bũmb sẽn zemse", "porteuse": "Le danger est moyen."},
+    "élevé": {"mos": "kãsenga", "porteuse": "Le danger est grand."},
+    "très élevé": {"mos": "kãsenga", "porteuse": "Le danger est très grand."}
+  },
+  "ne_pas_traduire": [
+    "langue.*",
+    "mention.mt",
+    "mention.voix",
+    "mention.nd",
+    "source.*",
+    "*.unite",
+    "*.sigle"
+  ],
+  "groupes_distincts": [
+    ["risque.faible", "risque.modere", "risque.eleve", "risque.tres_eleve"]
+  ],
+  "longueur_max": 160
+}
