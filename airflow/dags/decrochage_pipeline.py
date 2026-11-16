@@ -1,7 +1,8 @@
-"""Annual refresh: ingest every source, rebuild the warehouse, run the quality checks.
+"""Annual refresh: ingest every source, rebuild the warehouse, train the model, publish the forecast.
 
 Each task calls the same entry point as the Makefile (`make ingest`, `make transform`,
-`make test`), so the DAG and a local run produce the same data.
+`make model`, `make forecast`, `make transform-forecast`, `make residus`, `make test`), in the
+same order as `make all`, so the DAG and a local run produce the same data.
 """
 
 from __future__ import annotations
@@ -9,10 +10,12 @@ from __future__ import annotations
 from datetime import datetime
 
 from airflow.decorators import dag
+from airflow.models.baseoperator import chain
 from airflow.operators.bash import BashOperator
 
 REPO = "/opt/decrochage-bf"
 PY = "python -m"
+DBT = "cd dbt && dbt build --profiles-dir ."
 
 # source -> module; downloads are independent, the DGESS parsers need the crosswalk first
 DOWNLOADS = {
@@ -24,6 +27,15 @@ NEEDS_CROSSWALK = {
     "insd_annuaires": "pipeline.ingest.insd_annuaires",
     "dgess_excel": "pipeline.ingest.dgess_excel",
     "dgess_flux": "pipeline.ingest.dgess_flux",
+}
+# parsers run one after the other, in the Makefile order (some read the tables of the previous ones)
+SEQUENTIAL = {
+    "dgess_flux_pdf": "pipeline.ingest.dgess_flux_pdf",
+    "dgess_effectifs": "pipeline.ingest.dgess_effectifs",
+    "dgess_flux_recalcule": "pipeline.ingest.dgess_flux_recalcule",
+    "esu": "pipeline.ingest.esu",
+    "pdi": "pipeline.ingest.pdi",
+    "contexte_regional": "pipeline.ingest.contexte_regional",
 }
 
 
@@ -41,11 +53,24 @@ def decrochage_pipeline():
     boundaries = task("ingest_hdx_codab", f"{PY} {DOWNLOADS['hdx_codab']}")
     others = [task(f"ingest_{k}", f"{PY} {m}") for k, m in DOWNLOADS.items() if k != "hdx_codab"]
     dependent = [task(f"ingest_{k}", f"{PY} {m}") for k, m in NEEDS_CROSSWALK.items()]
-    transform = task("dbt_build", "cd dbt && dbt build --profiles-dir .")
+    parsers = [task(f"ingest_{k}", f"{PY} {m}") for k, m in SEQUENTIAL.items()]
+    features = task("features_alphaearth_pca",
+                    f"{PY} pipeline.common.alphaearth_cache && {PY} pipeline.features.alphaearth_pca")
+    # the warehouse is built once with the forecast on hand (empty on a fresh copy), then the
+    # model runs on the new feature table and only the forecast-dependent models are rebuilt
+    forecast_before = task("forecast_previous", f"{PY} pipeline.ingest.forecast")
+    transform = task("dbt_build", DBT)
+    feat = task("export_feature_table", f"{PY} pipeline.model.exporter_table")
+    model = task("model_train_and_forecast", f"{PY} pipeline.model.entrainement")
+    forecast = task("forecast_ingest", f"{PY} pipeline.ingest.forecast")
+    transform_forecast = task("dbt_build_forecast", f"{DBT} --select stg_forecast_province+")
+    residus = task("model_residuals", f"{PY} pipeline.model.exporter_residus")
     tests = task("python_tests", f"{PY} pytest -q tests")
 
     boundaries >> dependent
-    [*others, *dependent] >> transform >> tests
+    [*others, *dependent] >> parsers[0]
+    chain(*parsers, features, forecast_before, transform, feat, model, forecast, transform_forecast,
+          residus, tests)
 
 
 decrochage_pipeline()
