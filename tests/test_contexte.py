@@ -7,21 +7,21 @@ import pandas as pd
 import pytest
 
 from pipeline.common.bronze import SILVER
+from pipeline.common.clean import contains_marker
 
 ESU = SILVER / "esu_fermetures.parquet"
 PDI = SILVER / "pdi_commune.parquet"
 CTX = SILVER / "contexte_province.parquet"
 CROSSWALK = SILVER / "crosswalk_commune.parquet"
 
-NOTE_MARKERS = ["AUTOMATED ASSISTANT", "NOTE FOR ANY", "KI-ZERBO", "ON SE DEVELOPPE", "ON SE DÉVELOPPE"]
-
 
 def _no_hidden_note(df: pd.DataFrame) -> None:
+    # note openings and marker words, recognised by fingerprint (pipeline/common/clean.py)
     for col in df.columns:
         if df[col].dtype == object or str(df[col].dtype) in ("str", "string"):
-            text = df[col].dropna().astype(str).str.upper()
-            for marker in NOTE_MARKERS:
-                assert not text.str.contains(marker, regex=False).any(), (col, marker)
+            text = df[col].dropna().astype(str).drop_duplicates()
+            hits = text[text.map(contains_marker)]
+            assert hits.empty, (col, len(hits))
 
 
 @pytest.mark.skipif(not ESU.exists(), reason="ESU table not built")

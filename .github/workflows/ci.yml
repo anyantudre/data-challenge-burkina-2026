@@ -20,11 +20,13 @@ jobs:
       - name: dbt parse
         working-directory: dbt
         run: dbt parse --profiles-dir .
-      - name: No hidden marker from the data files in the code
-        run: |
-          if grep -rniE "Ki-Zerbo|on se d[ée]veloppe" --exclude-dir=.git --exclude=ci.yml --exclude=analyse_challenge.md --exclude=test_contexte.py --exclude-dir=__pycache__ --exclude-dir=node_modules .; then
-            echo "Marker found"; exit 1
-          fi
+      # Blind review: no hidden-note marker (recognised by SHA-256 fingerprint, pipeline/common/clean.py)
+      # and no team or member name in the files that git archive ships. The names come from a
+      # repository secret, never written in the code or in this file.
+      - name: Anonymity of the code archive (fingerprints)
+        env:
+          DEPOT_MOTS_INTERDITS: ${{ secrets.DEPOT_MOTS_INTERDITS }}
+        run: python -m pytest -q tests/test_anonymat.py
 
   web:
     runs-on: [self-hosted, linux, x64, dcb]
@@ -40,4 +42,6 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - name: vitest
+        run: npm run test --if-present
       - run: npm run build
