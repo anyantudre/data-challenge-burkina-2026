@@ -16,6 +16,49 @@
   line-height: 1.5;
 }
 
+/* entry to the printable list of provinces, first link of the page */
+.liste {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 560px;
+  min-height: 56px;
+  margin-top: 20px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  color: var(--ink);
+  text-decoration: none;
+}
+.liste:hover {
+  background: var(--tint-accent);
+}
+.liste:hover .listeTitle {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.liste:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.listeIcon {
+  flex: none;
+  color: var(--accent-ink);
+}
+.listeText {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.listeTitle {
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+.listeHelp {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
 .search {
   margin-top: 24px;
   max-width: 460px;

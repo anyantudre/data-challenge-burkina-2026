@@ -3,16 +3,20 @@
 // identifiers (u: pcodes, i: indicators, t: title); every value is fetched from the API again:
 // GET /indicators, GET /units/{pcode} for each zone, GET /model for the quality of the forecast.
 // Sections: context, comparison table, series, forecast with its interval and class, limits.
-// The report stays in French, like the printable fiche.
+// The report stays in French, like the printable fiche. Without indicators (no `i`), the page is
+// the printable list of provinces (ListeRapport).
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import ChartBlock from "@/components/assistant/ChartBlock";
-import { API_URL, api, ApiError, type Source } from "@/lib/api";
+import { api, ApiError, type Source } from "@/lib/api";
 import { parseReportParams, type ChartSpec } from "@/lib/agentTypes";
 import { fmt as fmtBase, numberFormat, schoolYear } from "@/lib/format";
 import { LangProvider, useT } from "@/lib/i18n";
 import type { Indicator, SeriesPoint, UnitCard } from "@/lib/types";
+import ListeRapport from "./ListeRapport";
+import { loadModelQuality, type ModelQuality } from "./modelQuality";
+import Toolbar from "./Toolbar";
 import r from "./rapport.module.css";
 
 const nfRate = numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -26,19 +30,6 @@ function fmt(v: number | null | undefined, unit?: string): string {
 
 const FORECAST_IND = "abandon_primaire";
 
-interface ModelQuality {
-  mae: number | null;
-  /** Mean error over the backtest years (2020/21 to 2022/23, years of shocks). */
-  maeBacktest: number | null;
-  backtestYears: number[];
-  /** Median width of the 80 % forecast interval, in points. */
-  width: number | null;
-  spearman: number | null;
-  recallTop10: number | null;
-  testYear: number | null;
-  forecastYear: number | null;
-}
-
 interface Loaded {
   units: UnitCard[];
   missing: string[];
@@ -47,46 +38,14 @@ interface Loaded {
   source: Source;
 }
 
-async function loadModel(signal: AbortSignal): Promise<ModelQuality | null> {
-  try {
-    const res = await fetch(`${API_URL}/model`, { signal, headers: { Accept: "application/json" } });
-    if (!res.ok) return null;
-    const m = (await res.json()) as {
-      annee_test?: number;
-      annee_prevision?: number;
-      annees_backtest?: number[];
-      intervalle?: { largeur_mediane?: number | null };
-      candidats?: { retenu?: boolean; mae_backtest?: number | null; test?: { mae?: number; spearman?: number; rappel_top10?: number } }[];
-    };
-    const best = m.candidats?.find((c) => c.retenu);
-    const kept = best?.test;
-    if (!kept) return null;
-    return {
-      mae: kept.mae ?? null,
-      maeBacktest: best?.mae_backtest ?? null,
-      backtestYears: m.annees_backtest ?? [],
-      width: m.intervalle?.largeur_mediane ?? null,
-      spearman: kept.spearman ?? null,
-      recallTop10: kept.rappel_top10 ?? null,
-      testYear: m.annee_test ?? null,
-      forecastYear: m.annee_prevision ?? null,
-    };
-  } catch {
-    return null;
-  }
-}
-
 const lastObserved = (pts: SeriesPoint[] | undefined) =>
   [...(pts ?? [])].filter((p) => p.kind === "observed" && p.value != null).sort((a, b) => a.year - b.year).pop() ?? null;
 const forecastOf = (pts: SeriesPoint[] | undefined) =>
   [...(pts ?? [])].filter((p) => p.kind === "forecast" && p.value != null).sort((a, b) => a.year - b.year).pop() ?? null;
 
 export default function Rapport() {
-  return (
-    <LangProvider lang="fr">
-      <Report />
-    </LangProvider>
-  );
+  const q = useSearchParams();
+  return <LangProvider lang="fr">{q.get("i") ? <Report /> : <ListeRapport />}</LangProvider>;
 }
 
 function Report() {
@@ -106,7 +65,7 @@ function Report() {
       try {
         const [inds, model, ...cards] = await Promise.all([
           api.indicators(ctrl.signal),
-          loadModel(ctrl.signal),
+          loadModelQuality(ctrl.signal),
           ...params.pcodes.map((p) =>
             api.unit(p, ctrl.signal).catch((err) => {
               if (err instanceof ApiError && err.status === 404) return null;
@@ -137,23 +96,9 @@ function Report() {
 
   return (
     <div className={r.page}>
-      <div className={r.toolbar}>
-        <Link href="/" className={r.back}>
-          <svg className={r.ico} viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-          {t("page.retour")}
-        </Link>
-        {data?.source === "demo" && <span className={r.demo}>{t("page.demo")}</span>}
-        <span className={r.spacer} />
-        <button type="button" className={r.print} onClick={() => window.print()} disabled={!data}>
-          <svg className={r.ico} viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M7 9V3h10v6M7 18H4v-8h16v8h-3M7 14h10v7H7z" />
-          </svg>
-          {t("page.imprimer")}
-        </button>
-      </div>
+      <Toolbar demo={data?.source === "demo"} canPrint={!!data} />
 
+      <main>
       <article className={r.sheet}>
         <header className={r.head}>
           <h1 className={r.title}>{title}</h1>
@@ -176,6 +121,7 @@ function Report() {
           <Body data={data} inds={params.inds} />
         )}
       </article>
+      </main>
     </div>
   );
 }

@@ -49,6 +49,8 @@
   "fiches.provinces": "Provinces",
   "fiches.regions": "Régions",
   "fiches.region_de": "Région {nom}",
+  "fiches.liste_lien": "Provinces à risque prévu très élevé, liste à imprimer",
+  "fiches.liste_aide": "Taux prévu, intervalle et rang probable de chaque province, sur une page A4.",
   "fiches.audio": "Résumé audio en mooré",
   "fiches.audio_lien": "Résumé audio en mooré, {nom}",
   "fiches.audio_ouvre": "le haut-parleur à côté d'un nom ouvre l'unité dans l'atlas, avec son lecteur audio.",

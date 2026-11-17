@@ -136,6 +136,18 @@ export default function FichesIndex() {
       <header className={m.head}>
         <h1 {...t.attrs("fiches.titre")}>{t("fiches.titre")}</h1>
         <p className={m.lead}>{t("fiches.intro")}</p>
+        <Link className={m.liste} href={`/rapport${langQs}`}>
+          <Icon name="fiches" size={22} className={m.listeIcon} />
+          <span className={m.listeText}>
+            <span className={m.listeTitle} {...t.attrs("fiches.liste_lien")}>
+              {t("fiches.liste_lien")}
+            </span>
+            <span className={m.listeHelp} {...t.attrs("fiches.liste_aide")}>
+              {t("fiches.liste_aide")}
+            </span>
+          </span>
+          <Icon name="chevron" size={16} className={m.go} />
+        </Link>
         {audio.size ? (
           <p className={m.note}>
             <Icon name="audio" size={18} className={m.noteIcon} />
