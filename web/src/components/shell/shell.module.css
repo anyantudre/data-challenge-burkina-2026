@@ -209,6 +209,41 @@
   display: inline;
 }
 
+/* Lockup of the brand: in the navigation head when the column is wider than the icon rail (and
+   in the drawer), at the top of the page below 1024 px. One drawing per theme. */
+.brand,
+.brandTop {
+  display: none;
+  align-items: center;
+  flex: none;
+  min-height: 44px;
+  padding: 0 6px;
+  border-radius: var(--r-1);
+}
+.brand {
+  margin-left: auto;
+}
+.brand img,
+.brandTop img {
+  display: block;
+  width: auto;
+  height: 28px;
+}
+.logoDark,
+.symLight,
+.symDark,
+:root[data-theme="dark"] .logoLight {
+  display: none !important;
+}
+:root[data-theme="dark"] .logoDark {
+  display: block !important;
+}
+.shell[data-nav="open"] .brand,
+.shell[data-nav="auto"] .brand,
+.shell[data-has-context] .brand {
+  display: inline-flex;
+}
+
 .navScroll {
   flex: none;
 }
@@ -623,13 +658,17 @@
   .shell[data-animate] .navPanel[data-mobile-open="true"] {
     animation: slideIn var(--motion);
   }
-  /* Phones and tablets: a top row with the language and the theme (the method link
+  /* Phones and tablets: a top row with the brand, the language and the theme (the method link
      lives in "Plus"); it scrolls with the page, so the page header keeps its whole width. */
   .headTools {
     position: static;
     justify-content: flex-end;
     padding: 6px 8px;
     border-bottom: 1px solid var(--rule);
+  }
+  .brandTop {
+    display: inline-flex;
+    margin-right: auto;
   }
   .headLink {
     display: none;
@@ -762,6 +801,23 @@
   .tab {
     min-height: 44px;
     padding: 0 10px;
+  }
+}
+
+/* Narrow phones: the small symbol in place of the lockup. */
+@media (max-width: 399.98px) {
+  :root .brandTop .logoLight,
+  :root .brandTop .logoDark {
+    display: none !important;
+  }
+  :root .brandTop .symLight {
+    display: block !important;
+  }
+  :root[data-theme="dark"] .brandTop .symLight {
+    display: none !important;
+  }
+  :root[data-theme="dark"] .brandTop .symDark {
+    display: block !important;
   }
 }
 

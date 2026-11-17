@@ -13,6 +13,7 @@
 //
 // The shell also owns the top right corner of the page (method link and language button, same
 // place on every page) and the machine translation notice of the Mooré interface.
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -345,6 +346,7 @@ export default function AppShell({
                   </span>
                 )}
               </button>
+              <Brand className={s.brand} pathname={pathname} />
             </div>
 
             <nav className={s.navScroll} aria-label={t("nav.titre")}>
@@ -371,6 +373,7 @@ export default function AppShell({
 
         <Main id={mainId} className={s.main} inert={mode === "mobile" && open ? true : undefined} tabIndex={-1}>
           <section className={s.headTools} aria-label={t("tete.titre")}>
+            <Brand className={s.brandTop} pathname={pathname} />
             <SearchAware>
               {(search) => (
                 <Link
@@ -466,6 +469,26 @@ export default function AppShell({
 
       {syncMapUrl ? <MapUrlSync bus={bus} /> : null}
     </div>
+  );
+}
+
+/**
+ * Lockup of the brand, a link to the map: one drawing per theme, and the small symbol where the
+ * lockup has no room (CSS shows one). Fixed height, width from the drawing, never distorted.
+ */
+function Brand({ className, pathname }: { className: string; pathname: string }) {
+  const t = useT("shell");
+  return (
+    <SearchAware>
+      {(search) => (
+        <Link className={className} href={hrefFor({ path: "/" }, pathname, search)} aria-label={t("marque.accueil")}>
+          <Image className={s.logoLight} src="/brand/logo.svg" alt="" width={107} height={28} unoptimized />
+          <Image className={s.logoDark} src="/brand/logo-dark.svg" alt="" width={107} height={28} unoptimized />
+          <Image className={s.symLight} src="/brand/symbol.svg" alt="" width={28} height={28} unoptimized />
+          <Image className={s.symDark} src="/brand/symbol-dark.svg" alt="" width={28} height={28} unoptimized />
+        </Link>
+      )}
+    </SearchAware>
   );
 }
 
