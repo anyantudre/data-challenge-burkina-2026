@@ -12,6 +12,7 @@
 ![DuckDB](https://img.shields.io/badge/DuckDB-2.0-FFF000?logo=duckdb&logoColor=black)
 ![dbt](https://img.shields.io/badge/dbt-1.12-FF694B?logo=dbt&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+[![Licence : MIT](https://img.shields.io/badge/Licence-MIT-blue.svg)](LICENSE)
 
 </div>
 
@@ -23,7 +24,7 @@ La solution rassemble les statistiques officielles de l'éducation et des donné
 
 [![Aperçu de l'atlas : lecture des années puis passage à la prévision 2024/25](docs/demo/apercu.gif)](docs/demo/demo.mp4)
 
-La vidéo complète (1 min 37 s, sans son) est dans [docs/demo/demo.mp4](docs/demo/demo.mp4). On y voit la carte des provinces, la lecture des années 2016/17 à 2023/24, le passage à la prévision 2024/25, la province en tête du classement prévu (Yagha) avec son intervalle et son rang probable, la matrice taux × volume de l'onglet Décider, une question posée à l'assistant (« Quelles provinces ont le risque prévu le plus élevé ? ») avec ses étapes et la carte mise en surbrillance, la barre de commande (Ctrl K), le mode sombre, l'interface en mooré, la fiche imprimable du Yagha et la page Méthode. Toutes les images viennent des données réelles servies par l'API.
+La vidéo complète (1 min 37 s, sans son) est dans [docs/demo/demo.mp4](docs/demo/demo.mp4). On y voit la carte des provinces, la lecture des années 2016/17 à 2023/24, le passage à la prévision 2024/25, la province en tête du classement prévu (Yagha) avec son intervalle et son rang probable, la matrice taux × volume de l'onglet Décider, une question posée à l'assistant (« Quelles provinces ont le risque prévu le plus élevé ? ») avec ses étapes et la carte mise en surbrillance, la barre de commande (Ctrl K), le mode sombre, l'interface traduite en mooré (l'atlas puis la page Méthode, avec le bandeau de traduction automatique), le retour au français, la chaîne de traitement de la page Méthode et la fiche imprimable du Yagha. Toutes les images viennent des données réelles servies par l'API.
 
 ## Fonctionnalités
 
@@ -33,7 +34,7 @@ La vidéo complète (1 min 37 s, sans son) est dans [docs/demo/demo.mp4](docs/de
 - **Décider** : filtrer les provinces, comparer une sélection, matrice taux × volume (taux prévu contre nombre d'abandons attendus), simulation d'un ciblage, et liste imprimable des provinces à risque.
 - **Assistant** : il répond en français à partir des données de l'atlas. Chaque réponse montre ses étapes (« Comment cette réponse a été faite » : outils appelés, durée, résultat), met la carte à jour (surbrillance que l'on peut annuler) et cite ses sources. Tout nombre de la réponse doit venir d'un résultat d'outil ; les nombres vérifiés portent une coche. Les modèles de langage sont appelés dans l'ordre Claude, puis Gemini et Groq en secours ; si aucun ne répond, un mode guidé répond depuis l'entrepôt, sans modèle de langage.
 - **Fiches** : une fiche A4 par province et par région, à imprimer ou enregistrer en PDF (chiffres clés, prévision, contexte, courbes, sources), avec un résumé audio en mooré (traduction automatique et voix de synthèse, signalées comme telles).
-- **Interface en français ou en mooré** (traduction automatique non relue, annoncée par un bandeau), **mode clair ou sombre**, barre de commande (Ctrl K) pour aller à une province, et mise en page adaptée au téléphone.
+- **Interface en français ou en mooré** : l'interface est entièrement traduite en mooré par notre modèle de traduction automatique, signalée par un bandeau. Certains textes restent en français (environ 220 chaînes sur 1 301, quand les contrôles du modèle rejettent la traduction). **Mode clair ou sombre**, barre de commande (Ctrl K) pour aller à une province, et mise en page adaptée au téléphone.
 
 ## Captures
 
@@ -45,9 +46,9 @@ La vidéo complète (1 min 37 s, sans son) est dans [docs/demo/demo.mp4](docs/de
 | **Assistant** | **Fiche imprimable** |
 | ![Réponse de l'assistant avec ses étapes et la carte en surbrillance](docs/img/assistant.png) | ![Fiche A4 de la province du Yagha](docs/img/fiche-province.png) |
 | **Méthode** | **Interface en mooré** |
-| ![Page Méthode, chaîne de traitement dessinée](docs/img/methode.png) | ![Atlas avec l'interface en mooré](docs/img/interface-moore.png) |
-| **Sur un téléphone** | |
-| <img src="docs/img/mobile-clair.png" alt="Atlas sur un téléphone, mode clair" width="48%"> <img src="docs/img/mobile-sombre.png" alt="Atlas sur un téléphone, mode sombre" width="48%"> | |
+| ![Page Méthode, chaîne de traitement dessinée](docs/img/methode.png) | ![Atlas avec l'interface traduite en mooré et son bandeau](docs/img/interface-moore.png) |
+| **Méthode en mooré** | **Sur un téléphone** |
+| ![Page Méthode traduite en mooré, avec le bandeau de traduction automatique](docs/img/methode-moore.png) | <img src="docs/img/mobile-clair.png" alt="Atlas sur un téléphone, mode clair" width="48%"> <img src="docs/img/mobile-sombre.png" alt="Atlas sur un téléphone, mode sombre" width="48%"> |
 
 ## Comment ça marche
 
@@ -188,3 +189,7 @@ docs/            documentation
 ## Intégration continue
 
 `.github/workflows/ci.yml` lance, sur chaque push et chaque pull request, les tests Python, `dbt parse`, le contrôle d'anonymat par empreinte, le lint, les tests vitest et le build du front. Les tâches tournent sur un exécuteur auto-hébergé (étiquette `dcb`).
+
+## Licence
+
+Le code est sous licence MIT (voir [LICENSE](LICENSE)). Elle ne couvre pas les données : les fichiers fournis par les organisateurs sont réservés au concours et ne sont pas dans le dépôt, et chaque autre source garde sa propre licence (voir [docs/sources/](docs/sources/)).
