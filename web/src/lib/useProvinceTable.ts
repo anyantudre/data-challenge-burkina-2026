@@ -6,7 +6,7 @@
 // poverty is a single dated value (2019), shown as a calendar year.
 import { useEffect, useMemo, useState } from "react";
 import { api, API_URL, type Source } from "./api";
-import { numberFormat, schoolYear } from "./format";
+import { numberFormat } from "./format";
 import { DROPOUT, evaluate, latestObservedYear, type Cell, type ScreenResult, type ScreenTable } from "./screen";
 import { residualsFromModel, type RankItem, type ResidualQuantiles } from "./uncertainty";
 import type { FilterSpec } from "./agentTypes";
