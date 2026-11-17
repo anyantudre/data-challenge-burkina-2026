@@ -17,6 +17,7 @@ BRAND_COLORS = {
     "githubactions": "#2088FF", "apacheairflow": "#017CEE", "apacheparquet": "#50ABF1",
     "googleearth": "#4285F4", "openstreetmap": "#7EBC6F", "github": "#181717", "docker": "#2496ED",
     "numpy": "#013243", "pydantic": "#E92063", "gnu": "#A42E2B",
+    "huggingface": "#FF9D00", "claude": "#D97757", "googlegemini": "#8E75B2", "jupyter": "#F37626",
 }
 
 SHAPES: list[dict] = []
