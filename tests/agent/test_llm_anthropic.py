@@ -310,6 +310,8 @@ def test_switch_to_gemini_in_the_middle_of_a_conversation_strips_claude_blocks()
     sent = json.dumps(bodies[0])
     assert "_anthropic_content" not in sent and "_stable_chars" not in sent and "sig-abc" not in sent
     assert bodies[0]["messages"][2]["tool_calls"][0]["id"] == "toolu_1"
+    # a call written by Claude has no thought signature: Gemini 3 gets the documented skip value
+    assert bodies[0]["messages"][2]["tool_calls"][0]["extra_content"] == llm.SKIP_SIGNATURE
 
 
 def test_default_order_and_status_never_show_a_key(client, monkeypatch):
@@ -351,3 +353,43 @@ def test_full_answer_through_claude(client):
     assert second["messages"][2]["content"][0]["tool_use_id"] == "toolu_9"
     assert first["system"] == second["system"] and first["tools"] == second["tools"]  # stable prefix
     assert FAKE_KEY not in r.text
+
+
+def test_gemini_thought_signature_is_passed_back_to_gemini_only():
+    sig = {"google": {"thought_signature": "sig-gemini"}}
+    first = {"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "c1", "type": "function", "extra_content": sig,
+                                                    "function": {"name": "forecast", "arguments": "{}"}}]}}]}
+    bodies: list[dict] = []
+    answers = [f"data: {json.dumps(first)}\n\ndata: [DONE]\n\n".encode(),
+               b'data: {"choices": [{"delta": {"content": "Fin."}}]}\n\ndata: [DONE]\n\n']
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, content=answers[min(len(bodies) - 1, 1)])
+
+    gem = OpenAICompat(Provider("gemini", "https://g.invalid/v1", "gemini-3-flash-preview", "kg"),
+                       httpx.MockTransport(handler))
+    msgs = [{"role": "user", "content": "x"}]
+    r = run(gem.complete(msgs, TOOLS, 700))
+    assert r.tool_calls[0]["extra_content"] == sig
+    msgs += [r.message(), {"role": "tool", "tool_call_id": "c1", "content": "{}"}]
+    run(gem.complete(msgs, TOOLS, 700))
+    assert bodies[1]["messages"][1]["tool_calls"][0]["extra_content"] == sig  # unchanged
+    groq = OpenAICompat(Provider("groq", "https://q.invalid/v1", "q", "kq"), httpx.MockTransport(handler))
+    run(groq.complete(msgs, TOOLS, 700))
+    assert "extra_content" not in bodies[2]["messages"][1]["tool_calls"][0]  # Groq refuses unknown fields
+    assert "extra_content" in msgs[1]["tool_calls"][0]  # the history itself is not changed
+
+
+def test_gemini_parallel_calls_without_index_stay_separate():
+    acc: dict = {}
+    llm.merge_tool_deltas(acc, [{"id": "a", "type": "function", "function": {"name": "ui_set_view", "arguments": "{}"}}])
+    llm.merge_tool_deltas(acc, [{"id": "b", "type": "function", "function": {"name": "ui_highlight",
+                                                                            "arguments": '{"pcodes": ["BF13"]}'}}])
+    assert [(c["id"], c["function"]["name"], c["function"]["arguments"]) for c in acc.values()] == [
+        ("a", "ui_set_view", "{}"), ("b", "ui_highlight", '{"pcodes": ["BF13"]}')]
+    # OpenAI style: the id comes once, then pieces of arguments under the same index
+    acc = {}
+    llm.merge_tool_deltas(acc, [{"index": 0, "id": "c", "function": {"name": "forecast", "arguments": '{"pc'}}])
+    llm.merge_tool_deltas(acc, [{"index": 0, "function": {"arguments": 'ode": "BF13"}'}}])
+    assert len(acc) == 1 and acc[0]["function"]["arguments"] == '{"pcode": "BF13"}'

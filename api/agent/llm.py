@@ -10,6 +10,10 @@ Claude first, Gemini then Groq as fallbacks; a provider without its key is skipp
   never in production;
 - groq: GROQ_BASE_URL, key GROQ_API_KEY, model GROQ_MODEL;
 - gemini: GEMINI_BASE_URL, key GEMINI_API_KEY, model GEMINI_MODEL, only when AGENT_GEMINI=1.
+  Default gemini-3.1-flash-lite: gemini-2.5-flash is closed to new keys, the free tier of
+  gemini-3-flash-preview allows 20 requests a day (about five answers), and the reasoning level
+  "minimal" sent to Gemini 3 is refused by gemini-3.5-flash and later. Gemini 3 needs the thought
+  signature of its function calls back (`extra_content` of the tool call, see `outgoing`).
 
 Keys are read on the server (environment, then the git-ignored .env for local runs) and never
 written to a log, an error message or a response. A 429 or a 5xx moves to the next provider
@@ -47,7 +51,7 @@ DEFAULTS: dict[str, dict[str, str]] = {
     "groq": {"base": "https://api.groq.com/openai/v1", "model": "openai/gpt-oss-120b",
              "key": "GROQ_API_KEY", "base_var": "GROQ_BASE_URL", "model_var": "GROQ_MODEL"},
     "gemini": {"base": "https://generativelanguage.googleapis.com/v1beta/openai",
-               "model": "gemini-2.5-flash", "key": "GEMINI_API_KEY", "base_var": "GEMINI_BASE_URL",
+               "model": "gemini-3.1-flash-lite", "key": "GEMINI_API_KEY", "base_var": "GEMINI_BASE_URL",
                "model_var": "GEMINI_MODEL"},
     # base "": the SDK default (it also reads ANTHROPIC_BASE_URL itself).
     "anthropic": {"base": "", "model": "claude-opus-5-5", "key": "ANTHROPIC_API_KEY",
@@ -185,9 +189,12 @@ def _retry_after(resp: httpx.Response) -> int | None:
 
 
 def merge_tool_deltas(acc: dict[int, dict[str, Any]], deltas: list[dict[str, Any]]) -> None:
-    """Assemble streamed tool_calls by index (id and name arrive once, arguments in pieces)."""
+    """Assemble streamed tool_calls by index (id and name arrive once, arguments in pieces).
+    Gemini sends each call whole, without index: a new id under a used index is a new call."""
     for i, d in enumerate(deltas):
         idx = d.get("index", i)
+        if d.get("id") and acc.get(idx, {}).get("id") not in (None, "", d["id"]):
+            idx = max(acc) + 1
         cur = acc.setdefault(idx, {"id": "", "type": "function", "function": {"name": "", "arguments": ""}})
         if d.get("id"):
             cur["id"] = d["id"]
@@ -196,6 +203,28 @@ def merge_tool_deltas(acc: dict[int, dict[str, Any]], deltas: list[dict[str, Any
             cur["function"]["name"] = fn["name"]
         if fn.get("arguments"):
             cur["function"]["arguments"] += fn["arguments"]
+        if d.get("extra_content"):  # Gemini 3: thought signature, to be passed back as is
+            cur["extra_content"] = d["extra_content"]
+
+
+# Gemini 3 refuses (400) a function call of the history without its thought signature. A call
+# written by another provider (Claude, Groq) has none: the value documented by Google for such
+# traces skips the check, on the first call of the turn (the only one that carries a signature).
+SKIP_SIGNATURE = {"google": {"thought_signature": "skip_thought_signature_validator"}}
+
+
+def outgoing(msg: dict[str, Any], provider: str) -> dict[str, Any]:
+    """The message as sent to an OpenAI-compatible provider: private keys removed; thought
+    signatures for Gemini only (Groq refuses an unknown field)."""
+    m = public(msg)
+    calls = m.get("tool_calls")
+    if not calls:
+        return m
+    if provider != "gemini":
+        m["tool_calls"] = [{k: v for k, v in c.items() if k != "extra_content"} for c in calls]
+    elif not any(c.get("extra_content") for c in calls):
+        m["tool_calls"] = [{**c, "extra_content": SKIP_SIGNATURE} if i == 0 else c for i, c in enumerate(calls)]
+    return m
 
 
 class OpenAICompat:
@@ -208,7 +237,8 @@ class OpenAICompat:
         self.timeout = timeout
 
     def _body(self, messages: list[dict], tools: list[dict] | None, max_tokens: int) -> dict:
-        body: dict[str, Any] = {"model": self.provider.model, "messages": [public(m) for m in messages],
+        body: dict[str, Any] = {"model": self.provider.model,
+                                "messages": [outgoing(m, self.provider.name) for m in messages],
                                 "max_tokens": max_tokens, "stream": True, "temperature": 0.2}
         if tools:
             body["tools"] = tools
