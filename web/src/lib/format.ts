@@ -84,3 +84,17 @@ export function yearLabel(ind: string | null | undefined, y: number | null | und
   if (!ind || !CALENDAR.test(ind)) return schoolYear(y);
   return ind.startsWith("wp_") && y >= PROJECTION_FROM ? `${y} (projection)` : String(y);
 }
+
+const nfDelta1 = numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero" });
+const nfDeltaN = numberFormat({ maximumFractionDigits: 1, signDisplay: "exceptZero" });
+
+/**
+ * Signed change for display: « +2,9 », « −1,8 » with the true minus sign (U+2212, read « moins »
+ * by screen readers, never « tiret »). `unit` "pt" (rate points) gives one fixed decimal.
+ * Display only: the CSV keeps the ASCII hyphen.
+ */
+export function fmtDelta(v: number | null | undefined, unit?: string): string {
+  if (v == null || Number.isNaN(v)) return "n.d.";
+  const s = (unit === "pt" ? nfDelta1 : nfDeltaN).format(v).replace(/^[-\u2212]/, "\u2212");
+  return unit ? `${s}\u00a0${unit}` : s;
+}
