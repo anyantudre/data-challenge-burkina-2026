@@ -131,7 +131,7 @@ def test_audio_spec_always_carries_both_mentions():
         S.AudioSpec(pcode="BF5401", url="/audio/BF5401.mp3", voix_synthese=False)
     with pytest.raises(ValidationError):
         S.AudioSpec(pcode="BF5401", url="https://x.example/a.mp3")
-    assert S.TranslateResponse(text_mos=None, source="none").mention == "traduction automatique, non relue"
+    assert S.TranslateResponse(text_mos=None, source="none").mention == "traduction automatique"
 
 
 # ---------- shared filter rules: reference implementation ----------

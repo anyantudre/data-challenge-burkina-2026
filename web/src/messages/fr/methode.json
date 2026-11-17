@@ -129,7 +129,7 @@
   "usage-ia.span1": "Le secours Gemini passe par l'offre gratuite de Google, qui peut se servir de ces échanges pour améliorer ses produits : ne saisissez pas de données personnelles dans l'assistant.",
   "usage-ia.dt2": "Évaluation de l'assistant",
   "usage-ia.dt3": "Traduction en mooré",
-  "usage-ia.dd2": "Les libellés courts de l'interface et les résumés des fiches sont traduits par un modèle NLLB-200 600M affiné, chrF++ d'environ 29. Chaque texte mooré porte la mention « traduction automatique, non relue ». La page Méthode, les notes et la fiche imprimable restent en français.",
+  "usage-ia.dd2": "Les libellés courts de l'interface et les résumés des fiches sont traduits par un modèle NLLB-200 600M affiné, chrF++ d'environ 29. Chaque texte mooré porte la mention « traduction automatique ». La page Méthode, les notes et la fiche imprimable restent en français.",
   "usage-ia.dt4": "Voix",
   "usage-ia.dd3": "Les résumés audio sont lus par un modèle Kokoro-82M affiné sur une cinquantaine d'heures de mooré, et portent la mention « voix de synthèse ». Ils sont générés à l'avance, jamais en direct.",
   "usage-ia.dt5": "Licence des modèles mooré",

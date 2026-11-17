@@ -23,7 +23,7 @@ from pipeline.moore.mt import Traducteur
 
 MAX_CHARS = 600
 MAX_TEXTS = 16
-LABEL = "Traduction automatique, non relue"
+LABEL = "Traduction automatique"
 
 _tr: Traducteur | None = None
 _cache: OrderedDict[str, dict] = OrderedDict()
