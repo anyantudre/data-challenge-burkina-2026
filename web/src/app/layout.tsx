@@ -1,11 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Source_Sans_3, Source_Serif_4 } from "next/font/google";
+import { Onest, Unbounded } from "next/font/google";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
 import { LangProvider } from "@/lib/i18n";
+import { THEME_SCRIPT } from "@/lib/theme";
+import Providers from "./providers";
 
-const serif = Source_Serif_4({ subsets: ["latin"], variable: "--font-serif", display: "swap" });
-const sans = Source_Sans_3({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
+// F2 pair. Subsets carry the Mooré letters: ɛ ɩ ʋ Ɛ Ʋ in latin-ext, ẽ ĩ in vietnamese (Unbounded);
+// Onest has no vietnamese subset (checked in the browser, see the foundation notes).
+const display = Unbounded({ subsets: ["latin", "latin-ext", "vietnamese"], variable: "--font-unbounded", display: "swap" });
+const text = Onest({ subsets: ["latin", "latin-ext"], variable: "--font-onest", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Atlas du risque de décrochage scolaire, Burkina Faso",
@@ -19,11 +23,17 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr" className={`${serif.variable} ${sans.variable}`}>
+    // data-theme is set before paint by THEME_SCRIPT, hence the hydration warning left aside.
+    <html lang="fr" className={`${display.variable} ${text.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
         {/* Language of the interface (URL `lang`, then stored choice); pages add AppShell themselves,
             so the printable fiche stays without any shell. */}
-        <LangProvider>{children}</LangProvider>
+        <Providers>
+          <LangProvider>{children}</LangProvider>
+        </Providers>
       </body>
     </html>
   );

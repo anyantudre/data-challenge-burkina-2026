@@ -17,17 +17,16 @@
 .switch {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0;
+  gap: 6px;
   margin: 12px 16px 4px;
-  border: 1px solid var(--rule-strong);
 }
+/* Four tools as pills, the chosen one in ink like the thumb of the segments. */
 .switch button {
   min-height: 44px;
-  padding: 6px 8px;
-  border: 0;
-  border-right: 1px solid var(--rule-strong);
-  border-bottom: 1px solid var(--rule-strong);
-  background: var(--bg);
+  padding: 6px 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface);
   color: var(--ink-2);
   font: inherit;
   font-size: 14px;
@@ -35,23 +34,24 @@
   line-height: 1.2;
   text-align: center;
   cursor: pointer;
-}
-.switch button:nth-child(2n) {
-  border-right: 0;
-}
-.switch button:nth-last-child(-n + 2) {
-  border-bottom: 0;
+  transition: transform var(--d-1) var(--ease-out);
 }
 .switch button:hover:not([aria-pressed="true"]) {
-  background: var(--tint);
+  background: var(--surface-2);
   color: var(--ink);
 }
-.switch button[aria-pressed="true"] {
-  background: var(--selected-bg);
-  color: var(--selected-ink);
+.switch button:active {
+  transform: scale(0.97);
 }
-.switch button:focus-visible {
-  outline-offset: -3px;
+.switch button[aria-pressed="true"] {
+  /* Night blue of the logo in light, the ink in dark (as the main buttons). */
+  --ink-fill: color-mix(in srgb, var(--obs-4) 46%, var(--ink));
+  border-color: var(--ink-fill);
+  background: var(--ink-fill);
+  color: var(--on-ink);
+}
+:global(:root[data-theme="dark"]) .switch button[aria-pressed="true"] {
+  --ink-fill: var(--ink);
 }
 
 .tool {
@@ -86,11 +86,13 @@
 .quick {
   min-height: 44px;
   padding: 0 14px;
-  border: 1px solid var(--ink);
-  background: #fff;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink);
   font-weight: 600;
   cursor: pointer;
 }
 .quick:hover {
-  background: var(--tint);
+  background: var(--surface-2);
 }

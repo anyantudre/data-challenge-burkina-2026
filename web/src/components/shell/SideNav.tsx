@@ -1,6 +1,6 @@
 "use client";
-// Navigation tree of the shell. Unfolded: one disclosure per section (button + list of links).
-// Folded (56 px rail): one icon button per section, which unfolds the rail on that section.
+// Navigation tree of the shell. Expanded (drawer): one disclosure per section (button + list of
+// links), an icon on every entry. Rail: one icon link per section, named by a tooltip.
 // Keyboard: up and down arrows move between visible entries, right opens a section or enters it,
 // left closes it or goes back to its title, Home and End jump to the ends.
 import Link from "next/link";
@@ -14,10 +14,8 @@ import { NAV_TREE, activeEntry, hrefFor, mergeParams, normalisePath, type NavTar
 import s from "./shell.module.css";
 
 export interface SideNavProps {
-  /** Labels visible (unfolded rail, mobile drawer) or icons only (56 px rail). */
+  /** Labels visible (drawer) or icons only (rail). */
   expanded: boolean;
-  /** Asked by an icon of the folded rail: unfold, with this section open. */
-  onRequestExpand?: (section: SectionId) => void;
   /** Called after an entry has been followed (closes an overlay or the drawer). */
   onNavigate?: () => void;
   /** Optional tools present on the page (the plan marks "simuler" as removable). */
@@ -74,7 +72,6 @@ export function followInPlace(target: NavTarget, bus: MapBus): boolean {
 
 export default function SideNav({
   expanded,
-  onRequestExpand,
   onNavigate,
   optionalTools = [],
   focusSection = null,
@@ -244,39 +241,22 @@ export default function SideNav({
           const leafless = sec.children.length === 0;
 
           if (!expanded) {
-            // Folded rail: icons only, the name is the accessible label and the tooltip.
-            const common = {
-              className: s.railBtn,
-              "data-nav-item": "",
-              "data-active": isActive ? "true" : undefined,
-              "aria-label": label,
-              title: label,
-            };
+            // Rail: the section's own target; the name is the accessible label and the tooltip.
             return (
               <li key={sec.id} data-section={sec.id}>
-                {leafless ? (
-                  <Link
-                    href={hrefFor(sec.target, pathname, searchStr)}
-                    onClick={follow(sec.target)}
-                    aria-current={isActive ? "page" : undefined}
-                    {...common}
-                  >
-                    <Icon name={sec.icon} />
-                  </Link>
-                ) : (
-                  <button
-                    type="button"
-                    {...common}
-                    aria-current={isActive ? "true" : undefined}
-                    onClick={() => {
-                      setOpenSections((prev) => new Set(prev).add(sec.id));
-                      pendingFocus.current = sec.id;
-                      onRequestExpand?.(sec.id);
-                    }}
-                  >
-                    <Icon name={sec.icon} />
-                  </button>
-                )}
+                <Link
+                  href={hrefFor(sec.target, pathname, searchStr)}
+                  onClick={follow(sec.target)}
+                  className={s.railBtn}
+                  data-nav-item=""
+                  aria-current={isActive ? "page" : undefined}
+                  aria-label={label}
+                >
+                  <Icon name={sec.icon} size="lg" />
+                  <span className={s.tip} aria-hidden="true">
+                    {label}
+                  </span>
+                </Link>
               </li>
             );
           }
@@ -313,7 +293,7 @@ export default function SideNav({
                     <span className={s.sectionLabel} {...attrs}>
                       {label}
                     </span>
-                    <Icon name="chevron" size={16} className={s.chevron} />
+                    <Icon name="chevron" size="sm" className={s.chevron} />
                   </button>
                   <ul id={panelId} className={s.leaves} hidden={!open}>
                     {sec.children.map((leaf) => {
@@ -327,9 +307,9 @@ export default function SideNav({
                             data-nav-item=""
                             data-nav-leaf=""
                             aria-current={current ? (leaf.target.hash ? "location" : "page") : undefined}
-                            {...t.attrs(leaf.labelKey)}
                           >
-                            {t(leaf.labelKey)}
+                            <Icon name={leaf.icon} size="sm" className={s.leafIcon} />
+                            <span {...t.attrs(leaf.labelKey)}>{t(leaf.labelKey)}</span>
                           </Link>
                         </li>
                       );

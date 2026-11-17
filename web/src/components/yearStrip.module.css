@@ -1,152 +1,281 @@
-/* Year strip (direction B): Play/Pause, one mini-map per school year, forecast box.
+/* Year strip played as a timeline: controls on the left (Play, previous, next), mini-maps of the
+   years, the forecast tile dashed, a rule with the playhead under the tiles.
    Sized by its own width (the centre column), never by the window. */
-.strip {
+.wrap {
   container: strip / inline-size;
-  display: flex;
-  align-items: stretch;
-  gap: 10px;
+  min-width: 0;
+  /* Forecast text: the darkest step of the forecast ramp, mixed with the ink (light in dark mode). */
+  --fc-ink: color-mix(in srgb, var(--fc-4) 82%, var(--ink));
+}
+.strip {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 14px;
+  align-items: start;
   min-width: 0;
 }
 
-.play {
-  flex: none;
-  width: 88px;
-  min-height: 44px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+/* ---- controls: Play on its own row, previous and next around the keys ---- */
+.ctrl {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
   gap: 4px;
-  padding: 0 8px;
-  border: 1px solid var(--rule-strong);
-  background: #fff;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
+  align-items: center;
+  width: 132px;
 }
-.play:hover:not(:disabled) {
-  border-color: var(--ink-2);
-  background: var(--tint);
+.play {
+  grid-column: 1 / -1;
+  width: 100%;
 }
 .play[aria-pressed="true"] {
   border-color: var(--accent);
   color: var(--accent-ink);
 }
-.play:disabled {
-  color: var(--muted);
+.stepBtn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-2);
+  background: var(--surface);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.stepBtn:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+.stepBtn:active:not(:disabled) svg {
+  transform: scale(0.9);
+}
+.stepBtn svg {
+  transition: transform var(--d-1) var(--ease-out);
+}
+.stepBtn:disabled {
+  color: var(--rule-strong);
+  border-color: var(--rule);
   cursor: default;
 }
-.icon {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-  stroke-linecap: round;
+.keys {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+.keys kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid var(--rule);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--muted);
+  font: 500 11px var(--font-text);
 }
 
-/* Grid while it fits; below the minimum cell widths the list scrolls inside itself. */
-.cells {
-  --cell-min: 60px;
-  position: relative;
-  flex: 1;
+/* ---- tiles: a grid while it fits, else the track scrolls inside itself ---- */
+.scroll {
   min-width: 0;
-  list-style: none;
-  margin: 0;
-  padding: 0 0 2px;
-  display: grid;
-  grid-template-columns: var(--cols);
-  gap: 6px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
+  padding-bottom: 2px;
+}
+.track {
+  position: relative;
+}
+.cells {
+  --cell-min: 60px;
+  --fc-min: 84px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: var(--cols);
+  gap: 4px;
 }
 .cells li {
   min-width: 0;
 }
+/* A thin rule sets the forecast apart from the observed years. */
 .fcItem {
-  container: fccell / inline-size;
+  position: relative;
+  margin-left: 10px;
+}
+.fcItem::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  top: 20%;
+  height: 60%;
+  width: 1px;
+  background: var(--rule);
 }
 
 .cell {
+  position: relative;
   width: 100%;
   height: 100%;
+  min-height: 44px;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  padding: 4px 4px 0;
-  border: 1px solid var(--rule);
-  background: #fff;
-  color: inherit;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 2px 4px;
+  border: 0;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--ink-2);
   text-align: center;
   cursor: pointer;
-  transition: border-color 160ms ease-out;
+  isolation: isolate;
 }
-button.cell:hover {
-  border-color: var(--rule-strong);
+/* Hover: a quiet veil faded in. */
+.cell::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--surface-2);
+  opacity: 0;
+  transition: opacity var(--d-2) var(--ease-out);
 }
-button.cell:focus-visible {
+.cell:hover::after {
+  opacity: 1;
+}
+.cell:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
-}
-/* Current year: the ring of the selected state (same token as the other selected controls). */
-.cell[aria-current="true"] {
-  border-color: var(--selected-bg);
-  box-shadow: inset 0 0 0 1px var(--selected-bg);
 }
 
 .mini {
   display: block;
   width: 100%;
-  height: auto;
-  flex: 1 1 auto;
-  min-height: 0;
-  max-height: 80px;
+  max-width: 74px;
+  height: 46px;
+  flex: none;
 }
 .mini path {
-  stroke: #fff;
-  stroke-width: 0.5;
+  stroke: color-mix(in srgb, var(--map-stroke) 70%, transparent);
+  stroke-width: 0.35;
   vector-effect: non-scaling-stroke;
-  transition: fill 320ms ease-out;
 }
 .noMap {
-  flex: 1;
-  min-height: 44px;
-  background: var(--tint);
+  width: 100%;
+  max-width: 74px;
+  height: 46px;
+  border-radius: var(--r-1);
+  background: var(--surface-2);
 }
 
 .yr {
-  margin: 0 -4px;
-  padding: 1px 2px 4px;
-  border-bottom: 3px solid transparent;
+  display: grid;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.25;
-  color: var(--ink-2);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .cell[aria-current="true"] .yr {
-  color: var(--selected-bg);
-  border-bottom-color: var(--selected-bg);
+  color: var(--ink);
+  font-weight: 700;
 }
 .yr small {
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.1;
 }
 
-/* Forecast year: dashed frame. */
+/* Forecast tile: dashed in the forecast hue, its words in the forecast ink. */
 .fc {
-  border-style: dashed;
-  border-color: var(--rule-strong);
+  border: 1px dashed var(--fc-3);
+}
+.fc .yr {
+  color: var(--fc-ink);
 }
 .fc[aria-current="true"] {
-  border-style: dashed;
+  background: color-mix(in srgb, var(--fc-1) 45%, transparent);
 }
+
+/* ---- rule under the tiles: axis, ticks, forecast stretch, progress, playhead ---- */
+.rule {
+  position: relative;
+  height: 22px;
+  margin-top: 4px;
+}
+.axis {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 10px;
+  height: 1px;
+  background: var(--rule-strong);
+}
+.ticks {
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(90deg, var(--rule-strong) 0 1px, transparent 1px 100%);
+  background-size: calc(100% / var(--n, 36)) 7px;
+  background-repeat: repeat-x;
+  background-position: 0 7px;
+  opacity: 0.6;
+}
+.fcSeg {
+  position: absolute;
+  top: 7px;
+  right: 0;
+  height: 7px;
+  border: 1px solid var(--fc-3);
+  border-radius: 2px;
+  background: repeating-linear-gradient(135deg, var(--fc-3) 0 3px, transparent 3px 6px);
+}
+.progress {
+  position: absolute;
+  left: 0;
+  top: 9px;
+  width: 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0.5;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.head {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 22px;
+}
+.head::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: -4px;
+  width: 2px;
+  height: 26px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+.head::after {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: -8px;
+  border: 6px solid transparent;
+  border-top-color: var(--accent);
+}
+.track[data-ready] .progress,
+.track[data-ready] .head {
+  transition: transform var(--d-4) var(--ease-out);
+}
+
 .defs {
   position: absolute;
   width: 0;
@@ -160,60 +289,67 @@ button.cell:focus-visible {
   font-size: 13px;
 }
 
-/* Narrow forecast cell (many years, medium column): label on two lines. */
-@container fccell (max-width: 129.98px) {
-  .yr small {
-    display: block;
-    line-height: 1.15;
+/* Medium column: narrower controls (Play over the two arrows), smaller tiles. */
+@container strip (max-width: 719.98px) {
+  .ctrl {
+    width: 112px;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 8px;
   }
-  .dot {
+  .play {
+    padding: 0 var(--sp-3);
+  }
+  .stepBtn {
+    width: 100%;
+  }
+  .keys {
     display: none;
   }
-}
-
-/* Medium column: smaller play button and years. */
-@container strip (max-width: 719.98px) {
-  .play {
-    width: 72px;
-  }
   .cells {
-    --cell-min: 52px;
-  }
-  .yr {
-    font-size: 13px;
+    --cell-min: 56px;
+    --fc-min: 80px;
   }
 }
 
-/* Narrow column (phones): fixed-width thumbnails, scroll inside the strip. */
+/* Narrow column (phones): controls on one row above, fixed tiles that scroll. */
 @container strip (max-width: 519.98px) {
+  .strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ctrl {
+    width: auto;
+    grid-template-columns: minmax(0, 1fr) 44px 44px;
+  }
+  .play {
+    grid-column: auto;
+  }
   .cells {
-    display: flex;
-    gap: 6px;
-    scroll-snap-type: x proximity;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: auto;
   }
   .cells li {
-    flex: 0 0 92px;
-    scroll-snap-align: start;
+    width: 72px;
   }
   .cells li.fcItem {
-    flex-basis: 112px;
+    width: 92px;
   }
-  .yr {
-    font-size: 13px;
+  .track {
+    width: max-content;
+    min-width: 100%;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cell,
-  .mini path {
+  .track[data-ready] .progress,
+  .track[data-ready] .head,
+  .cell::after,
+  .stepBtn svg {
     transition: none;
   }
 }
 
 /* Flagged values toggle, under the strip: 44 px target. */
-.wrap {
-  min-width: 0;
-}
 .flagToggle {
   display: inline-flex;
   align-items: center;
@@ -240,16 +376,17 @@ button.cell:focus-visible {
   }
   .cell {
     justify-content: center;
-    min-height: 44px;
     padding: 0 4px;
   }
-  .yr {
-    border-bottom: 0;
-    padding: 0;
+  .ctrl {
+    width: auto;
+    grid-template-columns: auto 44px 44px;
   }
   .play {
-    flex-direction: row;
-    width: auto;
+    grid-column: auto;
+  }
+  .keys {
+    display: none;
   }
 }
 
@@ -261,12 +398,12 @@ button.cell:focus-visible {
 }
 .skeleton span {
   flex: 1;
-  background: var(--tint);
-  border: 1px solid var(--rule);
+  border-radius: var(--r-1);
+  background: var(--surface-2);
 }
 .skeleton span:first-child {
   flex: none;
-  width: 88px;
+  width: 132px;
 }
 @media (min-width: 1024px) and (max-height: 899.98px) {
   .skeleton {

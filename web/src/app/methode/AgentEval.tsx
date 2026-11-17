@@ -1,10 +1,12 @@
 "use client";
 // Success rate of the assistant evaluation, read from the API when the assistant exposes it
 // (optional field `evaluation` of GET /agent/status: { reussies, total, date? }). Without it, nothing is invented: the sentence says
-// how the assistant is evaluated and that the result is not published yet.
+// how the assistant is evaluated and that the result is not published yet. With it, one square
+// per question, filled when it passed.
 import { useEffect, useState } from "react";
 import { API_URL } from "@/lib/api";
 import { fmt1 } from "@/lib/format";
+import m from "./methode.module.css";
 
 interface AgentEvalResult {
   reussies: number;
@@ -45,6 +47,11 @@ export default function AgentEval() {
   }
   return (
     <>
+      <span className={m.evalbar} role="img" aria-label={`${res.reussies} questions réussies sur ${res.total}`}>
+        {Array.from({ length: res.total }, (_, i) => (
+          <i key={i} data-ok={i < res.reussies ? "" : undefined} />
+        ))}
+      </span>
       L&apos;assistant est évalué sur un jeu de questions types dont la réponse attendue est connue (chiffres, unités
       citées, actions sur la carte, refus du hors-sujet)&nbsp;: {res.reussies} réussies sur {res.total}, soit{" "}
       {fmt1((res.reussies / res.total) * 100)}&nbsp;%.

@@ -10,7 +10,7 @@
   display: block;
   padding: 0;
   margin: 0 0 8px;
-  font-family: var(--font-sans-stack);
+  font-family: var(--font-text);
   font-size: 14px;
   font-weight: 600;
   line-height: 1.3;
@@ -48,8 +48,8 @@ legend.label + * {
   min-height: 44px;
   padding: 0 40px 0 12px;
   border: 1px solid var(--rule-strong);
-  border-radius: 0;
-  background: #fff;
+  border-radius: var(--r-2);
+  background: var(--surface);
   color: var(--ink);
   font-size: 15px;
   -webkit-appearance: none;
@@ -107,7 +107,8 @@ legend.label + * {
   margin: 10px 0 0;
   padding: 8px 12px;
   border-left: 3px solid var(--accent);
-  background: var(--tint);
+  border-radius: 0 var(--r-1) var(--r-1) 0;
+  background: var(--surface-2);
   font-size: 14px;
   line-height: 1.45;
   color: var(--ink-2);
@@ -121,22 +122,28 @@ legend.label + * {
   min-height: 44px;
   margin-top: 8px;
   padding: 6px 12px;
-  border: 1px solid var(--ink);
-  border-radius: 0;
-  background: #fff;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-2);
+  background: var(--surface);
   color: var(--ink);
   font-weight: 600;
   text-align: left;
   cursor: pointer;
 }
 .choice:hover {
-  background: var(--bg);
-  text-decoration: underline;
+  background: var(--surface-2);
 }
 
 /* ---- level: four stacked 44 px rows, label left, official count right ---- */
 .levels {
   display: grid;
+  border-radius: var(--r-2);
+}
+.level:first-child {
+  border-radius: var(--r-2) var(--r-2) 0 0;
+}
+.level:last-child {
+  border-radius: 0 0 var(--r-2) var(--r-2);
 }
 .level {
   position: relative;
@@ -147,7 +154,7 @@ legend.label + * {
   padding: 0 12px;
   margin-top: -1px;
   border: 1px solid var(--rule-strong);
-  background: #fff;
+  background: var(--surface);
   font-size: 15px;
   color: var(--ink);
   cursor: pointer;
@@ -165,7 +172,7 @@ legend.label + * {
   cursor: pointer;
 }
 .level:hover {
-  background: var(--tint);
+  background: var(--surface-2);
 }
 .levelName {
   min-width: 0;
@@ -188,4 +195,91 @@ legend.label + * {
   z-index: 2;
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* ---- compact variant: items of a settings bar (the parent is a wrapping flex row). The order
+   values place them among the bar's own items: 2 indicator, 3 definition, 4 level, 9 notes. ---- */
+.barIndicator {
+  order: 2;
+  flex: 0 1 180px;
+  min-width: 140px;
+}
+.barLevel {
+  order: 4;
+  flex: 0 1 158px;
+  min-width: 150px;
+}
+.barIndicator .select,
+.barLevel .select {
+  padding-right: 32px;
+}
+.barIndicator::after,
+.barLevel::after {
+  right: 14px;
+}
+/* Definition: a popover under its summary. */
+.barDef {
+  order: 3;
+  position: relative;
+}
+.barDef .defBox {
+  margin: 0;
+}
+.barDef .defBox > summary {
+  min-height: 44px;
+  padding: 0 4px;
+}
+.barDef .def {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 4px);
+  left: 0;
+  width: min(340px, 80vw);
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-2);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+.barNotes {
+  order: 9;
+  flex: 1 0 100%;
+}
+.barNotes:empty {
+  display: none;
+}
+.barNotes > :first-child {
+  margin-top: 0;
+}
+@media (max-width: 1023.98px) {
+  .barIndicator {
+    flex: 1 1 100%;
+  }
+  .barLevel {
+    flex: 1 1 140px;
+  }
+  /* Definition at the end of the level's line, its popover opening to the left. */
+  .barDef {
+    order: 5;
+  }
+  .barDef .def {
+    left: auto;
+    right: 0;
+  }
+}
+/* Phone: Définition beside the indicator it defines, the level on the line of the export and share
+   actions (as the prototype), so no action is left alone on a line. */
+@media (max-width: 767.98px) {
+  .barIndicator {
+    flex: 1 1 calc(100% - 104px);
+    min-width: 0;
+  }
+  .barDef {
+    order: 3;
+  }
+  .barLevel {
+    flex: 1 1 150px;
+    min-width: 150px;
+  }
 }

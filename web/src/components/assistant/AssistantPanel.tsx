@@ -9,6 +9,7 @@
 // indicator and year before the highlight, unless the answer already set the view itself. Annuler
 // gives the previous view back with the highlight.
 import Honest from "@/components/Honest";
+import { buttonClass } from "@/components/ui/Button";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   EMPTY_TURN,
@@ -30,12 +31,14 @@ import {
 } from "@/lib/agent";
 import type { AgentLevel, ChatContext, ChatRequest, UiAction } from "@/lib/agentTypes";
 import { api } from "@/lib/api";
-import { schoolYear } from "@/lib/format";
+import { schoolYear, yearLabel } from "@/lib/format";
 import { useLang, useT } from "@/lib/i18n";
 import { mapBus as defaultBus, useMapState, type MapBus, type MapState } from "@/lib/mapBus";
 import { useProvinceTable } from "@/lib/useProvinceTable";
 import Composer, { type ComposerHandle, type ContextChip } from "./Composer";
-import { AnswerView, ERROR_KEYS, QuestionView, type AssistantMessage, type Message } from "./MessageView";
+import { AnswerView, ERROR_KEYS, QuestionView, RetryButton, type AssistantMessage, type Message } from "./MessageView";
+import { Icon } from "@/components/shell/icons";
+import { Mark } from "./marks";
 import SuggestedQuestions, { type QuestionTarget } from "./SuggestedQuestions";
 import s from "./assistant.module.css";
 
@@ -47,6 +50,8 @@ export interface AssistantView {
   ind?: string | null;
   level?: AgentLevel | null;
   year?: number | null;
+  /** The year shown is the forecast year. */
+  forecast?: boolean;
   /** Zone clicked on the map (pcode) and its display names. */
   unit?: string | null;
   unitName?: string | null;
@@ -106,6 +111,7 @@ function spoken(text: string, max = 600): string {
 export default function AssistantPanel({ view, bus = defaultBus, autoFocus, className }: Props) {
   const t = useT("assistant");
   const tc = useT("common");
+  const ta = useT("atlas");
   const { lang } = useLang();
   const map = useMapState(bus);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -145,6 +151,16 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
       if (!signal?.aborted) setService(st);
     });
   }, []);
+
+  // « Réessayer » of the out-of-reach notice: the notice stays, its button turning, until the answer.
+  const [rechecking, setRechecking] = useState(false);
+  const recheck = () => {
+    setRechecking(true);
+    fetchStatus({ onWaking: () => setService({ kind: "waking" }) }).then((st) => {
+      setService(st);
+      setRechecking(false);
+    });
+  };
 
   useEffect(() => {
     setFake(isFakeAgent());
@@ -501,6 +517,14 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
   const statusKey =
     status === "online" ? "etat.en_ligne" : status === "waking" ? "etat.reveil" : status === "checking" ? "etat.verification" : "etat.guide";
   const unreachable = service.kind === "guide" && service.reason === "unreachable";
+  // What the assistant sees of the map: the zone and level, the year (observed or forecast).
+  const scopeZone = view.level ? t("portee.zone", { niveau: ta(`niveaux.${view.level}`).toLocaleLowerCase("fr") }) : null;
+  const scopeYear =
+    view.year == null
+      ? null
+      : view.forecast
+        ? tc("annee.prevue", { annee: schoolYear(view.year) })
+        : tc("annee.observee", { annee: yearLabel(view.ind, view.year) });
   const showUnitQuestions = !!target && !streaming && askedFor !== view.unit;
 
   return (
@@ -519,29 +543,52 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
           <p className={s.mentionTop} aria-hidden="true">
             <Honest ns="assistant" k="erreur" />
           </p>
+          {(scopeZone || scopeYear) && (
+            <ul className={s.scope} aria-label={t("portee.label")}>
+              {scopeZone && (
+                <li>
+                  <Icon name="unite" size="sm" />
+                  {scopeZone}
+                </li>
+              )}
+              {scopeYear && (
+                <li data-forecast={view.forecast || undefined}>
+                  <Icon name="calendar" size="sm" />
+                  {scopeYear}
+                </li>
+              )}
+            </ul>
+          )}
         </div>
         {messages.length > 0 && (
-          <button type="button" className={s.headBtn} onClick={reset} title={t("nouvelle")}>
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M3 3.5v3.5h3.5M3.4 7A5 5 0 1 1 4 10.8" />
-            </svg>
-            <span>{t("nouvelle_court")}</span>
-            <span className="visually-hidden"> {t("nouvelle_suite")}</span>
+          <button type="button" className={buttonClass({ variant: "ghost", size: "sm", className: s.headBtn })} onClick={reset} title={t("nouvelle")}>
+            <Mark name="plus" />
+            <span>
+              {t("nouvelle_court")}
+              <span className={s.headBtnMore}> {t("nouvelle_suite")}</span>
+            </span>
           </button>
         )}
       </header>
 
       <div className={s.thread} ref={threadRef} onScroll={onScroll}>
         {unreachable && (
-          <div className={s.notice}>
-            <p>{t("injoignable.texte")}</p>
-            <button type="button" className={s.linkBtn} onClick={() => checkStatus()}>
-              {tc("action.reessayer")}
-            </button>
+          <div className={s.error} data-tone="danger">
+            <p>
+              <Mark name="offline" className={s.errorIcon} />
+              <span>{t("injoignable.texte")}</span>
+            </p>
+            <RetryButton onClick={recheck} loading={rechecking} label={tc("action.reessayer")} />
           </div>
         )}
         {service.kind === "guide" && service.reason === "no_llm" && messages.length === 0 && (
-          <p className={s.notice}>{t("guide.texte")}</p>
+          <div className={s.guideNote}>
+            <p className={s.guideChip}>
+              <Mark name="guide" size="sm" />
+              {t("etat.guide")}
+            </p>
+            <p>{t("guide.texte")}</p>
+          </div>
         )}
 
         {messages.map((m) => {
@@ -557,6 +604,7 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
               onUndo={() => undo(m)}
               onRetry={() => retry(m)}
               onTranslate={() => translate(m)}
+              onStop={stop}
               canTranslate={(service.kind === "online" || service.kind === "guide") && !!service.status?.translate}
               unit={unit}
               listen={lang === "mos" && !!unit && audio[unit.pcode] === true}

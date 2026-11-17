@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { mediaUrl, type Source } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { Icon } from "@/components/shell/icons";
 import Honest from "./Honest";
 import type { UnitAudio } from "@/lib/types";
 import s from "./audioSummary.module.css";
@@ -130,9 +131,7 @@ function Player({ audio, src, anchor }: { audio: UnitAudio; src: string; anchor?
             onClick={toggle}
             aria-label={playing ? t("audio.pause") : t("audio.lire")}
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              {playing ? <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <path d="M8 5.5v13l10.5-6.5z" />}
-            </svg>
+            <Icon name={playing ? "pause" : "play"} size="md" />
           </button>
           <input
             className={s.seek}

@@ -2,24 +2,24 @@
 // Chart sent by the assistant (ChartSpec): every value comes from the server, the front only draws.
 // `line`: curves over the school years (4 at most), forecast dashed, 80 % interval as a band when
 // there is one curve, flagged values as hollow points. `bar` and `range`: one row per unit, at the
-// latest year of each series, with the interval as a whisker. Blue ramp of lib/classify, source
-// under the chart, values in a table for screen readers and the curious.
+// latest year of each series, with the interval as a whisker. Series colours are tokens of the
+// module (--chart-s1 to --chart-s4, from the observed blue and the forecast red), the forecast
+// year sits on a pale forecast band; source under the chart, values in a table for screen readers
+// and the curious.
 import { useId } from "react";
-import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { ChartPoint, ChartSeries, ChartSpec } from "@/lib/agentTypes";
-import { PALETTE } from "@/lib/classify";
 import { fmt as fmtBase, fmt1, numberFormat, schoolYear } from "@/lib/format";
 import { chartScale } from "@/lib/series";
 import { useT } from "@/lib/i18n";
 import s from "./assistant.module.css";
 
-const INK = "#16191d";
-const MUTED = "#5d646c";
-const RULE = "#d6d9dd";
-const RULE_STRONG = "#9aa1a8";
-// Darkest steps of the ramp first (the light ones are too pale for a line on white); the fourth
-// curve reuses the darkest blue with a dotted stroke.
-const SERIES_COLORS = [PALETTE[4], PALETTE[3], PALETTE[2], PALETTE[4]];
+const INK = "var(--ink)";
+const MUTED = "var(--muted)";
+const RULE = "var(--rule)";
+const RULE_STRONG = "var(--rule-strong)";
+// Series colours (assistant.module.css, .chartFig); the fourth curve is also dotted.
+const SERIES_COLORS = ["var(--chart-s1)", "var(--chart-s2)", "var(--chart-s3)", "var(--chart-s4)"];
 const SERIES_DASH = [undefined, undefined, undefined, "2 3"];
 
 const unitSuffix = (unit: string) => (unit === "%" ? "%" : unit || undefined);
@@ -96,6 +96,8 @@ function Lines({ series, unit, title, names }: { series: ChartSeries[]; unit: st
   const ticks = years.length > 5 ? years.filter((_, i) => i % 2 === 0) : years;
   const first = years[0];
   const last = years[years.length - 1];
+  // The forecast stretch, from the last observed year to the forecast year.
+  const fcFrom = hasFc ? Math.max(...series.flatMap((x) => x.points.filter((p) => p.kind === "observed").map((p) => p.year)), first) : null;
 
   return (
     <>
@@ -103,6 +105,9 @@ function Lines({ series, unit, title, names }: { series: ChartSeries[]; unit: st
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={rows} margin={{ top: 14, right: 10, bottom: 0, left: 0 }}>
             <CartesianGrid stroke={RULE} vertical={false} />
+            {fcFrom != null && fcFrom < last && (
+              <ReferenceArea x1={fcFrom} x2={last + 0.4} fill="var(--fc-1)" fillOpacity={0.45} stroke="none" ifOverflow="hidden" />
+            )}
             <XAxis
               dataKey="year"
               type="number"
@@ -125,7 +130,7 @@ function Lines({ series, unit, title, names }: { series: ChartSeries[]; unit: st
               axisLine={false}
             />
             <Tooltip content={<LineTip series={series} unit={unit} />} cursor={{ stroke: RULE_STRONG, strokeWidth: 1 }} isAnimationActive={false} />
-            {hasBand && <Area dataKey="band" stroke="none" fill={PALETTE[3]} fillOpacity={0.16} isAnimationActive={false} />}
+            {hasBand && <Area dataKey="band" stroke="none" fill={SERIES_COLORS[0]} fillOpacity={0.2} isAnimationActive={false} />}
             {series.map((x, i) => (
               <Line
                 key={`o${i}`}
@@ -137,7 +142,7 @@ function Lines({ series, unit, title, names }: { series: ChartSeries[]; unit: st
                 connectNulls={false}
                 isAnimationActive={false}
                 dot={(props: DotProps) => <SeriesDot key={`d${i}-${props.index}`} {...props} serie={x} color={SERIES_COLORS[i]} cap={cap} unit={unit} />}
-                activeDot={{ r: 4, fill: SERIES_COLORS[i], stroke: "#fff", strokeWidth: 1.5 }}
+                activeDot={{ r: 4, fill: SERIES_COLORS[i], stroke: "var(--surface)", strokeWidth: 1.5 }}
               />
             ))}
             {hasFc &&
@@ -150,7 +155,7 @@ function Lines({ series, unit, title, names }: { series: ChartSeries[]; unit: st
                   strokeDasharray="5 4"
                   connectNulls={false}
                   isAnimationActive={false}
-                  dot={{ r: 3, fill: "#fff", stroke: SERIES_COLORS[i], strokeWidth: 1.5 }}
+                  dot={{ r: 3, fill: "var(--surface)", stroke: SERIES_COLORS[i], strokeWidth: 1.5 }}
                   activeDot={false}
                 />
               ))}
@@ -184,7 +189,7 @@ function Lines({ series, unit, title, names }: { series: ChartSeries[]; unit: st
         {hasFlag && (
           <li>
             <svg className={s.keyLine} viewBox="0 0 24 8" aria-hidden="true">
-              <circle cx="12" cy="4" r="3" fill="#fff" stroke={INK} strokeWidth="1.5" />
+              <circle cx="12" cy="4" r="3" fill="var(--surface)" stroke={INK} strokeWidth="1.5" />
             </svg>
             {t("graphique.signalee")}
           </li>
@@ -209,14 +214,14 @@ function SeriesDot({ cx, cy, payload, serie, color, cap, unit }: DotProps & { se
   if (cap != null && p.value > cap) {
     return (
       <g>
-        <path d={`M${cx - 5},${cy + 4}L${cx},${cy - 4}L${cx + 5},${cy + 4}Z`} fill={p.signale ? "#fff" : color} stroke={color} strokeWidth={1.5} />
-        <text x={cx + 8} y={cy + 4} fontSize={11} fontWeight={600} fill={INK} stroke="#fff" strokeWidth={3} paintOrder="stroke">
+        <path d={`M${cx - 5},${cy + 4}L${cx},${cy - 4}L${cx + 5},${cy + 4}Z`} fill={p.signale ? "var(--surface)" : color} stroke={color} strokeWidth={1.5} />
+        <text x={cx + 8} y={cy + 4} fontSize={11} fontWeight={600} fill={INK} stroke="var(--surface)" strokeWidth={3} paintOrder="stroke">
           {fmt(p.value, unitSuffix(unit))}
         </text>
       </g>
     );
   }
-  return p.signale ? <circle cx={cx} cy={cy} r={3.5} fill="#fff" stroke={color} strokeWidth={1.75} /> : <circle cx={cx} cy={cy} r={2.6} fill={color} stroke="#fff" strokeWidth={1.2} />;
+  return p.signale ? <circle cx={cx} cy={cy} r={3.5} fill="var(--surface)" stroke={color} strokeWidth={1.75} /> : <circle cx={cx} cy={cy} r={2.6} fill={color} stroke="var(--surface)" strokeWidth={1.2} />;
 }
 
 function LineTip({ active, label, series, unit }: { active?: boolean; label?: number; series: ChartSeries[]; unit: string }) {
@@ -280,9 +285,9 @@ function Rows({ series, unit, kind }: { series: ChartSeries[]; unit: string; kin
             <span className={s.rowName}>{x.name}</span>
             <span className={s.rowTrack}>
               {kind === "bar" ? (
-                <span className={s.rowBar} style={{ width: pct(p.value ?? 0) }} />
+                <span className={s.rowBar} data-kind={p.kind} style={{ width: pct(p.value ?? 0) }} />
               ) : (
-                <span className={s.rowDot} style={{ left: pct(p.value ?? 0) }} />
+                <span className={s.rowDot} data-kind={p.kind} style={{ left: pct(p.value ?? 0) }} />
               )}
               {p.lo != null && p.hi != null && (
                 <span className={s.rowWhisker} style={{ left: pct(p.lo), width: `calc(${pct(p.hi)} - ${pct(p.lo)})` }} />

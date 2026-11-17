@@ -1,86 +1,33 @@
 "use client";
-// Shell shared by the pages: navigation on the left, main column, optional right column
-// (RightTabs), mobile bottom bar. Layout is pure CSS (shell.module.css); this component holds the
-// unfolded state and the keyboard behaviour.
+// Shell shared by the pages: top bar (menu, brand, command bar, method link, language, theme,
+// panel button), icon rail on the left, main column, optional right column (RightTabs), status of
+// the page in the page itself. Below 1024 px the rail gives way to a bottom bar of five entries.
+// Layout is pure CSS (shell.module.css); this component holds the drawer, the command bar and
+// their keyboard behaviour.
 //
-// Left column: folded, a 56 px icon rail, or, when the page has view settings (`context`), a
-// 256 px column with the "Menu" button above the settings: folding hides the tree, never the
-// settings. Unfolded: the labelled tree above the settings, a 288 px column that pushes the content
-// from 1440 px, an overlay from 1024 to 1439 px, a drawer below 1024 px (bottom bar of 4 entries).
-// Unfolded state: `nav=1` in the URL, else the stored preference (pushing column only), else
-// `defaultNavOpen` (pushing column only). Escape closes the overlay or the drawer and gives the
-// focus back to the button that opened it.
-//
-// The shell also owns the top right corner of the page (method link and language button, same
-// place on every page) and the machine translation notice of the Mooré interface.
+// The whole tree lives in a drawer over the page at every width (menu button, "Plus" on phones,
+// `nav=1` in the URL): Escape or the veil closes it and gives the focus back to its button. The
+// command bar opens with Ctrl+K or "/" (outside a field).
+import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { IconButton } from "@/components/ui/Button";
+import ThemeButton from "@/components/ui/ThemeButton";
+import { setTheme, useTheme } from "@/components/ui/ThemeToggle";
 import type { Outil } from "@/lib/agentTypes";
 import { translate, useLang, useT } from "@/lib/i18n";
 import { mapBus as defaultBus, useMapState, useMapUrlSync, type MapBus } from "@/lib/mapBus";
 import ApiWakeNotice from "./ApiWakeNotice";
+import CommandPalette, { type CommandUnits, type ShellCommand } from "./CommandPalette";
 import { Icon } from "./icons";
 import LangSwitch from "./LangSwitch";
-import { BOTTOM_BAR, NAV_PARAM, NAV_STORAGE_KEY, activeEntry, hrefFor, readNavOpen, type SectionId } from "./navTree";
+import { BOTTOM_BAR, NAV_PARAM, NAV_TREE, activeEntry, hrefFor, type NavTarget } from "./navTree";
+import { panelStore, usePanel } from "./panelStore";
 import SideNav, { followInPlace } from "./SideNav";
 import s from "./shell.module.css";
 
-export type ShellMode = "push" | "overlay" | "mobile";
-
-const PUSH = "(min-width: 1440px)";
-const MOBILE = "(max-width: 1023.98px)";
-
-function currentMode(): ShellMode {
-  if (typeof window === "undefined") return "push";
-  if (window.matchMedia(MOBILE).matches) return "mobile";
-  return window.matchMedia(PUSH).matches ? "push" : "overlay";
-}
-
-/** Layout mode of the shell, following the window width. "push" on the server. */
-export function useShellMode(): ShellMode {
-  const [mode, setMode] = useState<ShellMode>("push");
-  useEffect(() => {
-    const a = window.matchMedia(PUSH);
-    const b = window.matchMedia(MOBILE);
-    const on = () => setMode(currentMode());
-    on();
-    a.addEventListener("change", on);
-    b.addEventListener("change", on);
-    return () => {
-      a.removeEventListener("change", on);
-      b.removeEventListener("change", on);
-    };
-  }, []);
-  return mode;
-}
-
-function readStored(): string | null {
-  try {
-    return window.localStorage.getItem(NAV_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function writeNavState(open: boolean, persist: boolean) {
-  if (persist) {
-    try {
-      window.localStorage.setItem(NAV_STORAGE_KEY, open ? "1" : "0");
-    } catch {
-      /* storage blocked */
-    }
-  }
-  try {
-    const params = new URLSearchParams(window.location.search);
-    if (open) params.set(NAV_PARAM, "1");
-    else params.delete(NAV_PARAM);
-    const qs = params.toString().replace(/%2C/gi, ",").replace(/%3A/gi, ":");
-    window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`);
-  } catch {
-    /* no history */
-  }
-}
+export type { CommandUnits, ShellCommand };
 
 /** Path of the previous page of this tab: focus goes to the new page's h1 only on a real change. */
 let lastPath: string | null = null;
@@ -103,12 +50,13 @@ export interface SkipLink {
   onActivate?: () => void;
 }
 
+
 export interface AppShellProps {
   /** Centre of the page. Rendered inside `<main>` unless `mainAs="div"`. */
   children: ReactNode;
-  /** Context panel under the unfolded tree (settings of the current view), an `<aside>`. */
+  /** More of the page in the drawer, under the tree (sources and coverage of the view), an `<aside>`. */
   context?: ReactNode;
-  /** Accessible name of the context panel (default "Réglages de la vue"). */
+  /** Accessible name of the context block (default "Source et couverture"). */
   contextLabel?: string;
   /** Right column, usually <RightTabs>. Below 1024 px it is expected to be a bottom sheet. */
   aside?: ReactNode;
@@ -121,10 +69,14 @@ export interface AppShellProps {
   skipLabel?: string;
   /** More skip links (e.g. "Aller à l'assistant" on the atlas). */
   moreSkips?: SkipLink[];
-  /** Unfolded state when neither the URL nor a stored preference says otherwise. */
-  defaultNavOpen?: boolean;
   /** Optional tools present on the page (e.g. ["simuler"]); their nav entries are hidden otherwise. */
   optionalTools?: readonly Outil[];
+  /** Commands of the page offered by the command bar (views, years, export). */
+  commands?: ShellCommand[];
+  /** Units the command bar can open (atlas). */
+  commandUnits?: CommandUnits | null;
+  /** The page answers [ ] and Space (year strip): listed in the drawer's shortcuts. */
+  mapKeys?: boolean;
   /** Mirrors the map bus into the URL (sel, panier, filtre, onglet, outil). Mount it once per page. */
   syncMapUrl?: boolean;
   bus?: MapBus;
@@ -152,6 +104,12 @@ function MapUrlSync({ bus }: { bus: MapBus }) {
   return null;
 }
 
+/** Typing in a field: single-key shortcuts stay out of the way. */
+export function isTyping(e: KeyboardEvent): boolean {
+  const el = e.target as HTMLElement | null;
+  return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+}
+
 export default function AppShell({
   children,
   context,
@@ -162,98 +120,98 @@ export default function AppShell({
   skipTarget,
   skipLabel,
   moreSkips,
-  defaultNavOpen = false,
   optionalTools,
+  commands,
+  commandUnits,
+  mapKeys = false,
   syncMapUrl = true,
   bus = defaultBus,
   className,
 }: AppShellProps) {
   const t = useT("shell");
   const tc = useT("common");
-  const { lang } = useLang();
-  const mode = useShellMode();
+  const ta = useT("atlas");
+  const { lang, setLang } = useLang();
+  const theme = useTheme();
+  const router = useRouter();
   const pathname = usePathname() ?? "/";
   const map = useMapState(bus);
+  const panel = usePanel();
 
-  // Before the first effect the server state is rendered: open on wide screens when the page
-  // asks for it (data-nav="auto", resolved by CSS), so the map does not jump at hydration.
-  const [open, setOpen] = useState(defaultNavOpen);
-  const [resolved, setResolved] = useState(false);
-  // Transitions only after a user action, never on the first paint.
-  const [animate, setAnimate] = useState(false);
-  const [focusReq, setFocusReq] = useState<{ section: SectionId | null; key: number }>({ section: null, key: 0 });
+  const [drawer, setDrawer] = useState(false);
+  const [palette, setPalette] = useState(false);
   const triggerRef = useRef<HTMLElement | null>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const toggleRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLButtonElement>(null);
+  const paletteFrom = useRef<HTMLElement | null>(null);
 
-  // Initial state, once the width is known. The stored preference applies to the pushing column
-  // only: an overlay or a drawer never opens by itself over the map.
-  const readyMode = useRef<ShellMode | null>(null);
+  const openDrawer = useCallback((trigger: HTMLElement | null) => {
+    triggerRef.current = trigger;
+    setDrawer(true);
+    // The drawer stops being inert in the next render: focus its first entry then.
+    let tries = 10;
+    const step = () => {
+      const el = drawerRef.current;
+      const first = el && !el.inert ? el.querySelector<HTMLElement>("[data-nav-item]") : null;
+      if (first) first.focus();
+      else if (--tries > 0) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }, []);
+  const closeDrawer = useCallback((restoreFocus = true) => {
+    setDrawer(false);
+    if (!restoreFocus) return;
+    const back = triggerRef.current ?? menuRef.current;
+    triggerRef.current = null;
+    requestAnimationFrame(() => back?.focus());
+  }, []);
+
+  // `nav=1` in a shared link opens the drawer once.
   useEffect(() => {
-    // The mode state starts at "push" (server value): wait until it matches the window, so a
-    // narrow screen never renders the unfolded state for one frame.
-    if (mode !== currentMode()) return;
-    if (readyMode.current === mode) return;
-    const first = readyMode.current === null;
-    readyMode.current = mode;
-    setResolved(true);
-    const search = window.location.search;
-    const fromUrl = new URLSearchParams(search).get(NAV_PARAM);
-    if (mode === "mobile") {
-      setOpen(false);
-      return;
-    }
-    if (first || fromUrl === null) {
-      setOpen(readNavOpen(search, mode === "push" ? readStored() : null, mode === "push" ? defaultNavOpen : false));
-    }
-  }, [mode, defaultNavOpen]);
+    if (new URLSearchParams(window.location.search).get(NAV_PARAM) === "1") openDrawer(null);
+  }, [openDrawer]);
 
-  const isOverlay = open && mode !== "push";
+  const openPalette = useCallback(() => {
+    paletteFrom.current = document.activeElement as HTMLElement | null;
+    setDrawer(false);
+    setPalette(true);
+  }, []);
+  const closePalette = useCallback(() => {
+    setPalette(false);
+    const back = paletteFrom.current;
+    paletteFrom.current = null;
+    requestAnimationFrame(() => back?.focus?.());
+  }, []);
 
-  const setNav = useCallback(
-    (next: boolean, opts: { trigger?: HTMLElement | null; restoreFocus?: boolean } = {}) => {
-      setAnimate(true);
-      if (next && opts.trigger) triggerRef.current = opts.trigger;
-      setOpen(next);
-      if (mode !== "mobile") writeNavState(next, mode === "push");
-      if (!next && opts.restoreFocus) {
-        const back = triggerRef.current ?? toggleRef.current;
-        triggerRef.current = null;
-        requestAnimationFrame(() => back?.focus());
-      }
-    },
-    [mode],
-  );
-
-  // Escape closes the overlay or the drawer first (RightTabs leaves Escape alone meanwhile).
+  // Escape closes the drawer (RightTabs leaves Escape alone meanwhile).
   useEffect(() => {
-    if (!isOverlay) return;
+    if (!drawer) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       e.preventDefault();
-      setNav(false, { restoreFocus: true });
-    };
-    const onPointer = (e: PointerEvent) => {
-      const panel = panelRef.current;
-      if (!panel || panel.contains(e.target as Node)) return;
-      // Bottom bar buttons manage the drawer themselves.
-      if ((e.target as Element).closest?.("[data-shell-bottom]")) return;
-      setNav(false);
+      closeDrawer();
     };
     document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onPointer);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onPointer);
-    };
-  }, [isOverlay, setNav]);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [drawer, closeDrawer]);
 
-  // Mobile drawer: focus moves inside when it opens.
+  // Ctrl+K (or Cmd+K) everywhere, "/" outside a field: the command bar.
   useEffect(() => {
-    if (mode === "mobile" && open && !focusReq.section) {
-      requestAnimationFrame(() => panelRef.current?.querySelector<HTMLElement>("[data-nav-item]")?.focus());
-    }
-  }, [mode, open, focusReq.section]);
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K")) {
+        e.preventDefault();
+        if (palette) closePalette();
+        else openPalette();
+        return;
+      }
+      if (e.key === "/" && !palette && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e)) {
+        e.preventDefault();
+        openPalette();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [palette, openPalette, closePalette]);
 
   // A new page (not the first one, not a change of query on the same page): focus on its title.
   useEffect(() => {
@@ -262,17 +220,36 @@ export default function AppShell({
     if (prev !== null && prev !== pathname) focusTitle();
   }, [pathname]);
 
-  const onNavigate = useCallback(() => {
-    if (mode !== "push") setNav(false);
-  }, [mode, setNav]);
-
-  const requestExpand = useCallback(
-    (section: SectionId) => {
-      setFocusReq((r) => ({ section, key: r.key + 1 }));
-      setNav(true, { trigger: document.activeElement as HTMLElement | null });
+  const go = useCallback(
+    (target: NavTarget) => {
+      if (followInPlace(target, bus)) return;
+      router.push(hrefFor(target, pathname, window.location.search));
     },
-    [setNav],
+    [bus, router, pathname],
   );
+
+  // Commands of every page: the tree (decision tools, pages) and the interface.
+  const allCommands = useMemo<ShellCommand[]>(() => {
+    const nav: ShellCommand[] = [];
+    for (const sec of NAV_TREE) {
+      const leaves = sec.children.filter((c) => !c.optional || (optionalTools ?? []).includes(c.id.split(".")[1] as Outil));
+      const group = sec.id === "decider" ? "decider" : "aller";
+      if (sec.id !== "decider") nav.push({ id: sec.id, group, label: t(sec.labelKey), icon: sec.icon, run: () => go(sec.target) });
+      for (const c of leaves) nav.push({ id: c.id, group, label: t(c.labelKey), icon: c.icon, run: () => go(c.target) });
+    }
+    const other = lang === "mos" ? "fr" : "mos";
+    const ui: ShellCommand[] = [
+      { id: "langue", group: "interface", icon: "langue", label: t(`commande.langue_${other}`), run: () => setLang(other) },
+      {
+        id: "theme",
+        group: "interface",
+        icon: theme === "dark" ? "sun" : "moon",
+        label: t(theme === "dark" ? "theme.passer_clair" : "theme.passer_sombre"),
+        run: () => setTheme(theme === "dark" ? "light" : "dark"),
+      },
+    ];
+    return [...(commands ?? []), ...nav, ...ui];
+  }, [commands, optionalTools, lang, theme, t, go, setLang]);
 
   const activeFor = (search: string) =>
     activeEntry({
@@ -284,18 +261,12 @@ export default function AppShell({
 
   const Main = mainAs;
   const skipId = skipTarget ?? mainId;
-  const expanded = open || mode === "mobile";
+  // The drawer and the command bar are modal: the rest of the page is inert meanwhile.
+  const hidden = drawer || palette ? true : undefined;
 
   return (
-    <div
-      className={`${s.shell} ${className ?? ""}`}
-      data-nav={!resolved ? (defaultNavOpen ? "auto" : "closed") : open ? "open" : "closed"}
-      data-nav-overlay={isOverlay ? "open" : undefined}
-      data-animate={animate ? "true" : undefined}
-      data-has-aside={aside ? "true" : undefined}
-      data-has-context={context ? "true" : undefined}
-    >
-      <a className="skip-link" href={`#${skipId}`}>
+    <div className={`${s.shell} ${className ?? ""}`} data-has-aside={aside ? "true" : undefined}>
+      <a className="skip-link" href={`#${skipId}`} inert={hidden}>
         {skipLabel ?? tc("evitement.contenu")}
       </a>
       {moreSkips?.map((k) => (
@@ -303,6 +274,7 @@ export default function AppShell({
           key={k.href}
           className="skip-link"
           href={k.href}
+          inert={hidden}
           onClick={(e) => {
             if (!k.onActivate) return;
             e.preventDefault();
@@ -315,144 +287,148 @@ export default function AppShell({
 
       {lang === "mos" && <MtNotice />}
 
-      <div className={s.body}>
-        <div className={s.navCol}>
-          <div
-            ref={panelRef}
-            className={s.navPanel}
-            id="shell-nav-panel"
-            data-mobile-open={mode === "mobile" && open ? "true" : undefined}
-          >
-            <div className={s.navHead}>
-              <button
-                ref={toggleRef}
-                type="button"
-                className={s.navToggle}
-                aria-expanded={open}
-                aria-controls="shell-nav-panel"
-                aria-label={mode === "mobile" ? t("nav.fermer") : undefined}
-                title={mode === "mobile" ? t("nav.fermer") : open ? t("nav.replier") : t("nav.deplier")}
-                onClick={(e) => {
-                  if (mode === "mobile") setNav(false, { restoreFocus: true });
-                  else setNav(!open, { trigger: e.currentTarget });
-                }}
+      <header className={s.topbar} inert={hidden}>
+        <button
+          ref={menuRef}
+          type="button"
+          className={s.menuBtn}
+          aria-expanded={drawer}
+          aria-controls="shell-drawer"
+          aria-label={t("nav.menu")}
+          title={t("nav.menu")}
+          onClick={(e) => (drawer ? closeDrawer() : openDrawer(e.currentTarget))}
+        >
+          <span className={s.bars} aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </span>
+        </button>
+        <Brand className={s.brand} pathname={pathname}>
+          <span className={s.brandTag} {...ta.attrs("titre")}>
+            {ta("titre")}
+          </span>
+        </Brand>
+        <button
+          type="button"
+          className={s.cmdTrigger}
+          onClick={openPalette}
+          aria-haspopup="dialog"
+          aria-keyshortcuts="Control+K /"
+          aria-label={t("commande.ouvrir")}
+        >
+          <Icon name="search" />
+          <span className={s.cmdText}>{t("commande.declencheur")}</span>
+          <span className={s.cmdKeys} aria-hidden="true">
+            <kbd>Ctrl</kbd>
+            <kbd>K</kbd>
+          </span>
+        </button>
+        <div className={s.topEnd}>
+          <SearchAware>
+            {(search) => (
+              <Link
+                className={s.headLink}
+                href={hrefFor({ path: "/methode" }, pathname, search)}
+                aria-current={pathname === "/methode" ? "page" : undefined}
               >
-                <Icon name={mode === "mobile" ? "close" : "menu"} />
-                {mode === "mobile" ? null : (
-                  <span className={s.navToggleText} {...t.attrs("nav.menu")}>
-                    {t("nav.menu")}
-                  </span>
-                )}
-              </button>
-            </div>
-
-            <nav className={s.navScroll} aria-label={t("nav.titre")}>
-              <Suspense fallback={null}>
-                <SideNav
-                  expanded={expanded}
-                  onRequestExpand={requestExpand}
-                  onNavigate={onNavigate}
-                  optionalTools={optionalTools}
-                  focusSection={focusReq.section}
-                  focusKey={focusReq.key}
-                  bus={bus}
-                />
-              </Suspense>
-            </nav>
-
-            {context && (
-              <aside className={s.context} aria-label={contextLabel ?? t("contexte.titre")}>
-                {context}
-              </aside>
+                <Icon name="methode" />
+                <span {...t.attrs("nav.methode")}>{t("nav.methode")}</span>
+              </Link>
             )}
-          </div>
+          </SearchAware>
+          <LangSwitch className={s.lang} />
+          <ThemeButton />
+          {aside ? (
+            <IconButton
+              icon="panneau"
+              className={s.panelBtn}
+              label={t(panel.open ? "onglets.replier" : "onglets.ouvrir")}
+              title={t(panel.open ? "onglets.replier" : "onglets.ouvrir")}
+              aria-expanded={panel.open}
+              aria-controls="shell-panel"
+              onClick={() => panelStore.setOpen(!panel.open)}
+            />
+          ) : null}
+        </div>
+      </header>
+
+      <div className={s.body}>
+        <div className={s.rail} inert={hidden}>
+          <nav aria-label={t("nav.titre")}>
+            <Suspense fallback={null}>
+              <SideNav expanded={false} optionalTools={optionalTools} bus={bus} />
+            </Suspense>
+          </nav>
+          <button type="button" className={`${s.railBtn} ${s.railEnd}`} onClick={openPalette} aria-label={t("commande.titre")}>
+            <Icon name="command" size="lg" />
+            <span className={s.tip} aria-hidden="true">
+              {t("commande.titre_touches")}
+            </span>
+          </button>
         </div>
 
-        <Main id={mainId} className={s.main} inert={mode === "mobile" && open ? true : undefined} tabIndex={-1}>
-          <section className={s.headTools} aria-label={t("tete.titre")}>
-            <SearchAware>
-              {(search) => (
-                <Link
-                  className={s.headLink}
-                  href={hrefFor({ path: "/methode" }, pathname, search)}
-                  aria-current={pathname === "/methode" ? "page" : undefined}
-                  {...t.attrs("nav.methode")}
-                >
-                  {t("nav.methode")}
-                </Link>
-              )}
-            </SearchAware>
-            <LangSwitch />
-          </section>
+        <Main id={mainId} className={s.main} inert={hidden} tabIndex={-1}>
           <ApiWakeNotice />
           {children}
         </Main>
 
         {aside ? (
-          <div className={s.asideCol} inert={mode === "mobile" && open ? true : undefined}>
+          <div className={s.asideCol} inert={hidden}>
             {aside}
           </div>
         ) : null}
       </div>
 
-      <nav className={s.bottom} aria-label={t("bas.titre")} data-shell-bottom="">
+      <nav className={s.bottom} aria-label={t("bas.titre")} data-shell-bottom="" inert={hidden}>
         <SearchAware>
           {(search) => {
             const active = activeFor(search);
+            const onAtlas = pathname === "/";
             return (
               <ul>
                 {BOTTOM_BAR.map((b) => {
                   const label = t(b.labelKey);
-                  const isActive =
-                    "target" in b
-                      ? b.id === "carte"
-                        ? active.section === "atlas"
-                        : active.section === b.id
-                      : b.id === "decider"
-                        ? active.section === "decider"
-                        : false;
-                  if ("target" in b) {
+                  if (!("target" in b)) {
                     return (
                       <li key={b.id}>
-                        <Link
+                        <button
+                          type="button"
                           className={s.bottomBtn}
-                          href={hrefFor(b.target, pathname, search)}
-                          aria-current={isActive ? "page" : undefined}
-                          onClick={(e) => {
-                            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                            if (open) setNav(false);
-                            if (followInPlace(b.target, bus)) e.preventDefault();
-                          }}
+                          aria-expanded={drawer}
+                          aria-controls="shell-drawer"
+                          onClick={(e) => openDrawer(e.currentTarget)}
                           {...t.attrs(b.labelKey)}
                         >
-                          <Icon name={b.icon} />
+                          <Icon name={b.icon} size="lg" />
                           <span>{label}</span>
-                        </Link>
+                        </button>
                       </li>
                     );
                   }
-                  const opensThis = open && focusReq.section === b.opens;
+                  const isActive =
+                    b.id === "carte"
+                      ? active.section === "atlas" && !(onAtlas && map.onglet === "selection")
+                      : b.id === "decider"
+                        ? active.section === "decider" || (onAtlas && map.onglet === "selection")
+                        : active.section === b.id;
+                  const raises = b.id === "decider" || b.id === "assistant";
                   return (
                     <li key={b.id}>
-                      <button
-                        type="button"
+                      <Link
                         className={s.bottomBtn}
-                        aria-expanded={opensThis}
-                        aria-controls="shell-nav-panel"
-                        aria-current={isActive ? "true" : undefined}
+                        href={hrefFor(b.target, pathname, search)}
+                        aria-current={isActive ? "page" : undefined}
                         onClick={(e) => {
-                          if (opensThis) {
-                            setNav(false, { restoreFocus: true });
-                            return;
-                          }
-                          setFocusReq((r) => ({ section: b.opens, key: r.key + 1 }));
-                          setNav(true, { trigger: e.currentTarget });
+                          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                          if (followInPlace(b.target, bus)) e.preventDefault();
+                          if (raises) panelStore.raise("moitie");
                         }}
                         {...t.attrs(b.labelKey)}
                       >
-                        <Icon name={b.icon} />
+                        <Icon name={b.icon} size="lg" />
                         <span>{label}</span>
-                      </button>
+                      </Link>
                     </li>
                   );
                 })}
@@ -462,8 +438,93 @@ export default function AppShell({
         </SearchAware>
       </nav>
 
+      <div className={s.scrim} data-open={drawer || undefined} onClick={() => closeDrawer(false)} aria-hidden="true" />
+      <div
+        ref={drawerRef}
+        id="shell-drawer"
+        className={s.drawer}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("nav.menu")}
+        data-open={drawer || undefined}
+        inert={drawer ? undefined : true}
+      >
+        <div className={s.drawerHead}>
+          <Brand className={s.brand} pathname={pathname} />
+          <IconButton icon="close" label={t("nav.fermer")} title={t("nav.fermer")} onClick={() => closeDrawer()} />
+        </div>
+        <div className={s.drawerBody}>
+          <nav aria-label={t("nav.titre")}>
+            <h2 className={s.drawerTitle}>{t("nav.titre")}</h2>
+            <Suspense fallback={null}>
+              <SideNav expanded optionalTools={optionalTools} onNavigate={() => closeDrawer(false)} bus={bus} />
+            </Suspense>
+          </nav>
+          <section className={s.shortcuts} aria-labelledby="shell-raccourcis">
+            <h2 id="shell-raccourcis">{t("raccourcis.titre")}</h2>
+            <dl>
+              <dt>
+                <kbd>Ctrl</kbd>
+                <kbd>K</kbd>
+              </dt>
+              <dd>{t("raccourcis.commande")}</dd>
+              <dt>
+                <kbd>/</kbd>
+              </dt>
+              <dd>{t("raccourcis.recherche")}</dd>
+              {mapKeys ? (
+                <>
+                  <dt>
+                    <kbd>[</kbd>
+                    <kbd>]</kbd>
+                  </dt>
+                  <dd>{t("raccourcis.annee")}</dd>
+                  <dt>
+                    <kbd>{t("touche.espace")}</kbd>
+                  </dt>
+                  <dd>{t("raccourcis.lecture")}</dd>
+                  <dt>
+                    <kbd>+</kbd>
+                    <kbd>-</kbd>
+                  </dt>
+                  <dd>{t("raccourcis.zoom")}</dd>
+                </>
+              ) : null}
+            </dl>
+          </section>
+          {context ? (
+            <aside className={s.context} aria-label={contextLabel ?? t("contexte.sources")}>
+              {context}
+            </aside>
+          ) : null}
+        </div>
+      </div>
+
+      {palette ? <CommandPalette commands={allCommands} units={commandUnits} onClose={closePalette} /> : null}
+
       {syncMapUrl ? <MapUrlSync bus={bus} /> : null}
     </div>
+  );
+}
+
+/**
+ * Lockup of the brand, a link to the map: one drawing per theme, and the small symbol where the
+ * lockup has no room (CSS shows one). Fixed height, width from the drawing, never distorted.
+ */
+function Brand({ className, pathname, children }: { className: string; pathname: string; children?: ReactNode }) {
+  const t = useT("shell");
+  return (
+    <SearchAware>
+      {(search) => (
+        <Link className={className} href={hrefFor({ path: "/" }, pathname, search)} aria-label={t("marque.accueil")}>
+          <Image className={s.logoLight} src="/brand/logo.svg" alt="" width={107} height={28} unoptimized />
+          <Image className={s.logoDark} src="/brand/logo-dark.svg" alt="" width={107} height={28} unoptimized />
+          <Image className={s.symLight} src="/brand/symbol.svg" alt="" width={28} height={28} unoptimized />
+          <Image className={s.symDark} src="/brand/symbol-dark.svg" alt="" width={28} height={28} unoptimized />
+          {children}
+        </Link>
+      )}
+    </SearchAware>
   );
 }
 

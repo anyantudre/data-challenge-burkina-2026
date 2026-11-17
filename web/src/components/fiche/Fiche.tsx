@@ -1,13 +1,15 @@
 "use client";
 
-// Printable unit fiche (direction B): an A4 sheet on screen, one A4 page in print.
-// Identity, a generated reading sentence, key figures of the latest year (each with its own
-// school year), the 2024/25 forecast slots (filled only from forecast rows or `fiche`),
-// four mini-charts built from the unit's real series, a situation map and the sources.
+// Printable unit fiche: an A4 sheet on screen (light like paper, whatever the theme around it),
+// one A4 page in print, in black and white. Identity with the situation map, a generated reading
+// sentence, key figures of the latest year (each with its own school year), the forecast with its
+// interval laid on the risk bands (filled only from forecast rows or `fiche`), four mini-charts
+// built from the unit's real series and the sources. Beside it: print, black and white preview.
+import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, type Source } from "@/lib/api";
-import { PALETTE } from "@/lib/classify";
+import { FORECAST_PALETTE, RISK_LABELS, RISK_THRESHOLDS, riskIndex, riskIndexOf } from "@/lib/classify";
 import { fmt as fmtBase, fmt1 as fmt1Base, LEVEL_LABEL, LEVEL_LABEL_PLURAL, ordinal, schoolYear } from "@/lib/format";
 import { useLang, useT } from "@/lib/i18n";
 import { indicatorForRole } from "@/lib/indicators";
@@ -15,6 +17,9 @@ import { nfAxis } from "@/lib/series";
 import type { GeoLevel, Indicator, IndicatorValues, Level, SeriesPoint, UnitCard } from "@/lib/types";
 import { rankRanges } from "@/lib/uncertainty";
 import { rankItems, useModelInfo, useProvinceTable } from "@/lib/useProvinceTable";
+import { Icon } from "@/components/shell/icons";
+import { Button, buttonClass } from "@/components/ui/Button";
+import ThemeToggle from "@/components/ui/ThemeToggle";
 import { observedRank } from "./ficheRank";
 import f from "./fiche.module.css";
 
@@ -135,11 +140,11 @@ function niceStep(max: number): number {
 }
 
 /**
- * Second series (boys): a lighter blue of the ramp, solid line with hollow dots; dashes stay for
- * the forecast. 3.2:1 on white. Its label uses the darker step for text contrast.
+ * Second series (boys): a lighter blue of the observed ramp, dashed with hollow dots, so it reads
+ * in grey print too (the forecast keeps the orange-red). Its label uses the darkest step.
  */
-const SECOND = PALETTE[2];
-const SECOND_INK = PALETTE[3];
+const SECOND = "var(--obs-3)";
+const SECOND_INK = "var(--obs-4)";
 
 const axisLabel = (v: number) => (Math.abs(v) >= 1000 ? nfAxis.format(v) : fmt1(v));
 const shortYear = (y: number) => schoolYear(y);
@@ -214,6 +219,10 @@ function MiniChart({
   const label = `${spec.title}, ${spec.series.map((s) => s.name).join(" et ")}, de ${shortYear(years[0])} à ${shortYear(years[n - 1])}`;
 
   const out: ReactNode[] = [];
+  // forecast column, behind everything
+  if (fcPoint) {
+    out.push(<rect key="fcz" className={f.fcZone} x={x(fcPoint.year) - step / 2} y={m.t} width={step} height={ih} />);
+  }
   // grid and y axis
   ticks.forEach((t) => {
     out.push(
@@ -280,7 +289,7 @@ function MiniChart({
         d += `${cmd}${x(p.year).toFixed(1)},${ys(p.value!).toFixed(1)}`;
         prev = p.year;
       }
-      out.push(<path key={`l${s.id}`} className={si === 0 ? f.ln : f.ln2} style={si === 0 ? undefined : { stroke: SECOND } } d={d} />);
+      out.push(<path key={`l${s.id}`} className={si === 0 ? f.ln : f.ln2} style={si === 0 ? undefined : { stroke: SECOND }} d={d} />);
       pts.forEach((p) => {
         const nk = p.note ? noteKey(p) : "";
         const letter = nk && !drawn.has(nk) ? sheetNotes.letter.get(nk) : undefined;
@@ -288,7 +297,7 @@ function MiniChart({
         out.push(
           <g key={`p${s.id}${p.year}`}>
             <circle
-              className={si === 0 ? f.dot : f.dot2}
+              className={si === 0 && !p.note ? f.dot : f.dot2}
               style={si === 0 ? undefined : { stroke: SECOND }}
               cx={x(p.year)}
               cy={ys(p.value!)}
@@ -335,14 +344,21 @@ function MiniChart({
       );
     }
     if (fcPoint && lastObs) {
+      // Forecast fan: from the last observed point to the 80 % interval of the forecast year.
+      const x0 = x(lastObs.year).toFixed(1);
+      const y0 = ys(lastObs.value!).toFixed(1);
+      const x1 = x(fcPoint.year).toFixed(1);
       out.push(
         <g key="fc">
           {fcPoint.lo != null && fcPoint.hi != null && (
-            <g className={f.fcBand}>
-              <line x1={x(fcPoint.year)} x2={x(fcPoint.year)} y1={ys(fcPoint.lo)} y2={ys(fcPoint.hi)} />
-              <line x1={x(fcPoint.year) - 4} x2={x(fcPoint.year) + 4} y1={ys(fcPoint.lo)} y2={ys(fcPoint.lo)} />
-              <line x1={x(fcPoint.year) - 4} x2={x(fcPoint.year) + 4} y1={ys(fcPoint.hi)} y2={ys(fcPoint.hi)} />
-            </g>
+            <>
+              <path className={f.fan} d={`M${x0},${y0}L${x1},${ys(fcPoint.hi).toFixed(1)}L${x1},${ys(fcPoint.lo).toFixed(1)}Z`} />
+              <g className={f.fcBand}>
+                <line x1={x(fcPoint.year)} x2={x(fcPoint.year)} y1={ys(fcPoint.lo)} y2={ys(fcPoint.hi)} />
+                <line x1={x(fcPoint.year) - 4} x2={x(fcPoint.year) + 4} y1={ys(fcPoint.lo)} y2={ys(fcPoint.lo)} />
+                <line x1={x(fcPoint.year) - 4} x2={x(fcPoint.year) + 4} y1={ys(fcPoint.hi)} y2={ys(fcPoint.hi)} />
+              </g>
+            </>
           )}
           <path
             className={f.lnFc}
@@ -373,8 +389,8 @@ function MiniChart({
       <svg className={f.chart} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
         <defs>
           <pattern id={`h${uid}`} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="5" height="5" fill="#ffffff" />
-            <line x1="0" y1="0" x2="0" y2="5" stroke="#c3c8ce" strokeWidth="1.4" />
+            <rect width="5" height="5" fill="var(--nodata-bg)" />
+            <line x1="0" y1="0" x2="0" y2="5" stroke="var(--nodata-line)" strokeWidth="1.4" />
           </pattern>
         </defs>
         {out}
@@ -472,6 +488,15 @@ function SituationMap({ geo, pcode, name }: { geo: GeoLevel; pcode: string; name
 export default function Fiche({ pcode }: { pcode: string }) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [today, setToday] = useState("");
+  // Black and white preview of the printed page; the sheet is revealed from the left (clip-path).
+  const [mono, setMono] = useState(false);
+  const sheetRef = useRef<HTMLElement>(null);
+  const toggleMono = () => {
+    setMono((v) => !v);
+    const el = sheetRef.current;
+    if (el && !window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      el.animate([{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0)" }], { duration: 520, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
+  };
 
   useEffect(() => {
     setToday(new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(new Date()));
@@ -657,6 +682,7 @@ export default function Fiche({ pcode }: { pcode: string }) {
   const demo = state.status === "ok" && state.source === "demo";
   // Back to the atlas on this unit, in the reader's language (the fiche itself stays in French).
   const tc = useT("common");
+  const ts = useT("shell");
   const { lang } = useLang();
   const backQs = new URLSearchParams({ unit: card?.pcode ?? pcode });
   if (lang !== "fr") backQs.set("lang", lang);
@@ -690,14 +716,16 @@ export default function Fiche({ pcode }: { pcode: string }) {
     );
   }
 
+
+  const fc = view?.fc ?? null;
+  const fcIdx = view ? riskIndex(view.riskClass) : -1;
+
   return (
     <div className={f.page}>
       <header className={f.toolbar}>
-        <Link href={backHref} className={f.back} {...tc.attrs("action.retour_carte")}>
-          <svg viewBox="0 0 24 24" aria-hidden="true" className={f.ico}>
-            <path d="M5 12h14M5 12l6 6M5 12l6-6" />
-          </svg>
-          {tc("action.retour_carte")}
+        <Link href={backHref} className={f.brand} aria-label={ts("marque.accueil")}>
+          <Image className={f.logoLight} src="/brand/logo.svg" alt="" width={107} height={28} unoptimized />
+          <Image className={f.logoDark} src="/brand/logo-dark.svg" alt="" width={107} height={28} unoptimized />
         </Link>
         <span className={f.spacer} />
         {demo && (
@@ -705,219 +733,318 @@ export default function Fiche({ pcode }: { pcode: string }) {
             Données de démonstration, sans valeur statistique
           </span>
         )}
-        <button type="button" className={f.print} onClick={() => window.print()} disabled={!card}>
-          <svg viewBox="0 0 24 24" aria-hidden="true" className={f.ico}>
-            <path d="M17 17h2a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h2M17 9V5a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2v4M7 13h10v8H7z" />
-          </svg>
-          Imprimer ou enregistrer en PDF
-        </button>
+        <Link href={backHref} className={buttonClass({ variant: "ghost", className: f.hideSm })} {...tc.attrs("action.retour_carte")}>
+          <Icon name="carte" size="md" />
+          {tc("action.retour_carte")}
+        </Link>
+        <ThemeToggle />
       </header>
 
-      <main lang="fr">
-      <article className={f.sheet} aria-busy={state.status === "loading"} aria-label="Fiche au format A4">
-        {state.status === "loading" && <p className={f.status}>Chargement de la fiche...</p>}
-        {state.status === "error" && (
-          <p className={f.error} role="alert">
-            Fiche indisponible pour {pcode} : {state.message}
-          </p>
-        )}
+      <main lang="fr" className={f.layout}>
+        <article
+          ref={sheetRef}
+          className={`${f.sheet} ${mono ? f.mono : ""}`}
+          aria-busy={state.status === "loading"}
+          aria-label="Fiche au format A4"
+        >
+          {state.status === "loading" && <p className={f.status}>Chargement de la fiche...</p>}
+          {state.status === "error" && (
+            <p className={f.error} role="alert">
+              Fiche indisponible pour {pcode} : {state.message}
+            </p>
+          )}
 
-        {card && view && (
-          <>
-            <div className={f.top}>
-              <span>Atlas du risque de décrochage scolaire</span>
-              <span>
-                Fiche {levelWord}
-                {today ? `, éditée le ${today}` : ""}
-              </span>
-            </div>
-
-            <header className={f.head}>
-              <div>
-                <h1>{card.name}</h1>
-                <dl className={f.meta}>
-                  {region && region.pcode !== card.pcode && (
-                    <div>
-                      <dt>{LEVEL_LABEL[region.level] ?? "Région"}</dt>
-                      <dd>{region.name}</dd>
-                    </div>
-                  )}
-                  <div>
-                    <dt>Code</dt>
-                    <dd>{card.pcode}</dd>
-                  </div>
-                  {former && (
-                    <div>
-                      <dt>Avant 2025</dt>
-                      <dd>{former}</dd>
-                    </div>
-                  )}
-                  {view.estimated && (
-                    <div>
-                      <dt>Valeurs</dt>
-                      <dd>estimées</dd>
-                    </div>
-                  )}
-                </dl>
+          {card && view && (
+            <>
+              <div className={f.top}>
+                <Image className={f.topLogo} src="/brand/logo.svg" alt="Karen-biiga, atlas du risque de décrochage scolaire" width={137} height={36} unoptimized />
+                <span className={f.topMeta}>
+                  Fiche {levelWord}
+                  {today ? `, éditée le ${today}` : ""}
+                </span>
               </div>
-              {state.status === "ok" && state.geo && <SituationMap geo={state.geo} pcode={card.pcode} name={card.name} />}
-            </header>
 
-            {reading && <p className={f.reading}>{reading}</p>}
-
-            {view.cur ? (
-              <section className={f.band} aria-label="Chiffres observés">
-                <div>
-                  <span className={f.k}>Taux d&apos;abandon, {schoolYear(view.cur.year)}</span>
-                  <span className={f.v}>{fmt(view.cur.value, "%")}</span>
-                  <span className={f.d}>CP1 à CM1</span>
-                </div>
-                <div>
-                  <span className={f.k}>Sur un an</span>
-                  <span className={f.v}>
-                    {view.prev?.value != null && view.cur.value != null && !view.prev.note && !view.cur.note
-                      ? points(view.cur.value - view.prev.value)
-                      : "n.d."}
-                  </span>
-                  <span className={f.d}>
-                    {view.prev?.note || view.cur.note
-                      ? "valeur signalée, variation non calculée (voir la note)"
-                      : `par rapport à ${schoolYear(view.cur.year - 1)}`}
-                  </span>
-                </div>
-                <div>
-                  <span className={f.k}>Rang observé</span>
-                  <span className={f.v}>
-                    {view.rank?.rank != null ? (
-                      <>
-                        <Ord n={view.rank.rank} /> <small>sur {view.rank.n}</small>
-                      </>
-                    ) : view.rank ? (
-                      "non classée"
-                    ) : (
-                      "n.d."
+              <header className={f.head}>
+                <div className={f.ident}>
+                  <h1>{card.name}</h1>
+                  <dl className={f.meta}>
+                    {region && region.pcode !== card.pcode && (
+                      <div>
+                        <dt>{LEVEL_LABEL[region.level] ?? "Région"}</dt>
+                        <dd>{region.name}</dd>
+                      </div>
                     )}
-                  </span>
-                  <span className={f.d}>
-                    {view.rank && view.rank.rank == null
-                      ? "valeur signalée (voir la note)"
-                      : `1 = taux le plus élevé${
-                          view.rank && view.rank.flagged > 0
-                            ? `\u00a0; ${view.rank.flagged} ${view.rank.flagged > 1 ? `${levelPlural} signalées non classées` : `${levelWord} signalée non classée`}`
-                            : ""
-                        }`}
-                  </span>
+                    <div>
+                      <dt>Code</dt>
+                      <dd>{card.pcode}</dd>
+                    </div>
+                    {former && (
+                      <div>
+                        <dt>Avant 2025</dt>
+                        <dd>{former}</dd>
+                      </div>
+                    )}
+                    {view.estimated && (
+                      <div>
+                        <dt>Valeurs</dt>
+                        <dd>estimées</dd>
+                      </div>
+                    )}
+                  </dl>
+                  {reading && <p className={f.reading}>{reading}</p>}
                 </div>
-                <div>
-                  <span className={f.k}>Médiane des {levelPlural}</span>
-                  <span className={f.v}>{fmt(view.med, "%")}</span>
-                  <span className={f.d}>
-                    {schoolYear(view.cur.year)}
-                    {view.rank && view.rank.flagged > 0 ? `, ${view.rank.n} classées` : ""}
-                  </span>
-                </div>
-              </section>
-            ) : (
-              <p className={f.reading}>Pas de taux d&apos;abandon publié pour cette unité.</p>
-            )}
+                {state.status === "ok" && state.geo && <SituationMap geo={state.geo} pcode={card.pcode} name={card.name} />}
+              </header>
 
-            {view.fcYear != null && view.fc && (
-              <section className={f.fcSec} aria-label={`Prévision du taux d'abandon, ${schoolYear(view.fcYear)}`}>
-                <div className={f.secHead}>
-                  <h2>Prévision du taux d&apos;abandon, {schoolYear(view.fcYear)}</h2>
-                </div>
-                <div className={f.slots}>
-                  <Slot k={`Taux prévu ${schoolYear(view.fcYear)}`} v={view.fc ? fmt(view.fc.value, "%") : null} />
-                  <Slot
-                    k={"Intervalle de prévision (80\u00a0%)"}
-                    v={
-                      view.fc?.lo != null && view.fc.hi != null
-                        ? view.fc.hi >= 100
-                          ? `plus de ${fmt(view.fc.lo, "%")} (borne écrêtée à 100\u00a0%)`
-                          : `${fmt1(view.fc.lo)} à ${fmt(view.fc.hi, "%")}`
-                        : null
-                    }
-                  />
-                  <Slot
-                    k="Rang prévu"
-                    v={
-                      view.fcRank ? (
+              {view.cur ? (
+                <section className={f.band} aria-label="Chiffres observés">
+                  <div>
+                    <span className={f.k}>Taux d&apos;abandon, {schoolYear(view.cur.year)}</span>
+                    <span className={f.v}>{fmt(view.cur.value, "%")}</span>
+                    <span className={f.d}>CP1 à CM1</span>
+                  </div>
+                  <div>
+                    <span className={f.k}>Sur un an</span>
+                    <span className={f.v}>
+                      {view.prev?.value != null && view.cur.value != null && !view.prev.note && !view.cur.note
+                        ? points(view.cur.value - view.prev.value)
+                        : "n.d."}
+                    </span>
+                    <span className={f.d}>
+                      {view.prev?.note || view.cur.note
+                        ? "valeur signalée, variation non calculée (voir la note)"
+                        : `par rapport à ${schoolYear(view.cur.year - 1)}`}
+                    </span>
+                  </div>
+                  <div>
+                    <span className={f.k}>Rang observé</span>
+                    <span className={f.v}>
+                      {view.rank?.rank != null ? (
                         <>
-                          <Ord n={view.fcRank.rank} /> <small>sur {view.fcRank.n}</small>
-                          {card.level === "province" && <ProbableRank pcode={card.pcode} />}
+                          <Ord n={view.rank.rank} /> <small>sur {view.rank.n}</small>
                         </>
-                      ) : null
-                    }
-                  />
-                  <Slot
-                    k="Classe de risque"
-                    v={view.riskClass ? view.riskClass[0].toLocaleUpperCase("fr-FR") + view.riskClass.slice(1) : null}
-                  />
-                </div>
-                {view.unstable && (
-                  <p className={f.reading}>
-                    <span className="badge-instable">prévision instable</span> la série compte {view.unstable.length} années
-                    signalées ({view.unstable.map((y) => schoolYear(y)).join(", ")})&nbsp;: le rang et la classe se lisent
-                    avec prudence.
-                  </p>
-                )}
-              </section>
-            )}
+                      ) : view.rank ? (
+                        "non classée"
+                      ) : (
+                        "n.d."
+                      )}
+                    </span>
+                    <span className={f.d}>
+                      {view.rank && view.rank.rank == null
+                        ? "valeur signalée (voir la note)"
+                        : `1 = taux le plus élevé${
+                            view.rank && view.rank.flagged > 0
+                              ? ` ; ${view.rank.flagged} ${view.rank.flagged > 1 ? `${levelPlural} signalées non classées` : `${levelWord} signalée non classée`}`
+                              : ""
+                          }`}
+                    </span>
+                  </div>
+                  <div>
+                    <span className={f.k}>Médiane des {levelPlural}</span>
+                    <span className={f.v}>{fmt(view.med, "%")}</span>
+                    <span className={f.d}>
+                      {schoolYear(view.cur.year)}
+                      {view.rank && view.rank.flagged > 0 ? `, ${view.rank.n} classées` : ""}
+                    </span>
+                  </div>
+                </section>
+              ) : (
+                <p className={f.reading}>Pas de taux d&apos;abandon publié pour cette unité.</p>
+              )}
 
-            {view.context.length > 0 && (
-              <section className={f.ctx}>
-                <div className={f.secHead}>
-                  <h2>Contexte</h2>
-                  <span>
-                    {view.whenSet.size > 1
-                      ? "Dernière valeur disponible\u00a0; les indicateurs n'ont pas tous la même dernière année"
-                      : "Dernière valeur disponible"}
-                  </span>
-                </div>
-                <table className={f.ctxTable}>
-                  <tbody>
+              {view.fcYear != null && fc && (
+                <section className={f.fcSec} aria-label={`Prévision du taux d'abandon, ${schoolYear(view.fcYear)}`}>
+                  <div className={f.fcMain}>
+                    <h2>Prévision du taux d&apos;abandon, {schoolYear(view.fcYear)}</h2>
+                    <p className={f.fcLine}>
+                      <span className={f.bigFc}>{fmt(fc.value, "%")}</span>
+                      {view.riskClass && (
+                        <span className={f.risk}>
+                          <i className={f.sw} style={{ background: fcIdx >= 0 ? FORECAST_PALETTE[fcIdx] : undefined }} aria-hidden="true" />
+                          risque {view.riskClass}
+                        </span>
+                      )}
+                      {view.unstable && <span className="badge-instable">prévision instable</span>}
+                    </p>
+                    {fc.lo != null && fc.hi != null && fc.value != null && <Interval lo={fc.lo} v={fc.value} hi={fc.hi} />}
+                    <p className={f.fcText}>
+                      {fc.lo != null && fc.hi != null ? (
+                        <>
+                          Intervalle de prévision à 80&nbsp;%&nbsp;:{" "}
+                          <b>
+                            {fc.hi >= 100
+                              ? `plus de ${fmt(fc.lo, "%")} (borne écrêtée à 100 %)`
+                              : `${fmt1(fc.lo)} à ${fmt(fc.hi, "%")}`}
+                          </b>
+                          , 8 chances sur 10 que le taux réel y tombe. Classes possibles&nbsp;: {possibleClasses(fc.lo, fc.hi)}.
+                        </>
+                      ) : (
+                        "Intervalle de prévision non disponible."
+                      )}{" "}
+                      Rang prévu&nbsp;:{" "}
+                      {view.fcRank ? (
+                        <>
+                          <b>
+                            <Ord n={view.fcRank.rank} /> sur {view.fcRank.n}
+                          </b>
+                          {card.level === "province" && <ProbableRank pcode={card.pcode} />}.
+                        </>
+                      ) : (
+                        "n.d."
+                      )}
+                    </p>
+                    {view.unstable && (
+                      <p className={f.fcText}>
+                        La série compte {view.unstable.length} années signalées (
+                        {view.unstable.map((y) => schoolYear(y)).join(", ")})&nbsp;: le rang et la classe se lisent avec
+                        prudence.
+                      </p>
+                    )}
+                  </div>
+                  {view.cur?.value != null && !view.cur.note && (
+                    <div className={f.fcSide}>
+                      <Pupils n={view.cur.value} />
+                      <p className={f.fcText}>
+                        <b>Environ {Math.round(view.cur.value)} élèves sur 100</b> ont quitté l&apos;école en{" "}
+                        {schoolYear(view.cur.year)} (taux observé).
+                      </p>
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {view.context.length > 0 && (
+                <section className={f.ctx} aria-labelledby="fiche-contexte">
+                  <div className={f.secHead}>
+                    <h2 id="fiche-contexte">Contexte</h2>
+                    <span>
+                      {view.whenSet.size > 1
+                        ? "Dernière valeur disponible ; les indicateurs n'ont pas tous la même dernière année"
+                        : "Dernière valeur disponible"}
+                    </span>
+                  </div>
+                  <dl className={f.ctxGrid}>
                     {view.context.map((r) => (
-                      <tr key={r.id}>
-                        <th scope="row">{r.label}</th>
-                        <td className={f.num}>
-                          {r.value}
-                          {r.estimated ? <abbr title="valeur estimée">*</abbr> : null}
-                        </td>
-                        <td className={f.when}>{r.when}</td>
-                        <td className={f.remark}>{r.remark}</td>
-                      </tr>
+                      <div key={r.id}>
+                        <dt>{r.label}</dt>
+                        <dd>
+                          <span className={f.num}>
+                            {r.value}
+                            {r.estimated ? <abbr title="valeur estimée">*</abbr> : null}
+                          </span>{" "}
+                          <span className={f.when}>{r.when}</span>
+                          {r.remark && <span className={f.remark}>{r.remark}</span>}
+                        </dd>
+                      </div>
                     ))}
-                  </tbody>
-                </table>
-              </section>
-            )}
+                  </dl>
+                </section>
+              )}
 
-            {view.charts.length > 0 && (
-              <section className={f.charts} aria-label="Évolution">
-                {view.charts.map((c) => (
-                  <MiniChart key={c.key} spec={c} years={view.years} fcYear={view.fcYear} sheetNotes={view.notes} />
-                ))}
-              </section>
-            )}
+              {view.charts.length > 0 && (
+                <section className={f.charts} aria-label="Évolution">
+                  {view.charts.map((c) => (
+                    <MiniChart key={c.key} spec={c} years={view.years} fcYear={view.fcYear} sheetNotes={view.notes} />
+                  ))}
+                </section>
+              )}
 
-            <footer className={f.foot}>
-              <p>
-                <b>Sources.</b> {view.sources.join("\u00a0; ")}
-                {view.sources.length ? "\u00a0; " : ""}contours&nbsp;: OCHA HDX, COD-AB v03.
-              </p>
-              <p>
-                <b>Lecture des années.</b> «&nbsp;{schoolYear(view.cur?.year ?? 2023)} » est l&apos;année scolaire pendant
-                laquelle les élèves ont quitté l&apos;école&nbsp;; le taux est publié dans l&apos;annuaire{" "}
-                {schoolYear((view.cur?.year ?? 2023) + 1)}. Méthode détaillée&nbsp;: page «&nbsp;Méthode et
-                sources&nbsp;» de l&apos;atlas.
-                {view.context.some((r) => r.estimated) ? " * Valeur estimée (province issue d'une scission en 2025)." : ""}
-                {demo ? " Données de démonstration, sans valeur statistique." : ""}
-              </p>
-            </footer>
-          </>
-        )}
-      </article>
+              <footer className={f.foot}>
+                <p>
+                  <b>Sources.</b> {view.sources.join(" ; ")}
+                  {view.sources.length ? " ; " : ""}contours&nbsp;: OCHA HDX, COD-AB v03.
+                </p>
+                <p>
+                  <b>Lecture des années.</b> «&nbsp;{schoolYear(view.cur?.year ?? 2023)} » est l&apos;année scolaire pendant
+                  laquelle les élèves ont quitté l&apos;école&nbsp;; le taux est publié dans l&apos;annuaire{" "}
+                  {schoolYear((view.cur?.year ?? 2023) + 1)}. Méthode détaillée&nbsp;: page «&nbsp;Méthode et
+                  sources&nbsp;» de l&apos;atlas.
+                  {view.context.some((r) => r.estimated) ? " * Valeur estimée (province issue d'une scission en 2025)." : ""}
+                  {demo ? " Données de démonstration, sans valeur statistique." : ""}
+                </p>
+              </footer>
+            </>
+          )}
+        </article>
+
+        <aside className={f.aside} aria-label="Actions de la fiche">
+          <div className={f.card}>
+            <h2>Actions</h2>
+            <Button variant="primary" icon="print" onClick={() => window.print()} disabled={!card}>
+              Imprimer ou enregistrer en PDF
+            </Button>
+            <Button icon="report" aria-pressed={mono} onClick={toggleMono} disabled={!card}>
+              Aperçu noir et blanc
+            </Button>
+            <Link href={backHref} className={buttonClass({ variant: "ghost" })} {...tc.attrs("action.retour_carte")}>
+              <Icon name="carte" size="md" />
+              {tc("action.retour_carte")}
+            </Link>
+          </div>
+          <div className={f.card}>
+            <h2>Version imprimée</h2>
+            <ul>
+              <li>A4 portrait, une seule page.</li>
+              <li>Noir et blanc lisible&nbsp;: classes en niveaux de gris, valeurs écrites.</li>
+              <li>Garçons en pointillé, filles en trait plein.</li>
+              <li>Toujours en clair, jamais en mode sombre.</li>
+              <li>Les boutons ne s&apos;impriment pas.</li>
+            </ul>
+          </div>
+        </aside>
       </main>
+    </div>
+  );
+}
+
+/** Class words a forecast interval spans: "modéré à très élevé". */
+function possibleClasses(lo: number, hi: number): string {
+  const a = Math.max(0, riskIndexOf(lo));
+  const b = Math.max(a, riskIndexOf(Math.min(hi, 99.9)));
+  return a === b ? RISK_LABELS[a] : `${RISK_LABELS[a]} à ${RISK_LABELS[b]}`;
+}
+
+/**
+ * The forecast interval laid on the four risk bands (thresholds 5, 10 and 20 %), point for the
+ * forecast. The scale reaches the next multiple of 20 above the upper bound (40 % at least, 100 %
+ * at most); the sentence under it carries the exact values.
+ */
+function Interval({ lo, v, hi }: { lo: number; v: number; hi: number }) {
+  const max = Math.min(100, Math.max(40, Math.ceil(hi / 20) * 20));
+  const p = (x: number) => `${Math.max(0, Math.min(100, (x / max) * 100)).toFixed(2)}%`;
+  const edges = [0, ...RISK_THRESHOLDS, max];
+  const label = `Prévision ${fmt(v, "%")}, intervalle de ${fmt1(lo)} à ${fmt(Math.min(hi, 100), "%")}, sur les classes de risque`;
+  return (
+    <div className={f.ivlWrap}>
+      <div className={f.ivl} role="img" aria-label={label}>
+        <div className={f.bands}>
+          {edges.slice(0, -1).map((a, i) => (
+            <span key={a} style={{ width: `${((edges[i + 1] - a) / max) * 100}%`, background: FORECAST_PALETTE[i] }} />
+          ))}
+        </div>
+        <div className={f.span} style={{ left: p(lo), width: `calc(${p(hi)} - ${p(lo)})` }} />
+        <div className={f.pt} style={{ left: p(v) }} />
+      </div>
+      <div className={f.scale} aria-hidden="true">
+        {[0, ...RISK_THRESHOLDS].map((x) => (
+          <span key={x} style={{ left: p(x) }}>
+            {x}
+          </span>
+        ))}
+        <span style={{ left: "100%" }}>{max}&nbsp;%</span>
+      </div>
+    </div>
+  );
+}
+
+/** One hundred pupils, the observed share of them filled (rounded); the sentence beside says it. */
+function Pupils({ n }: { n: number }) {
+  const k = Math.max(0, Math.min(100, Math.round(n)));
+  return (
+    <div className={f.pupils} aria-hidden="true">
+      {Array.from({ length: 100 }, (_, i) => (
+        <i key={i} className={i < k ? f.on : undefined} style={i < k ? { animationDelay: `${i * 14}ms` } : undefined} />
+      ))}
     </div>
   );
 }
@@ -937,17 +1064,8 @@ function ProbableRank({ pcode }: { pcode: string }) {
   }, [table, model, pcode]);
   if (!range) return null;
   return (
-    <span className={f.slotSub}>
-      probablement entre <Ord n={range.p10} /> et <Ord n={range.p90} />
-    </span>
-  );
-}
-
-function Slot({ k, v }: { k: string; v: ReactNode | null }) {
-  return (
-    <div className={f.slot}>
-      <span className={f.slotK}>{k}</span>
-      <span className={f.slotV}>{v ?? "n.d."}</span>
-    </div>
+    <>
+      , probablement entre <Ord n={range.p10} /> et <Ord n={range.p90} />
+    </>
   );
 }

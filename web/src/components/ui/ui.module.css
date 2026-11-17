@@ -1,0 +1,266 @@
+/* Shared controls: buttons, icon buttons, segmented controls. One radius scale, 44 px targets,
+   motion on transform and opacity only. */
+
+/* ---------- button ---------- */
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: 44px;
+  padding: 0 var(--sp-4);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-2);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  isolation: isolate;
+  transition: transform var(--d-1) var(--ease-out);
+}
+/* Hover: a veil of the ink, faded in (no background-color transition). */
+.btn::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--ink);
+  opacity: 0;
+  transition: opacity var(--d-2) var(--ease-out);
+  pointer-events: none;
+}
+.btn:hover::after {
+  opacity: 0.06;
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+.btn:disabled::after {
+  opacity: 0;
+}
+.btn[aria-busy="true"] {
+  opacity: 1;
+  cursor: progress;
+}
+
+/* Solid fill of the main action and of the pill thumb: the night blue of the logo in light (the
+   observed blue folded into the ink), the ink itself in dark. */
+.primary,
+.thumb {
+  --ink-fill: color-mix(in srgb, var(--obs-4) 46%, var(--ink));
+}
+:global(:root[data-theme="dark"]) .primary,
+:global(:root[data-theme="dark"]) .thumb {
+  --ink-fill: var(--ink);
+}
+
+/* Main action in solid ink, like the thumb of the segments; the accent stays for focus and the
+   active states. */
+.primary {
+  border-color: var(--ink-fill);
+  background: var(--ink-fill);
+  color: var(--on-ink);
+}
+.primary::after {
+  background: var(--on-ink);
+}
+.secondary {
+  border-color: var(--rule-strong);
+}
+.ghost {
+  border-color: transparent;
+  background: transparent;
+  padding: 0 var(--sp-3);
+}
+.danger {
+  border-color: currentColor;
+  background: transparent;
+  color: var(--danger);
+}
+.danger::after {
+  background: var(--danger);
+}
+
+/* Small: 36 px drawn, 44 px to the touch. */
+.sm {
+  min-height: 36px;
+  padding: 0 var(--sp-3);
+  font-size: 14px;
+}
+.sm::before {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+
+/* ---------- icon button ---------- */
+.iconBtn {
+  composes: btn;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-2);
+}
+.iconBtn:hover {
+  color: var(--ink);
+}
+.iconBtn:active {
+  transform: scale(0.94);
+}
+.iconBtn[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.iconBtn.primary {
+  background: var(--ink-fill);
+  color: var(--on-ink);
+}
+
+/* ---------- loading: a ring that turns inside the button ---------- */
+.spinner {
+  flex: none;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+/* Icon button: the ring turns around a smaller icon. */
+.ring {
+  position: absolute;
+  inset: 9px;
+  width: auto;
+  height: auto;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+/* ---------- segmented control: a pill thumb that slides (transform) ---------- */
+.seg {
+  --n: 2;
+  --i: 0;
+  position: relative;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  align-items: center;
+  height: 44px;
+  padding: 3px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  isolation: isolate;
+}
+.thumb {
+  position: absolute;
+  z-index: -1;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / var(--n));
+  border-radius: var(--r-pill);
+  background: var(--ink-fill);
+  transform: translateX(calc(var(--i) * 100%));
+}
+.seg[data-ready] .thumb {
+  transition: transform var(--d-4) var(--spring);
+}
+.seg button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  min-width: 44px;
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* 44 px to the touch */
+.seg button::before {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+.seg button:hover {
+  color: var(--ink);
+}
+.seg button[aria-checked="true"] {
+  color: var(--on-ink);
+}
+.iconOnly button {
+  padding: 0;
+}
+/* Raised variant: a quiet trough, the chosen option on a raised chip; forecast in its hue. */
+.raised {
+  border-color: var(--rule);
+  border-radius: var(--r-2);
+  background: var(--surface-2);
+}
+.raised .thumb {
+  border-radius: 7px;
+  background: var(--surface);
+  box-shadow: var(--shadow-1), 0 0 0 1px var(--rule-strong);
+}
+.raised button {
+  border-radius: 7px;
+  font-weight: 500;
+}
+.raised button[aria-checked="true"] {
+  color: var(--ink);
+}
+.raised button[aria-checked="true"][data-forecast] {
+  color: var(--fc-4);
+}
+@media (prefers-reduced-motion: reduce) {
+  .seg[data-ready] .thumb {
+    transition: none;
+  }
+}
+
+/* ---------- theme button: the new icon turns in (transform and opacity) ---------- */
+.themeBtn svg {
+  animation: themeIn var(--d-4) var(--spring);
+}
+@keyframes themeIn {
+  from {
+    opacity: 0;
+    transform: rotate(-60deg) scale(0.6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .themeBtn svg {
+    animation: none;
+  }
+}

@@ -6,10 +6,10 @@
 // Every figure comes from GET /units/{pcode} or the province table; nothing is computed by a model.
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { CartesianGrid, Line, LineChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { DownloadSimple } from "@phosphor-icons/react";
+import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "@/lib/api";
 import { LIMITS } from "@/lib/agentTypes";
-import { PALETTE } from "@/lib/classify";
 import { fmt, numberFormat, schoolYear } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { latestObserved } from "@/lib/indicators";
@@ -18,6 +18,7 @@ import { chartScale } from "@/lib/series";
 import { rankRanges, type RankRangeResult } from "@/lib/uncertainty";
 import { fmtRate, rankItems, useModelInfo, useProvinceTable, yearLabel } from "@/lib/useProvinceTable";
 import type { UnitCard } from "@/lib/types";
+import { buttonClass, IconButton } from "@/components/ui/Button";
 import AllPupilsNote from "./AllPupilsNote";
 import RankRange from "./RankRange";
 import s from "./decision.module.css";
@@ -36,8 +37,9 @@ const OTHER_INDICATORS = [
   "pop_5_14",
 ] as const;
 
-/** Series colours and markers: blue ramp and ink, told apart by the marker shape too. */
-const COLORS = [PALETTE[4], PALETTE[2], "#3b4148", PALETTE[3]];
+/** Series colours (local tokens of decision.module.css, derived from the two ramps) and markers:
+    told apart by the marker shape too. */
+const COLORS = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)"];
 const SHAPES = ["circle", "square", "triangle", "diamond"] as const;
 type Shape = (typeof SHAPES)[number];
 
@@ -49,9 +51,9 @@ const RISK_KEY: Record<string, string> = {
 };
 
 const nf0 = numberFormat({ maximumFractionDigits: 0 });
-const MUTED = "#5d646c";
-const RULE = "#d6d9dd";
-const RULE_STRONG = "#9aa1a8";
+const MUTED = "var(--muted)";
+const RULE = "var(--rule)";
+const RULE_STRONG = "var(--rule-strong)";
 
 // ---------- unit cards, cached for the session ----------
 
@@ -88,7 +90,7 @@ function useCards(pcodes: readonly string[]): Record<string, CardState> {
 // ---------- markers ----------
 
 function Marker({ shape, x, y, r, color, hollow }: { shape: Shape; x: number; y: number; r: number; color: string; hollow: boolean }) {
-  const fill = hollow ? "#fff" : color;
+  const fill = hollow ? "var(--surface)" : color;
   const common = { fill, stroke: color, strokeWidth: 1.5 };
   if (shape === "square") return <rect x={x - r} y={y - r} width={2 * r} height={2 * r} {...common} />;
   if (shape === "triangle") return <path d={`M${x} ${y - r * 1.2}L${x + r * 1.1} ${y + r * 0.8}L${x - r * 1.1} ${y + r * 0.8}Z`} {...common} />;
@@ -336,16 +338,11 @@ export default function Comparator({ bus = mapBus, hideTitle, suggestions = [] }
                     ) : null}
                   </span>
                 </span>
-                <button
-                  type="button"
-                  className={s.iconButton}
-                  aria-label={t("panier.retirer", { nom: name(p) })}
+                <IconButton
+                  icon="close"
+                  label={t("panier.retirer", { nom: name(p) })}
                   onClick={() => bus.apply({ type: "remove_from_basket", pcode: p })}
-                >
-                  <svg className={s.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <path d="M6 6l12 12M18 6L6 18" />
-                  </svg>
-                </button>
+                />
               </li>
             );
           })}
@@ -357,7 +354,7 @@ export default function Comparator({ bus = mapBus, hideTitle, suggestions = [] }
         <div className={s.actions}>
           <button
             type="button"
-            className={s.button}
+            className={buttonClass({ size: "sm", className: s.wrapButton })}
             onClick={() => bus.apply({ type: "add_to_basket", pcodes: suggestions.map((u) => u.pcode) })}
           >
             {t("panier.ajout_rapide", { noms: suggestions.map((u) => u.name).join(", ") })}
@@ -434,6 +431,9 @@ export default function Comparator({ bus = mapBus, hideTitle, suggestions = [] }
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={rows} margin={{ top: 10, right: 10, bottom: 0, left: 0 }}>
                   <CartesianGrid stroke={RULE} vertical={false} />
+                  {fy != null && fy > lastObs && forecasts.some(Boolean) && (
+                    <ReferenceArea x1={fy - 0.5} x2={fy + 0.5} fill="var(--fc-1)" fillOpacity={0.55} stroke="none" ifOverflow="hidden" />
+                  )}
                   <XAxis
                     dataKey="year"
                     type="number"
@@ -509,8 +509,22 @@ export default function Comparator({ bus = mapBus, hideTitle, suggestions = [] }
                     forecasts.map((f, i) => {
                       if (!f || f.value == null) return null;
                       const x = fy + (i - (zoneCards.length - 1) / 2) * 0.14;
+                      // Dashed link from the last observed point, when it is the year before.
+                      const last = fy === lastObs + 1 ? rows[rows.length - 1]?.[`v${i}`] : null;
                       return (
                         <g key={`fc${i}`}>
+                          {typeof last === "number" && (
+                            <ReferenceLine
+                              segment={[
+                                { x: lastObs, y: last },
+                                { x, y: f.value },
+                              ]}
+                              stroke={COLORS[i]}
+                              strokeWidth={1.5}
+                              strokeDasharray="4 3"
+                              ifOverflow="hidden"
+                            />
+                          )}
                           {f.lo != null && f.hi != null && (
                             <ReferenceLine
                               segment={[
@@ -656,11 +670,12 @@ export default function Comparator({ bus = mapBus, hideTitle, suggestions = [] }
       {basket.length > 0 && (
         <div className={s.actions}>
           {zoneCards.length >= 1 && (
-            <button type="button" className={s.button} onClick={exportCsv}>
+            <button type="button" className={buttonClass({ size: "sm" })} onClick={exportCsv}>
+              <DownloadSimple size={16} aria-hidden="true" />
               {t("panier.csv")}
             </button>
           )}
-          <button type="button" className={s.buttonQuiet} onClick={() => bus.apply({ type: "clear", cible: "basket" })}>
+          <button type="button" className={buttonClass({ variant: "ghost", size: "sm" })} onClick={() => bus.apply({ type: "clear", cible: "basket" })}>
             {t("panier.vider")}
           </button>
         </div>

@@ -6,10 +6,16 @@
 // - Other indicators: quantiles over the OBSERVED values of every year at a given level, so colours
 //   mean the same thing from one year to the next (forecasts never move them).
 
-// Sequential single-hue blue, light to dark (5 classes).
-export const PALETTE = ["#dbe5ef", "#a9c0d8", "#6f94ba", "#3f6d99", "#1f4466"];
-/** Four risk classes on the same ramp (the middle step is dropped so neighbours stay distinct). */
-export const RISK_PALETTE = [PALETTE[0], PALETTE[1], PALETTE[3], PALETTE[4]];
+// Palette P3 (tokens of globals.css, so the map follows the theme): the hue says the nature of
+// the figure, blue for observed values, orange-red for the forecast; the lightness says the class.
+/** Observed ramp, light to dark (four steps). */
+export const OBSERVED_PALETTE = ["var(--obs-1)", "var(--obs-2)", "var(--obs-3)", "var(--obs-4)"];
+/** Forecast ramp, light to dark (four steps): the forecast year and its risk classes. */
+export const FORECAST_PALETTE = ["var(--fc-1)", "var(--fc-2)", "var(--fc-3)", "var(--fc-4)"];
+/** Five quantile classes of the other indicators: the observed ramp with its midpoint. */
+export const PALETTE = ["var(--obs-1)", "var(--obs-2)", "var(--obs-mid)", "var(--obs-3)", "var(--obs-4)"];
+/** Four risk classes of an observed year. */
+export const RISK_PALETTE = OBSERVED_PALETTE;
 /** Lower bounds of the classes modéré, élevé, très élevé (dropout rate, %). */
 export const RISK_THRESHOLDS = [5, 10, 20];
 /** Keys of the risk classes, in order (labels in the i18n catalogue, common:risque.*). */
@@ -20,10 +26,9 @@ export const NO_DATA_FILL = "url(#nodata-hatch)";
 /** Value carrying a note (clipped to 0, exceptional), hatched unless the reader asks to see it. */
 export const FLAGGED_FILL = "url(#flagged-hatch)";
 /** Unit the active filter cannot evaluate (missing or flagged value): flat tint, dotted ink outline. */
-export const UNEVALUABLE_FILL = "#f4f6f8";
+export const UNEVALUABLE_FILL = "var(--surface-2)";
 /** Values not arrived yet: flat tint, no hatch (never « no data » while loading). */
-export const PENDING_FILL = "#f4f6f8";
-export const NO_DATA_SWATCH = "#ececec";
+export const PENDING_FILL = "var(--surface-2)";
 
 export interface Classes {
   breaks: number[]; // inner thresholds, length palette.length - 1
@@ -54,13 +59,13 @@ export function quantileClasses(values: number[], k = PALETTE.length): Classes |
 }
 
 /** The four risk classes of a dropout rate. `values` only set min and max. */
-export function riskClasses(values: number[] = []): Classes {
+export function riskClasses(values: number[] = [], palette: string[] = RISK_PALETTE): Classes {
   const xs = values.filter((v) => Number.isFinite(v));
   return {
     breaks: [...RISK_THRESHOLDS],
     min: xs.length ? Math.min(...xs) : 0,
     max: xs.length ? Math.max(...xs) : RISK_THRESHOLDS[RISK_THRESHOLDS.length - 1],
-    palette: RISK_PALETTE,
+    palette,
     kind: "risk",
   };
 }

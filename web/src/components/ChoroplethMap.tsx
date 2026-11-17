@@ -7,12 +7,17 @@
 // parent boundaries (regions over provinces, provinces over communes), highlight (assistant and tools,
 // hover, selection), labels (selected unit, highlighted units, top of the ranking).
 // Every unit is focusable (Tab), Enter or Space selects it, Shift adds it to the comparison basket.
+// Around the map, a frame (double rule, graticule, graduations in the margin, scale bar) and three
+// rounded tools (zoom in, zoom out, fit). On a year change the map « se relève »: outlines traced
+// north to south, then the classes of the new year laid from the weakest to the strongest, labels
+// last (reduced motion: the new year at once).
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { GeoJSON, MapContainer, Pane, useMap, ZoomControl } from "react-leaflet";
+import { GeoJSON, MapContainer, Pane, useMap } from "react-leaflet";
+import { CornersOut, Minus, Plus } from "@phosphor-icons/react";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import L from "leaflet";
 import { api } from "@/lib/api";
-import { colorFor, FLAGGED_FILL, isRiskIndicator, NO_DATA_FILL, PENDING_FILL, RISK_LABELS, riskOfRow, UNEVALUABLE_FILL, type Classes } from "@/lib/classify";
+import { classOf, colorFor, FLAGGED_FILL, isRiskIndicator, NO_DATA_FILL, PENDING_FILL, RISK_LABELS, riskOfRow, UNEVALUABLE_FILL, type Classes } from "@/lib/classify";
 import { fmt, schoolYear } from "@/lib/format";
 import { useT, type Translator } from "@/lib/i18n";
 import { fitCountry, scanRasterize, shapeFrom, type FitShape, type Rasterize, type Rect as FitRect } from "@/lib/mapFit";
@@ -61,12 +66,25 @@ export interface ChoroplethMapProps {
   pending?: boolean;
   /** Units of the comparison basket (said in the accessible name of each unit). */
   basket?: readonly string[];
+  /** Zoom factor against the automatic framing (1 while the map keeps it), after each zoom. */
+  onZoom?: (factor: number) => void;
+  /** Sources of the drawing, set on the plate beside the scale bar. */
+  attribution?: string;
 }
 
 type UnitFeature = Feature<Geometry, UnitProperties>;
 
-const INK = "#16191d";
-const INK_2 = "#3b4148";
+// Colours are tokens of globals.css (palette P3), so the map follows the theme.
+const INK = "var(--map-select)";
+const INK_2 = "var(--ink-2)";
+const GROUND = "var(--map-bg)";
+const OUTLINE = "var(--map-stroke)";
+/** Assistant and tool highlights: the interaction accent, blue and orange staying for the data. */
+const ACCENT = "var(--accent)";
+const SVG_NS = "http://www.w3.org/2000/svg";
+const EASE = "cubic-bezier(0.16, 1, 0.3, 1)";
+
+const reduceMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Parent boundaries drawn over a level: regions over provinces, provinces over communes. */
 const PARENT: Partial<Record<Level, { level: Level; weight: number }>> = {
@@ -147,15 +165,16 @@ function rectIn(el: Element, box: DOMRect): FitRect | null {
   return { x0: r.left - box.left, y0: r.top - box.top, x1: r.right - box.left, y1: r.bottom - box.top };
 }
 
-/** Width of a permanent label (font of .label and .labelSel). */
+/** Width of a permanent label (font of .label and .labelSel), its value included. */
 let labelCtx: CanvasRenderingContext2D | null | undefined;
 function labelWidth(text: string, sel: boolean): number {
   if (labelCtx === undefined) labelCtx = typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : null;
   if (labelCtx) {
-    labelCtx.font = `${sel ? 700 : 600} ${sel ? 14 : 13}px "Source Sans 3", Arial, sans-serif`;
+    const family = getComputedStyle(document.documentElement).getPropertyValue("--font-text") || "Arial, sans-serif";
+    labelCtx.font = `${sel ? 700 : 600} ${sel ? 13 : 12}px ${family}`;
     return labelCtx.measureText(text).width + 10;
   }
-  return text.length * 7.5 + 10;
+  return text.length * 7 + 10;
 }
 
 function esc(v: string): string {
@@ -169,8 +188,8 @@ function esc(v: string): string {
 const DIMMED_ID = "dimmed-dots";
 const DIMMED_FILL = `url(#${DIMMED_ID})`;
 const PATTERNS: { id: string; stroke: string; bg: string; angle: number; cross?: boolean }[] = [
-  { id: "nodata-hatch", stroke: "#c3c8ce", bg: "#ffffff", angle: 45 },
-  { id: "flagged-hatch", stroke: "#5d646c", bg: "#f4f6f8", angle: 45, cross: true },
+  { id: "nodata-hatch", stroke: "var(--nodata-line)", bg: "var(--nodata-bg)", angle: 45 },
+  { id: "flagged-hatch", stroke: "var(--flag-line)", bg: "var(--flag-bg)", angle: 45, cross: true },
 ];
 
 function ensurePatterns(map: L.Map) {
@@ -220,12 +239,12 @@ function ensurePatterns(map: L.Map) {
     const bg = document.createElementNS(ns, "rect");
     bg.setAttribute("width", "6");
     bg.setAttribute("height", "6");
-    bg.setAttribute("fill", "#faf8f5");
+    bg.setAttribute("fill", "var(--dim-bg)");
     const dot = document.createElementNS(ns, "circle");
     dot.setAttribute("cx", "3");
     dot.setAttribute("cy", "3");
     dot.setAttribute("r", "0.9");
-    dot.setAttribute("fill", "#9c958a");
+    dot.setAttribute("fill", "var(--dim-dot)");
     pattern.append(bg, dot);
     defs.appendChild(pattern);
   }
@@ -238,7 +257,7 @@ function ensurePatterns(map: L.Map) {
     pattern.setAttribute("width", "8");
     pattern.setAttribute("height", "8");
     pattern.setAttribute("patternTransform", "rotate(-45)");
-    for (const [x, stroke, w] of [["0", INK, "1.4"], ["2", "#ffffff", "1"]] as const) {
+    for (const [x, stroke, w] of [["0", INK, "1.4"], ["2", GROUND, "1"]] as const) {
       const line = document.createElementNS(ns, "line");
       line.setAttribute("x1", x);
       line.setAttribute("y1", "0");
@@ -309,10 +328,198 @@ function tipHtml(p: UnitProperties, props: ChoroplethMapProps, t: Translator, tc
   return h.join("");
 }
 
+/** Highlight of the assistant and the tools: accent glow, ground halo, accent line drawn in. */
+const HL_GLOW: L.PathOptions = { color: ACCENT, weight: 12, opacity: 0.18, fill: false };
+const HL_HALO: L.PathOptions = { color: GROUND, weight: 6, fill: false };
+const HL_LINE: L.PathOptions = { color: ACCENT, weight: 2.6, fill: false, className: s.hlLine };
+
 /** Dashed outlines, parent boundaries: non-interactive overlays above the fills. */
 const Overlay = memo(function Overlay({ data, style }: { data: FeatureCollection | Feature; style: L.PathOptions }) {
   return <GeoJSON data={data} style={() => style} interactive={false} />;
 });
+
+/** Graticule steps (degrees) and scale bar lengths (km) the frame chooses from. */
+const GRAT_STEPS = [0.25, 0.5, 1, 2, 5];
+const SCALE_KM = [5, 10, 20, 25, 50, 100, 200, 250, 500];
+
+/** « 2,5° O », « 0° », « 12° N ». */
+function degree(v: number, pos: string, neg: string): string {
+  const r = Math.round(v * 100) / 100;
+  if (r === 0) return "0°";
+  return `${String(Math.abs(r)).replace(".", ",")}° ${r < 0 ? neg : pos}`;
+}
+
+interface Tick {
+  key: string;
+  at: number;
+  label: string;
+  shown: boolean;
+}
+
+/**
+ * Frame of the map: graticule under the units, double rule and graduations in the margin above
+ * them (a graduation covered by a panel laid over the map is left out), scale bar that follows the
+ * zoom, and the three rounded tools (zoom in, zoom out, fit). Redrawn on the map's own events.
+ */
+function Frame({ forecast, onFit, attribution }: { forecast: boolean; onFit: () => void; attribution?: string }) {
+  const t = useT("atlas");
+  const map = useMap();
+  const toolsRef = useRef<HTMLDivElement | null>(null);
+  const [, redraw] = useState(0);
+  const [moving, setMoving] = useState(false);
+  useEffect(() => {
+    const bump = () => redraw((n) => n + 1);
+    const start = () => setMoving(true);
+    const end = () => {
+      setMoving(false);
+      bump();
+    };
+    map.on("move resize viewreset", bump);
+    map.on("zoomanim", start);
+    map.on("zoomend", end);
+    bump();
+    return () => {
+      map.off("move resize viewreset", bump);
+      map.off("zoomanim", start);
+      map.off("zoomend", end);
+    };
+  }, [map]);
+  useEffect(() => {
+    const el = toolsRef.current;
+    if (!el) return;
+    L.DomEvent.disableClickPropagation(el);
+    L.DomEvent.disableScrollPropagation(el);
+  }, []);
+  useEffect(() => {
+    map.getContainer().classList.toggle(s.forecast, forecast);
+  }, [map, forecast]);
+
+  const size = map.getSize();
+  const W = size.x;
+  const H = size.y;
+  if (W < 40 || H < 40) return null;
+
+  // Panels laid over the map (legend, tools): no graduation label under them.
+  const box = map.getContainer().getBoundingClientRect();
+  const panels = [...(map.getContainer().parentElement?.querySelectorAll("[data-map-avoid], [data-map-tools]") ?? [])]
+    .map((el) => rectIn(el, box))
+    .filter((r): r is FitRect => !!r);
+  const free = (r: FitRect) => !panels.some((b) => r.x0 < b.x1 + 2 && b.x0 - 2 < r.x1 && r.y0 < b.y1 + 2 && b.y0 - 2 < r.y1);
+
+  const nw = map.containerPointToLatLng([0, 0]);
+  const se = map.containerPointToLatLng([W, H]);
+  const pxPerDeg = W / Math.max(1e-6, se.lng - nw.lng);
+  const step = GRAT_STEPS.find((g) => g * pxPerDeg >= 48) ?? GRAT_STEPS[GRAT_STEPS.length - 1];
+  const mid = map.containerPointToLatLng([W / 2, H / 2]);
+  const ew = [t("carte.est"), t("carte.ouest")];
+  const ns = [t("carte.nord"), t("carte.sud")];
+  const lons: Tick[] = [];
+  for (let v = Math.ceil(nw.lng / step) * step; v <= se.lng; v += step) {
+    const x = map.latLngToContainerPoint([mid.lat, v]).x;
+    if (x < 22 || x > W - 22) continue;
+    const label = degree(v, ew[0], ew[1]);
+    lons.push({ key: `x${v}`, at: x, label, shown: x < W - 50 && free({ x0: x + 2, y0: 8, x1: x + 6 + label.length * 6, y1: 22 }) });
+  }
+  const lats: Tick[] = [];
+  for (let v = Math.ceil(se.lat / step) * step; v <= nw.lat; v += step) {
+    const y = map.latLngToContainerPoint([v, mid.lng]).y;
+    if (y < 22 || y > H - 22) continue;
+    const label = degree(v, ns[0], ns[1]);
+    lats.push({ key: `y${v}`, at: y, label, shown: y > 30 && W > 520 && free({ x0: W - 12 - label.length * 6, y0: y - 14, x1: W - 8, y1: y }) });
+  }
+
+  // Scale bar: the longest round length that fits in 110 px at the centre of the map.
+  const a = map.containerPointToLatLng([0, H / 2]);
+  const b = map.containerPointToLatLng([100, H / 2]);
+  const mPerPx = map.distance(a, b) / 100;
+  const km = mPerPx > 0 ? (SCALE_KM.filter((d) => (d * 1000) / mPerPx <= 110).pop() ?? SCALE_KM[0]) : null;
+  const zoom = map.getZoom();
+  const animate = !reduceMotion();
+
+  return (
+    <>
+      <svg className={s.grat} width={W} height={H} aria-hidden="true" focusable="false">
+        {lons.map((l) => (
+          <line key={l.key} x1={l.at} y1={0} x2={l.at} y2={H} />
+        ))}
+        {lats.map((l) => (
+          <line key={l.key} x1={0} y1={l.at} x2={W} y2={l.at} />
+        ))}
+      </svg>
+      <svg className={`${s.frame} ${moving ? s.moving : ""}`} width={W} height={H} aria-hidden="true" focusable="false">
+        <rect className={s.rule2} x={6.5} y={6.5} width={W - 13} height={H - 13} />
+        <g className={s.ticks}>
+          {lons.map((l) => (
+            <g key={l.key}>
+              <line x1={l.at} y1={0} x2={l.at} y2={6} />
+              <line x1={l.at} y1={H - 6} x2={l.at} y2={H} />
+              {l.shown && (
+                <text x={l.at + 3} y={19}>
+                  {l.label}
+                </text>
+              )}
+            </g>
+          ))}
+          {lats.map((l) => (
+            <g key={l.key}>
+              <line x1={0} y1={l.at} x2={6} y2={l.at} />
+              <line x1={W - 6} y1={l.at} x2={W} y2={l.at} />
+              {l.shown && (
+                <text x={W - 11} y={l.at - 3} textAnchor="end">
+                  {l.label}
+                </text>
+              )}
+            </g>
+          ))}
+        </g>
+      </svg>
+      <div className={s.plateFoot}>
+        {km != null && (
+          <div className={s.scale} role="img" aria-label={t("carte.echelle", { km })}>
+            <span className={s.scaleBar} style={{ width: Math.round((km * 1000) / mPerPx) }}>
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+            <span className={s.scaleLab} aria-hidden="true">
+              <span>0</span>
+              <span>{`${km} km`}</span>
+            </span>
+          </div>
+        )}
+        {attribution && <p className={s.attribution}>{attribution}</p>}
+      </div>
+      <div className={s.tools} ref={toolsRef} data-map-tools="">
+        <button
+          type="button"
+          className={`${s.tool} ${s.zoomOnly}`}
+          aria-label={t("carte.zoom_avant")}
+          title={t("carte.zoom_avant")}
+          aria-keyshortcuts="+"
+          disabled={zoom >= map.getMaxZoom()}
+          onClick={() => map.zoomIn(undefined, { animate })}
+        >
+          <Plus />
+        </button>
+        <button
+          type="button"
+          className={`${s.tool} ${s.zoomOnly}`}
+          aria-label={t("carte.zoom_arriere")}
+          title={t("carte.zoom_arriere")}
+          aria-keyshortcuts="-"
+          disabled={zoom <= map.getMinZoom()}
+          onClick={() => map.zoomOut(undefined, { animate })}
+        >
+          <Minus />
+        </button>
+        <button type="button" className={s.tool} aria-label={t("carte.recadrer")} title={t("carte.recadrer")} onClick={onFit}>
+          <CornersOut />
+        </button>
+      </div>
+    </>
+  );
+}
 
 function Layer(props: ChoroplethMapProps) {
   const t = useT("atlas");
@@ -344,7 +551,7 @@ function Layer(props: ChoroplethMapProps) {
     const p = live.current.props;
     const row = p.valueByPcode.get(pcode);
     const thin = p.level === "commune" ? 0.4 : 0.7;
-    if (p.pending) return { fillColor: PENDING_FILL, fillOpacity: 1, color: "#ffffff", weight: thin, opacity: 1, dashArray: undefined };
+    if (p.pending) return { fillColor: PENDING_FILL, fillOpacity: 1, color: OUTLINE, weight: thin, opacity: 1, dashArray: undefined };
     const fill = colorFor(row?.value, p.classes);
     const flagged = !p.showFlagged && row?.kind === "observed" && !!row.note && fill != null;
     const uneval = !!p.unevaluable?.has(pcode);
@@ -353,7 +560,7 @@ function Layer(props: ChoroplethMapProps) {
     return {
       fillColor,
       fillOpacity: 1,
-      color: uneval ? INK : fill && !flagged && !dim ? "#ffffff" : "#c3c8ce",
+      color: uneval ? INK : OUTLINE,
       weight: uneval ? 1.2 : thin,
       dashArray: uneval ? "1 3" : undefined,
       opacity: 1,
@@ -434,6 +641,91 @@ function Layer(props: ChoroplethMapProps) {
       }
     });
   };
+  // ---- « la carte se relève » on a year change ----
+  // Declared before the restyle below: in the same commit it copies the fills still shown (old
+  // year) into a layer laid over the units, traces the outlines north to south, then fades that
+  // copy out class by class (weakest first) to uncover the new year; labels come last.
+  const shown = useRef<{ year: number | null; ind: string | null; level: Level; geo: GeoLevel | null } | null>(null);
+  useEffect(() => {
+    const prev = shown.current;
+    const p = live.current.props;
+    shown.current = { year: p.year, ind: p.indicator?.id ?? null, level: p.level, geo: p.geo };
+    if (!prev || prev.year == null || p.year == null || prev.year === p.year) return;
+    if (prev.ind !== (p.indicator?.id ?? null) || prev.level !== p.level || prev.geo !== p.geo || p.pending || reduceMotion()) return;
+    const layer = layerRef.current;
+    if (!layer) return;
+    const units: { el: SVGPathElement; pcode: string }[] = [];
+    layer.eachLayer((l) => {
+      const path = l as L.Path & { feature?: UnitFeature };
+      const el = path.getElement() as SVGPathElement | undefined;
+      const pcode = path.feature?.properties.pcode;
+      if (el?.getAttribute("d") && pcode) units.push({ el, pcode });
+    });
+    const root = units[0]?.el.parentNode;
+    if (!root || typeof units[0].el.animate !== "function") return;
+    // Order of the new year: no data, flagged, then the classes from the weakest.
+    const rank = (pcode: string) => {
+      const row = p.valueByPcode.get(pcode);
+      if (row?.value == null) return 0;
+      if (!p.showFlagged && row.kind === "observed" && row.note) return 1;
+      return p.classes ? 2 + classOf(row.value, p.classes) : 2;
+    };
+    const boxes = units.map((u) => u.el.getBBox());
+    const top = Math.min(...boxes.map((b) => b.y));
+    const height = Math.max(1, Math.max(...boxes.map((b) => b.y + b.height)) - top);
+    const ghost = document.createElementNS(SVG_NS, "g");
+    const traces = document.createElementNS(SVG_NS, "g");
+    for (const g of [ghost, traces]) {
+      g.setAttribute("aria-hidden", "true");
+      g.style.pointerEvents = "none";
+    }
+    const thin = p.level === "commune" ? "0.4" : "0.7";
+    let end = 0;
+    units.forEach(({ el, pcode }, i) => {
+      const d = el.getAttribute("d")!;
+      const old = document.createElementNS(SVG_NS, "path");
+      old.setAttribute("d", d);
+      for (const a of ["fill", "fill-opacity", "fill-rule"]) {
+        const v = el.getAttribute(a);
+        if (v) old.setAttribute(a, v);
+      }
+      ghost.appendChild(old);
+      const delay = 300 + rank(pcode) * 85;
+      end = Math.max(end, delay + 240);
+      old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, delay, easing: EASE, fill: "forwards" });
+      const trace = document.createElementNS(SVG_NS, "path");
+      trace.setAttribute("d", d);
+      trace.setAttribute("fill", "none");
+      trace.setAttribute("stroke", OUTLINE);
+      trace.setAttribute("stroke-width", thin);
+      trace.setAttribute("stroke-linejoin", "round");
+      trace.setAttribute("pathLength", "1");
+      traces.appendChild(trace);
+      const b = boxes[i];
+      trace.animate(
+        [
+          { strokeDasharray: "1 1", strokeDashoffset: 1 },
+          { strokeDasharray: "1 1", strokeDashoffset: 0 },
+        ],
+        { duration: 420, delay: ((b.y + b.height / 2 - top) / height) * 260, easing: "ease-in-out", fill: "backwards" },
+      );
+    });
+    root.append(ghost, traces);
+    map.getPane("labels")?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: end - 200, easing: EASE, fill: "backwards" });
+    const done = () => {
+      ghost.remove();
+      traces.remove();
+    };
+    const timer = window.setTimeout(done, end + 40);
+    // A zoom redraws the units: the copy would no longer match them.
+    map.once("zoomstart", done);
+    return () => {
+      window.clearTimeout(timer);
+      map.off("zoomstart", done);
+      done();
+    };
+  }, [props.year]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Recolour on any data change, without remounting geometry.
   useEffect(restyle, [valueByPcode, classes, level, map, dimmed, unevaluable, showFlagged, selected, props.indicator, props.year, props.pending, props.basket, t]);
 
@@ -500,6 +792,8 @@ function Layer(props: ChoroplethMapProps) {
   }, [fitKey, byPcode]); // eslint-disable-line react-hooks/exhaustive-deps
   const autoFit = useRef(true);
   const fitting = useRef(false);
+  /** Fit button: back to the automatic framing (the country, or the highlighted units). */
+  const refit = useRef<() => void>(() => {});
   useEffect(() => {
     const el = map.getContainer();
     // Elements laid over the map that the country must not pass under: the legend (marked
@@ -536,7 +830,7 @@ function Layer(props: ChoroplethMapProps) {
           return r;
         })
         .filter((r): r is FitRect => !!r && r.x1 > 0 && r.x0 < W && r.y1 > 0 && r.y0 < H);
-      const zoomEl = el.querySelector(".leaflet-control-zoom");
+      const zoomEl = el.querySelector("[data-map-tools]");
       const soft = zoomEl ? [rectIn(zoomEl, box)].filter((r): r is FitRect => !!r) : [];
       covered.current = hard;
       if (!autoFit.current || !bounds || !shape || W === 0 || H === 0) return;
@@ -586,6 +880,10 @@ function Layer(props: ChoroplethMapProps) {
     };
     autoFit.current = true;
     fit(true);
+    refit.current = () => {
+      autoFit.current = true;
+      fit();
+    };
     const ro = new ResizeObserver(schedule);
     ro.observe(el);
     for (const a of avoidEls()) ro.observe(a);
@@ -609,7 +907,20 @@ function Layer(props: ChoroplethMapProps) {
     };
   }, [map, bounds, shape, focus]);
 
-  const reduceMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Zoom factor for the status bar: the automatic framing is the reference (1), a zoom by the
+  // reader is read against it until the map is framed again.
+  const baseZoom = useRef<number | null>(null);
+  useEffect(() => {
+    const report = () => {
+      const z = map.getZoom();
+      if (autoFit.current || baseZoom.current == null) baseZoom.current = z;
+      live.current.props.onZoom?.(2 ** (z - baseZoom.current));
+    };
+    map.on("zoomend", report);
+    return () => {
+      map.off("zoomend", report);
+    };
+  }, [map]);
 
   // Pan to the selected unit when it is not visible (zoomed in, selection from the list).
   useEffect(() => {
@@ -715,6 +1026,24 @@ function Layer(props: ChoroplethMapProps) {
     return feats.length ? { type: "FeatureCollection", features: feats } : null;
   }, [hlKey, byPcode]);
 
+  // The highlight line is drawn in, unit after unit (reduced motion: shown at once).
+  useEffect(() => {
+    if (!hlKey || reduceMotion()) return;
+    const lines = map.getPane("highlight")?.querySelectorAll<SVGPathElement>(`path.${s.hlLine}`) ?? [];
+    lines.forEach((el, i) => {
+      if (typeof el.animate !== "function") return;
+      el.setAttribute("pathLength", "1");
+      const a = el.animate(
+        [
+          { strokeDasharray: "1 1", strokeDashoffset: 1 },
+          { strokeDasharray: "1 1", strokeDashoffset: 0 },
+        ],
+        { duration: 700, delay: Math.min(i, 8) * 90, easing: EASE, fill: "backwards" },
+      );
+      a.onfinish = () => el.removeAttribute("pathLength");
+    });
+  }, [hlKey, map]);
+
   // ---- permanent labels (selected, highlighted, top of the ranking) ----
   // Labels are placed in order of priority; one that would overlap a placed label is left out,
   // and every label stays inside the map box. Below 600 px of map only the first is drawn.
@@ -738,7 +1067,11 @@ function Layer(props: ChoroplethMapProps) {
       } catch {
         center = L.geoJSON(f).getBounds().getCenter();
       }
-      return { pcode, name: f.properties.name, center };
+      // The value shown next to the name, never a flagged value the map hatches.
+      const row = live.current.props.valueByPcode.get(pcode);
+      const hidden = !live.current.props.showFlagged && row?.kind === "observed" && !!row.note;
+      const value = row?.value != null && !hidden ? fmt(row.value, live.current.props.indicator?.unit) : "";
+      return { pcode, name: f.properties.name, value, center };
     });
     const draw = () => {
       group.clearLayers();
@@ -749,7 +1082,7 @@ function Layer(props: ChoroplethMapProps) {
       for (const it of items) {
         if (placed.length >= max && it.pcode !== selected) continue;
         const sel = it.pcode === selected;
-        const w = labelWidth(it.name, sel);
+        const w = labelWidth(it.value ? `${it.name} ${it.value}` : it.name, sel);
         const h = sel ? 22 : 20;
         const pt = map.latLngToContainerPoint(it.center);
         // Inside the box with a margin: shift the label back from the edges.
@@ -766,7 +1099,7 @@ function Layer(props: ChoroplethMapProps) {
           keyboard: false,
           icon: L.divIcon({
             className: s.labelIcon,
-            html: `<span class="${s.label} ${sel ? s.labelSel : ""}">${esc(it.name)}</span>`,
+            html: `<span class="${s.label} ${sel ? s.labelSel : ""}">${esc(it.name)}${it.value ? ` <span class="${s.labelValue}">${esc(it.value)}</span>` : ""}</span>`,
             iconSize: [0, 0],
           }),
         }).addTo(group);
@@ -779,7 +1112,7 @@ function Layer(props: ChoroplethMapProps) {
       map.off("zoomend moveend resize", draw);
       group.remove();
     };
-  }, [map, labelKey, byPcode, selected, geo]);
+  }, [map, labelKey, byPcode, selected, geo, valueByPcode, showFlagged]);
 
   if (!geo) return null;
   const selFeature = selected ? byPcode.get(selected) : undefined;
@@ -928,24 +1261,29 @@ function Layer(props: ChoroplethMapProps) {
       <Pane name="highlight" style={{ zIndex: 420, pointerEvents: "none" }}>
         {hlData && (
           <>
-            <Overlay key={`hl-halo:${hlKey}`} data={hlData} style={{ color: "#ffffff", weight: 4.5, fill: false }} />
-            <Overlay key={`hl:${hlKey}`} data={hlData} style={{ color: INK, weight: 2.5, fill: false }} />
+            <Overlay key={`hl-glow:${hlKey}`} data={hlData} style={HL_GLOW} />
+            <Overlay key={`hl-halo:${hlKey}`} data={hlData} style={HL_HALO} />
+            <Overlay key={`hl:${hlKey}`} data={hlData} style={HL_LINE} />
           </>
         )}
         {selFeature && (
           <>
-            <Overlay key={`sel-halo:${selected}`} data={selFeature} style={{ color: "#ffffff", weight: 5, fill: false }} />
+            <Overlay key={`sel-halo:${selected}`} data={selFeature} style={{ color: GROUND, weight: 5, fill: false }} />
             <Overlay key={`sel:${selected}`} data={selFeature} style={{ color: INK, weight: 2.4, fill: false }} />
           </>
         )}
         {hovFeature && <Overlay key={`hov:${hovered}`} data={hovFeature} style={{ color: INK, weight: 2.6, fill: false }} />}
       </Pane>
+      <Frame
+        forecast={props.forecastYear != null && props.year === props.forecastYear}
+        onFit={() => refit.current()}
+        attribution={props.attribution}
+      />
     </>
   );
 }
 
 export default function ChoroplethMap(props: ChoroplethMapProps) {
-  const t = useT("atlas");
   return (
     <MapContainer
       className={s.map}
@@ -962,7 +1300,6 @@ export default function ChoroplethMap(props: ChoroplethMapProps) {
       attributionControl={false}
       style={{ height: "100%", width: "100%" }}
     >
-      <ZoomControl position="bottomright" zoomInTitle={t("carte.zoom_avant")} zoomOutTitle={t("carte.zoom_arriere")} />
       <Layer {...props} />
     </MapContainer>
   );

@@ -121,11 +121,11 @@ export default function FichesIndex() {
       <li key={u.pcode} className={m.row}>
         <Link className={m.link} href={`/fiche/${encodeURIComponent(u.pcode)}${langQs}`}>
           <span className={m.name}>{u.name}</span>
-          <Icon name="chevron" size={16} className={m.go} />
+          <Icon name="chevron" size="sm" className={m.go} />
         </Link>
         {audioHref ? (
           <Link className={m.audio} href={audioHref} aria-label={t("fiches.audio_lien", { nom: u.name })} {...t.attrs("fiches.audio_lien", { nom: u.name })}>
-            <Icon name="audio" size={20} />
+            <Icon name="audio" size="md" />
           </Link>
         ) : null}
       </li>
@@ -138,7 +138,7 @@ export default function FichesIndex() {
         <h1 {...t.attrs("fiches.titre")}>{t("fiches.titre")}</h1>
         <p className={m.lead}>{t("fiches.intro")}</p>
         <Link className={m.liste} href={`/rapport${langQs}`}>
-          <Icon name="fiches" size={22} className={m.listeIcon} />
+          <Icon name="fiches" size="lg" className={m.listeIcon} />
           <span className={m.listeText}>
             <span className={m.listeTitle} {...t.attrs("fiches.liste_lien")}>
               {t("fiches.liste_lien")}
@@ -147,11 +147,11 @@ export default function FichesIndex() {
               {t("fiches.liste_aide")}
             </span>
           </span>
-          <Icon name="chevron" size={16} className={m.go} />
+          <Icon name="chevron" size="sm" className={m.go} />
         </Link>
         {audio.size ? (
           <p className={m.note}>
-            <Icon name="audio" size={18} className={m.noteIcon} />
+            <Icon name="audio" size="sm" className={m.noteIcon} />
             <span>
               <b {...t.attrs("fiches.audio")}>{t("fiches.audio")}</b>
               {"\u00a0: "}
@@ -172,7 +172,7 @@ export default function FichesIndex() {
             {t("fiches.recherche")}
           </label>
           <div className={m.searchBox}>
-            <Icon name="search" size={18} className={m.searchIcon} />
+            <Icon name="search" size="sm" className={m.searchIcon} />
             <input
               id="fiches-q"
               type="search"

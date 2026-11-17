@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Karen-biiga</title>
+  <desc>Coupe pour petites tailles (moins de 32 px)</desc>
+  <path id="corps" fill="#1F4F8A" d="M64 125.21A20 20 0 0 1 84 105.21A20 20 0 0 1 104 125.21L104 221.21A20 20 0 0 1 84 241.21A20 20 0 0 1 64 221.21L64 125.21ZM66.68 177.21L154.68 24.79A20 20 0 0 1 182 17.47A20 20 0 0 1 189.32 44.79L101.32 197.21ZM141.8 107.1L201.91 211.21A20 20 0 0 1 194.59 238.53A20 20 0 0 1 167.27 231.21L107.16 127.1Z"/>
+  <path id="tete" fill="#D4572A" d="M96 45.21A28 28 0 0 1 54 69.46A28 28 0 0 1 54 20.96A28 28 0 0 1 96 45.21Z"/>
+</svg>

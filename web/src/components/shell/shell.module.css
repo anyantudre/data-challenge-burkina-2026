@@ -1,31 +1,44 @@
-/* Shell: navigation rail, main column, right panel, mobile bottom bar.
-   Charter: square corners, no shadow, no gradient, rules in --rule, one accent. */
+/* Shell: top bar, icon rail, drawer, main column, right panel, command bar, mobile bottom bar.
+   Tokens of globals.css only; local sizes below. Motion on transform and opacity only. */
 
 .shell {
-  --bottombar-h: 56px;
-  --sheet-peek: 108px;
+  --shell-top: 60px;
+  --shell-rail: 64px;
+  --bottombar-h: 64px;
+  /* Low sheet: its handle and its tabs, plus a line of the panel. */
+  --sheet-peek: 112px;
   /* Mid height: half the sheet, but at least this much on short screens (the assistant's header,
      a few lines of its thread and its question field); never more than the high height. */
   --sheet-mid-min: 380px;
   /* High height: this much of the sheet stays below its anchor, so its top keeps under the page title. */
   --sheet-high-gap: 48px;
-  --motion: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  /* Left column of a page with view settings, navigation folded. */
-  --ctx-w: 256px;
-  /* Room kept at the top right of the page for the method link and the language button. */
-  --head-tools-w: 196px;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  --shell-folded: 64px;
+  display: flex;
+  flex-direction: column;
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
   background: var(--bg);
 }
 
+.shell kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--rule);
+  border-bottom-width: 2px;
+  border-radius: var(--r-1);
+  background: var(--surface);
+  color: var(--ink-2);
+  font: 500 11px/1 var(--font-text);
+}
+
 /* Mooré interface: the machine translation notice, Mooré first, then the French mention at body
    size (a mention of honesty, never smaller than the text it qualifies). */
 .mtBanner {
-  grid-row: 1;
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -43,279 +56,294 @@
   font-weight: 600;
 }
 
-.body {
-  grid-row: 2;
+/* ---------- top bar ---------- */
+
+.topbar {
   position: relative;
-  display: grid;
-  grid-template-columns: var(--rail-w) minmax(0, 1fr) auto;
-  min-height: 0;
-}
-
-/* ---------- left: rail and unfolded panel ---------- */
-
-.navCol {
-  position: relative;
-  min-height: 0;
-  z-index: calc(var(--z-overlay) + 2);
-}
-
-/* One scrolling column: the head stays in view, the tree and the settings scroll together. */
-.navPanel {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  width: var(--rail-w);
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scroll-padding-top: 64px;
-  scroll-padding-bottom: 24px;
-  background: var(--bg);
-  border-right: 1px solid var(--rule);
-}
-
-.shell[data-nav="open"] .navPanel {
-  width: var(--nav-w);
-}
-
-/* 1280 px and up, page with view settings: folding hides the tree, never the settings. The column
-   keeps --ctx-w, the tree opens over the content below 1440 px. Before hydration (data-nav="auto")
-   the server state is resolved here, so nothing moves when the script runs.
-   1024 to 1279 px: the settings fold with the tree into the « Menu » overlay, so the map and its
-   legend keep the first screen. */
-@media (min-width: 1024px) and (max-width: 1279.98px) {
-  .shell[data-nav="closed"] .context,
-  .shell[data-nav="auto"] .context {
-    display: none;
-  }
-  .shell[data-has-context][data-nav="closed"] .navToggleText {
-    display: none;
-  }
-  .shell[data-has-context][data-nav="closed"] .navToggle {
-    padding: 0;
-  }
-}
-@media (min-width: 1280px) {
-  .shell[data-has-context] .body {
-    grid-template-columns: var(--ctx-w) minmax(0, 1fr) auto;
-  }
-  .shell[data-has-context][data-nav="closed"] .navPanel {
-    width: var(--ctx-w);
-  }
-  .shell[data-has-context][data-nav="closed"] .navScroll {
-    display: none;
-  }
-}
-@media (min-width: 1280px) and (max-width: 1439.98px) {
-  .shell[data-has-context][data-nav="auto"] .navPanel {
-    width: var(--ctx-w);
-  }
-  .shell[data-has-context][data-nav="auto"] .navScroll {
-    display: none;
-  }
-}
-
-/* 1024 to 1439 px: the unfolded navigation opens over the content, without pushing it. */
-@media (min-width: 1024px) and (max-width: 1439.98px) {
-  .shell[data-nav="open"] .navPanel {
-    position: absolute;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    border-right-color: var(--ink);
-  }
-  .shell[data-animate][data-nav="open"] .navPanel {
-    animation: slideIn var(--motion);
-  }
-}
-
-/* 1440 px and up: the unfolded navigation is a column. Before hydration (data-nav="auto") the
-   server renders it open, so the map does not jump when the script runs. */
-@media (min-width: 1440px) {
-  .shell[data-nav="open"] .body,
-  .shell[data-nav="auto"] .body {
-    grid-template-columns: var(--nav-w) minmax(0, 1fr) auto;
-  }
-  .shell[data-nav="auto"] .navPanel {
-    width: var(--nav-w);
-  }
-}
-
-@keyframes slideIn {
-  from {
-    transform: translateX(-16px);
-  }
-  to {
-    transform: none;
-  }
-}
-
-.navHead {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 56px;
-  padding: 6px;
-  border-bottom: 1px solid var(--rule);
-  background: var(--bg);
-}
-
-.navToggle,
-.railBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
+  z-index: 6;
   flex: none;
-  min-width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--ink-2);
-  cursor: pointer;
-  text-decoration: none;
-}
-.navToggle:hover,
-.railBtn:hover {
-  background: var(--tint);
-  color: var(--ink);
-}
-.railBtn[data-active="true"] {
-  color: var(--accent-ink);
-  border-color: var(--accent);
-  background: var(--tint);
-}
-
-/* "Menu" is written out whenever the column is wider than the icon rail. */
-.navToggleText {
-  display: none;
-  font-weight: 600;
-  font-size: 15px;
-}
-.shell[data-nav="open"] .navToggle,
-.shell[data-nav="auto"] .navToggle,
-.shell[data-has-context] .navToggle {
-  padding: 0 12px 0 8px;
-  border-color: var(--rule-strong);
-  color: var(--ink);
-}
-.shell[data-nav="open"] .navToggleText,
-.shell[data-nav="auto"] .navToggleText,
-.shell[data-has-context] .navToggleText {
-  display: inline;
-}
-
-.navScroll {
-  flex: none;
-}
-
-/* ---------- tree ---------- */
-
-.tree {
-  padding: 6px;
-}
-.treeList,
-.leaves {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.tree[data-expanded="false"] .treeList {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.section + .section {
-  margin-top: 2px;
-}
-
-.sectionHead {
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 100%;
-  min-height: 44px;
-  padding: 0 8px 0 10px;
+  height: var(--shell-top);
+  padding: 0 12px 0 10px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--surface);
+}
+
+.menuBtn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border: 0;
-  border-left: 3px solid transparent;
+  border-radius: var(--r-2);
   background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: transform var(--d-1) var(--ease-out);
+}
+.menuBtn:hover {
+  background: var(--surface-2);
   color: var(--ink);
-  font-weight: 600;
-  font-size: 15px;
+}
+.menuBtn:active {
+  transform: scale(0.94);
+}
+/* Three lines turn into a cross while the drawer is open. */
+.bars {
+  position: relative;
+  width: 18px;
+  height: 12px;
+}
+.bars span {
+  position: absolute;
+  left: 0;
+  width: 18px;
+  height: 1.5px;
+  border-radius: 2px;
+  background: currentColor;
+  transition: transform var(--d-3) var(--spring), opacity var(--d-2) var(--ease-out);
+}
+.bars span:nth-child(1) {
+  top: 0;
+}
+.bars span:nth-child(2) {
+  top: 5.25px;
+  transform-origin: left;
+}
+.bars span:nth-child(3) {
+  top: 10.5px;
+}
+.menuBtn[aria-expanded="true"] .bars span:nth-child(1) {
+  transform: translateY(5.25px) rotate(45deg);
+}
+.menuBtn[aria-expanded="true"] .bars span:nth-child(2) {
+  transform: scaleX(0);
+  opacity: 0;
+}
+.menuBtn[aria-expanded="true"] .bars span:nth-child(3) {
+  transform: translateY(-5.25px) rotate(-45deg);
+}
+
+/* Lockup of the brand (fixed height, width from the drawing), then the title of the atlas. */
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 4px;
+  border-radius: var(--r-1);
+  color: inherit;
+  text-decoration: none;
+}
+.brand img {
+  display: block;
+  flex: none;
+  width: auto;
+  height: 30px;
+}
+.brandTag {
+  min-width: 0;
+  padding-left: 12px;
+  border-left: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.logoDark,
+.symLight,
+.symDark,
+:root[data-theme="dark"] .logoLight {
+  display: none !important;
+}
+:root[data-theme="dark"] .logoDark {
+  display: block !important;
+}
+
+/* Command bar trigger: in the middle, shrinks before the brand and the tools. */
+.cmdTrigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 1 440px;
+  min-width: 0;
+  height: 44px;
+  margin-inline: auto;
+  padding: 0 8px 0 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-2);
+  background: var(--surface-2);
+  color: var(--muted);
   text-align: left;
+  cursor: pointer;
+}
+.cmdTrigger:hover {
+  border-color: var(--rule-strong);
+  color: var(--ink-2);
+}
+.cmdText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.cmdKeys {
+  display: inline-flex;
+  flex: none;
+  gap: 3px;
+}
+
+.topEnd {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+.headLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--r-2);
+  color: var(--ink-2);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.headLink:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.headLink[aria-current] {
+  color: var(--accent-ink);
+}
+.topbar .lang button {
+  min-width: 48px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.panelBtn svg {
+  transform: scaleX(-1);
+}
+
+/* Narrow desktop: the title of the atlas gives way first, then the keys of the command bar. */
+@media (max-width: 1279.98px) {
+  .brandTag {
+    display: none;
+  }
+}
+@media (max-width: 1150px) {
+  .cmdKeys {
+    display: none;
+  }
+}
+
+/* ---------- body: rail, main, right panel ---------- */
+
+.body {
+  position: relative;
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: var(--shell-rail) minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+.rail {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 0;
+  padding: 10px 0;
+  border-right: 1px solid var(--rule);
+  background: var(--surface);
+}
+.rail nav {
+  display: contents;
+}
+
+.railBtn,
+.stripTab {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--ink-2);
   text-decoration: none;
   cursor: pointer;
 }
-.sectionHead:hover {
-  background: var(--tint);
-}
-.sectionHead[data-active="true"] {
-  border-left-color: var(--accent);
-}
-.sectionIcon {
-  flex: none;
-  color: var(--ink-2);
-}
-.sectionHead[data-active="true"] .sectionIcon {
-  color: var(--accent-ink);
-}
-.sectionLabel {
-  flex: 1 1 auto;
-}
-.chevron {
-  flex: none;
-  color: var(--muted);
-  transform: rotate(0deg);
-}
-.sectionHead[aria-expanded="true"] .chevron {
-  transform: rotate(90deg);
-}
-
-.leaves {
-  padding: 2px 0 6px;
-}
-.leaf {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 4px 10px 4px 45px;
-  color: var(--ink-2);
-  font-size: 15px;
-  line-height: 1.25;
-  text-decoration: none;
-}
-.leaf:hover {
-  background: var(--tint);
+.railBtn:hover,
+.stripTab:hover {
+  background: var(--surface-2);
   color: var(--ink);
 }
-.leaf[aria-current] {
+.railBtn[aria-current],
+.stripTab[data-active="true"] {
+  background: var(--accent-soft);
   color: var(--accent-ink);
-  font-weight: 600;
-  background: var(--tint);
-  box-shadow: none;
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
+}
+.railBtn[aria-current]::before {
+  content: "";
+  position: absolute;
+  left: -10px;
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.railEnd {
+  margin-top: auto;
 }
 
-/* ---------- context panel ---------- */
-
-.context {
-  flex: none;
-  border-top: 1px solid var(--ink);
-  padding: 12px 14px 16px;
+/* Tooltip of an icon: the name, beside it, on hover and keyboard focus. */
+.tip {
+  position: absolute;
+  z-index: 50;
+  top: 50%;
+  left: calc(100% + 10px);
+  padding: 6px 10px;
+  border-radius: var(--r-1);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-4px, -50%);
+  transition: opacity var(--d-1) var(--ease-out), transform var(--d-2) var(--ease-out);
 }
-.shell[data-has-context][data-nav="closed"] .context,
-.shell[data-has-context][data-nav="auto"] .context {
-  border-top: 0;
+.railBtn:hover .tip,
+.railBtn:focus-visible .tip,
+.stripTab:hover .tip,
+.stripTab:focus-visible .tip {
+  opacity: 1;
+  transform: translate(0, -50%);
 }
-
-/* ---------- main ---------- */
+.strip .tip {
+  left: auto;
+  right: calc(100% + 10px);
+  transform: translate(4px, -50%);
+}
 
 .main {
   position: relative;
@@ -324,56 +352,9 @@
   overflow: auto;
   outline: none;
 }
-
-/* Top right corner of every page: method link and language button, over the right end of the
-   page header, which keeps that room free (first header or first title of the page). */
-.headTools {
-  position: absolute;
-  z-index: 2;
-  top: 3px;
-  right: 12px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.main.main > * > header:first-child,
-.main.main > article > h1:first-child,
-.main.main > .wake {
-  padding-right: var(--head-tools-w);
-}
-.headLink {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 6px;
-  font-weight: 600;
-  color: var(--accent-ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.headLink:hover {
-  color: var(--ink);
-}
-.headLink[aria-current] {
-  color: var(--ink);
-  text-decoration-thickness: 2px;
-}
-.langBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--rule-strong);
-  background: var(--bg);
-  color: var(--ink);
-  font-weight: 600;
-  cursor: pointer;
-}
-.langBtn:hover {
-  background: var(--tint);
-  border-color: var(--ink);
+/* The atlas lies on the page ground; its map and panels are surfaces. */
+.shell[data-has-aside] .main {
+  background: var(--canvas);
 }
 
 /* Page titles take the focus after a change of page (tabIndex -1 set by the shell): the outline
@@ -401,30 +382,337 @@
   min-height: 44px;
   padding: 0 14px;
   border: 1px solid currentColor;
+  border-radius: var(--r-2);
   background: var(--bg);
   color: var(--warn-ink);
   font-weight: 600;
   cursor: pointer;
 }
 
+/* ---------- drawer: the whole tree, over the page at every width ---------- */
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-overlay) + 19);
+  background: var(--scrim);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--d-3) var(--ease-out);
+}
+.scrim[data-open] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.drawer {
+  position: fixed;
+  z-index: calc(var(--z-overlay) + 20);
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(320px, 88vw);
+  border-right: 1px solid var(--rule);
+  background: var(--surface);
+  box-shadow: var(--shadow-3);
+  transform: translateX(-104%);
+  visibility: hidden;
+  transition: transform var(--d-4) var(--spring), visibility 0s linear var(--d-4);
+}
+.drawer[data-open] {
+  transform: none;
+  visibility: visible;
+  transition: transform var(--d-4) var(--spring);
+}
+.drawerHead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: var(--shell-top);
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--rule);
+}
+.drawerBody {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  padding: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.drawerTitle {
+  margin: 0 0 6px;
+  padding: 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ---------- tree (drawer) ---------- */
+
+.treeList,
+.leaves {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tree[data-expanded="true"] .treeList {
+  display: grid;
+  gap: 2px;
+}
+.tree[data-expanded="false"] .treeList {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.sectionHead,
+.leaf {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.sectionHead:hover,
+.leaf:hover {
+  background: var(--surface-2);
+}
+.sectionIcon,
+.leafIcon {
+  flex: none;
+  color: var(--ink-2);
+}
+.sectionHead[data-active="true"][data-nav-leaf],
+.leaf[aria-current] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.sectionHead[data-active="true"] .sectionIcon,
+.leaf[aria-current] .leafIcon {
+  color: var(--accent-ink);
+}
+.sectionHead[data-active="true"] {
+  font-weight: 600;
+}
+.sectionLabel {
+  flex: 1 1 auto;
+}
+.chevron {
+  flex: none;
+  color: var(--muted);
+  transition: transform var(--d-2) var(--ease-out);
+}
+.sectionHead[aria-expanded="true"] .chevron {
+  transform: rotate(90deg);
+}
+.leaves {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 4px 21px;
+  padding-left: 10px;
+  border-left: 1px solid var(--rule);
+}
+.leaves[hidden] {
+  display: none;
+}
+.leaf {
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.25;
+}
+.leaf[aria-current] {
+  font-weight: 600;
+}
+
+.shortcuts {
+  padding: 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-2);
+  background: var(--surface-2);
+}
+.shortcuts h2 {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+.shortcuts dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 7px 10px;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.shortcuts dt {
+  display: flex;
+  gap: 3px;
+}
+.shortcuts dd {
+  margin: 0;
+}
+
+.context {
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* ---------- command bar ---------- */
+
+.paletteBack {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-overlay) + 30);
+  padding: 12vh 16px 16px;
+  background: var(--scrim);
+  animation: fade var(--d-2) var(--ease-out);
+}
+.palette {
+  width: min(620px, 100%);
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-3);
+  background: var(--surface);
+  box-shadow: var(--shadow-3);
+  animation: pop var(--d-3) var(--ease-out);
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+.paletteIn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--muted);
+}
+.paletteIn:focus-within {
+  box-shadow: inset 0 -2px 0 var(--focus);
+}
+.paletteIn input {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 16px;
+}
+.paletteList {
+  max-height: min(56vh, 420px);
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.paletteGroup {
+  padding: 10px 10px 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.paletteOption {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: var(--r-1);
+  color: var(--ink);
+  font-size: 14px;
+  cursor: pointer;
+}
+.paletteOption svg {
+  flex: none;
+  color: var(--ink-2);
+}
+.paletteOption[aria-selected="true"] {
+  background: var(--accent-soft);
+}
+.paletteOption[aria-selected="true"] svg {
+  color: var(--accent-ink);
+}
+.paletteLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.paletteHint {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.paletteEmpty {
+  padding: 18px 14px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.paletteFoot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: 12px;
+}
+.paletteFoot span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 /* ---------- right panel ---------- */
 
 .asideCol {
-  min-height: 0;
   display: flex;
+  min-height: 0;
 }
 
 .right {
   display: flex;
   flex-direction: column;
-  min-height: 0;
   width: var(--aside-w);
   max-width: 100vw;
+  min-height: 0;
   border-left: 1px solid var(--rule);
-  background: var(--bg);
+  background: var(--surface);
 }
 .right[data-open="false"] {
-  width: 45px;
+  width: var(--shell-folded);
 }
 
 .strip {
@@ -432,59 +720,17 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  padding: 6px 0;
+  padding: 10px 0;
 }
 .strip[hidden] {
   display: none;
 }
-.stripOpen {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  background: transparent;
-  color: var(--ink-2);
-  cursor: pointer;
-}
-.stripOpen:hover,
-.stripTab:hover {
-  background: var(--tint);
-  color: var(--ink);
-}
-.flip {
-  transform: rotate(180deg);
-}
-.stripTab {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  min-height: 96px;
-  padding: 10px 0;
-  border: 0;
-  border-left: 3px solid transparent;
-  background: transparent;
-  color: var(--ink-2);
-  font-weight: 600;
-  font-size: 14px;
-  cursor: pointer;
-}
-.stripTab span {
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-}
-.stripTab[data-active="true"] {
-  border-left-color: var(--accent);
-  color: var(--accent-ink);
-}
 
 .rightInner {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
-  flex: 1 1 auto;
 }
 .rightInner[hidden] {
   display: none;
@@ -495,89 +741,88 @@
 }
 
 .tabsHead {
-  display: flex;
-  align-items: stretch;
-  border-bottom: 1px solid var(--ink);
+  flex: none;
+  border-bottom: 1px solid var(--rule);
 }
 .tablist {
-  display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
+  --n: 4;
+  --i: 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
 }
 .tab {
-  flex: 1 0 auto;
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 48px;
-  padding: 0 12px;
+  gap: 3px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 4px 4px 2px;
   border: 0;
-  border-bottom: 3px solid transparent;
-  margin-bottom: -1px;
+  border-radius: 0;
   background: transparent;
   color: var(--ink-2);
-  font-weight: 600;
-  font-size: 15px;
-  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
 }
 .tab:hover {
+  background: var(--surface-2);
   color: var(--ink);
-  background: var(--tint);
 }
 .tab[aria-selected="true"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.tab[aria-selected="true"] .tabIcon svg {
   color: var(--accent-ink);
-  border-bottom-color: var(--accent);
 }
 .tab:focus-visible {
   outline-offset: -2px;
 }
+.tabIcon {
+  position: relative;
+  display: inline-grid;
+}
+.tabLabel {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .tabBadge {
-  min-width: 20px;
+  position: absolute;
+  top: -6px;
+  right: -14px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
   padding: 0 5px;
-  border: 1px solid currentColor;
-  font-size: 12px;
-  line-height: 18px;
-  text-align: center;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
 }
-.fold {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 48px;
-  margin-left: 6px;
-  border: 0;
-  border-left: 1px solid var(--rule-strong);
-  background: transparent;
-  color: var(--ink-2);
-  cursor: pointer;
+.stripTab .tabBadge {
+  top: 2px;
+  right: 0;
 }
-.fold:hover {
-  background: var(--tint);
-  color: var(--ink);
-}
-/* 1024 to 1439 px: the narrower panel keeps the four labels whole, never cut. */
-@media (min-width: 1024px) and (max-width: 1439.98px) {
-  .tab {
-    gap: 4px;
-    padding: 0 7px;
-    font-size: 14px;
-  }
-  .fold {
-    width: 44px;
-    margin-left: 0;
-  }
-  .tabBadge {
-    min-width: 18px;
-    padding: 0 3px;
-  }
-}
-.fold[hidden] {
-  display: none;
+/* The indicator slides under the active tab. */
+.tabInd {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: calc(100% / var(--n));
+  height: 2px;
+  background: var(--accent);
+  transform: translateX(calc(var(--i) * 100%));
+  transition: transform var(--d-3) var(--spring);
+  pointer-events: none;
 }
 
 .panel {
@@ -597,49 +842,39 @@
 }
 
 @media (max-width: 1023.98px) {
+  .topbar {
+    gap: 2px;
+    padding: 0 4px 0 6px;
+  }
+  .brand img {
+    height: 26px;
+  }
+  .cmdTrigger {
+    flex: none;
+    justify-content: center;
+    width: 44px;
+    margin-inline: auto 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink-2);
+  }
+  .cmdText,
+  .cmdKeys,
+  .headLink,
+  .panelBtn {
+    display: none;
+  }
+
   .body {
     grid-template-columns: minmax(0, 1fr);
   }
-  .shell[data-nav="open"] .body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* The rail gives way to the bottom bar; the tree opens as a drawer. */
-  .navCol {
-    position: fixed;
-    top: 0;
-    left: 0;
-    bottom: var(--bottombar-h);
-    width: 0;
-  }
-  .navPanel,
-  .shell[data-nav="open"] .navPanel {
+  .rail {
     display: none;
   }
-  .shell[data-nav] .navPanel[data-mobile-open="true"] {
-    display: flex;
-    position: fixed;
-    top: 0;
-    left: 0;
-    bottom: var(--bottombar-h);
-    height: auto;
-    width: min(100vw, 360px);
-    border-right: 1px solid var(--ink);
-  }
-  .shell[data-animate] .navPanel[data-mobile-open="true"] {
-    animation: slideIn var(--motion);
-  }
-  /* Phones and tablets: the method link lives in "Plus", only the language button stays. */
-  .headTools {
-    right: 8px;
-  }
-  .headLink {
+  /* Phones and tablets: no keyboard shortcuts in the drawer. */
+  .shortcuts {
     display: none;
-  }
-  .main.main > * > header:first-child,
-  .main.main > article > h1:first-child,
-  .main.main > .wake {
-    padding-right: 68px;
   }
 
   .main {
@@ -657,12 +892,13 @@
     bottom: 0;
     z-index: calc(var(--z-overlay) + 3);
     height: var(--bottombar-h);
-    background: var(--bg);
-    border-top: 1px solid var(--ink);
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--rule);
+    background: var(--surface);
   }
   .bottom ul {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     height: 100%;
     margin: 0;
     padding: 0;
@@ -673,17 +909,16 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
+    gap: 3px;
     width: 100%;
     height: 100%;
     min-height: 44px;
     padding: 0 2px;
     border: 0;
-    border-top: 3px solid transparent;
     background: transparent;
     color: var(--ink-2);
-    font-size: 12px;
-    font-weight: 600;
+    font-size: 11px;
+    font-weight: 500;
     line-height: 1.1;
     text-decoration: none;
     cursor: pointer;
@@ -697,7 +932,7 @@
   .bottomBtn[aria-current],
   .bottomBtn[aria-expanded="true"] {
     color: var(--accent-ink);
-    border-top-color: var(--accent);
+    font-weight: 600;
   }
   .bottomBtn:focus-visible {
     outline-offset: -3px;
@@ -718,8 +953,10 @@
     /* One height for the three states: they differ only by the transform, so the sheet never
        jumps when it changes height (lib/sheet.ts reads the same sizes). */
     height: calc(100dvh - var(--bottombar-h) - 48px);
-    border-left: 0;
-    border-top: 1px solid var(--ink);
+    border: 1px solid var(--rule);
+    border-bottom: 0;
+    border-radius: var(--r-3) var(--r-3) 0 0;
+    box-shadow: var(--shadow-3);
     --sheet-mid: max(50%, min(var(--sheet-mid-min), 100% - var(--sheet-high-gap)));
     transform: translateY(calc(100% - var(--sheet-peek)));
   }
@@ -741,22 +978,19 @@
   .right[data-sheet="haute"] .rightInner {
     flex-basis: calc(100% - var(--sheet-high-gap));
   }
-  /* Same timing for both: the content's bottom edge stays on the bottom bar during the move. */
   .right[data-animate] {
-    transition: transform var(--motion);
-  }
-  .right[data-animate] .rightInner {
-    transition: flex-basis var(--motion);
+    transition: transform var(--d-4) var(--spring);
   }
   .handle {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: grid;
+    place-items: center;
     flex: none;
     width: 100%;
     height: 44px;
+    margin-bottom: -8px;
     border: 0;
-    background: var(--bg);
+    border-radius: var(--r-3) var(--r-3) 0 0;
+    background: transparent;
     cursor: grab;
     touch-action: none;
   }
@@ -764,22 +998,43 @@
     display: block;
     width: 40px;
     height: 4px;
+    border-radius: 2px;
     background: var(--rule-strong);
   }
-  .tab {
-    min-height: 44px;
-    padding: 0 10px;
+}
+
+/* Narrow phones: the small symbol in place of the lockup. */
+@media (max-width: 359.98px) {
+  :root .brand .logoLight,
+  :root .brand .logoDark {
+    display: none !important;
+  }
+  :root .brand .symLight {
+    display: block !important;
+  }
+  :root[data-theme="dark"] .brand .symLight {
+    display: none !important;
+  }
+  :root[data-theme="dark"] .brand .symDark {
+    display: block !important;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .shell[data-animate][data-nav="open"] .navPanel,
-  .shell[data-animate] .navPanel[data-mobile-open="true"] {
-    animation: none;
-  }
+  .bars span,
+  .tip,
+  .chevron,
+  .scrim,
+  .drawer,
+  .drawer[data-open],
+  .tabInd,
   .right[data-animate],
-  .right[data-animate] .rightInner {
+  .menuBtn {
     transition: none;
+  }
+  .paletteBack,
+  .palette {
+    animation: none;
   }
 }
 
@@ -793,9 +1048,12 @@
   .body {
     display: block;
   }
-  .navCol,
+  .topbar,
+  .rail,
   .bottom,
-  .asideCol {
+  .asideCol,
+  .scrim,
+  .drawer {
     display: none !important;
   }
   /* The machine translation mention is printed with the Mooré texts. */

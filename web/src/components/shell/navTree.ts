@@ -4,7 +4,23 @@
 import type { Onglet, Outil } from "@/lib/agentTypes";
 
 export type SectionId = "atlas" | "decider" | "assistant" | "fiches" | "methode";
-export type IconName = SectionId | "menu" | "plus" | "carte" | "langue";
+/** Icon of every entry (components/shell/icons.tsx): sections, their entries, the mobile bar. */
+export type IconName =
+  | SectionId
+  | "menu"
+  | "plus"
+  | "carte"
+  | "langue"
+  | "decider.filtre"
+  | "decider.comparer"
+  | "decider.matrice"
+  | "decider.simuler"
+  | "fiches.provinces"
+  | "fiches.regions"
+  | "methode.modele"
+  | "methode.sources"
+  | "methode.limites"
+  | "methode.ia";
 
 /**
  * Where an entry leads. `params` are merged into the current query when the entry is followed
@@ -20,6 +36,7 @@ export interface NavTarget {
 export interface NavLeaf {
   id: string;
   labelKey: string;
+  icon: IconName;
   target: NavTarget;
   /** Marked "coupable" in the plan: shown only when the page says the tool exists. */
   optional?: boolean;
@@ -53,20 +70,23 @@ export const NAV_TREE: readonly NavSection[] = [
     icon: "decider",
     target: { path: "/", bus: { outil: "filtre" } },
     children: [
-      { id: "decider.filtre", labelKey: "nav.decider.filtre", target: { path: "/", bus: { outil: "filtre" } } },
+      { id: "decider.filtre", labelKey: "nav.decider.filtre", icon: "decider.filtre", target: { path: "/", bus: { outil: "filtre" } } },
       {
         id: "decider.comparer",
         labelKey: "nav.decider.comparer",
+        icon: "decider.comparer",
         target: { path: "/", bus: { outil: "comparer", onglet: "selection" } },
       },
       {
         id: "decider.matrice",
         labelKey: "nav.decider.matrice",
+        icon: "decider.matrice",
         target: { path: "/", bus: { outil: "matrice", onglet: "selection" } },
       },
       {
         id: "decider.simuler",
         labelKey: "nav.decider.simuler",
+        icon: "decider.simuler",
         target: { path: "/", bus: { outil: "simuler" } },
         optional: true,
       },
@@ -85,8 +105,8 @@ export const NAV_TREE: readonly NavSection[] = [
     icon: "fiches",
     target: { path: "/fiches" },
     children: [
-      { id: "fiches.provinces", labelKey: "nav.fiches.provinces", target: { path: "/fiches", hash: "provinces" } },
-      { id: "fiches.regions", labelKey: "nav.fiches.regions", target: { path: "/fiches", hash: "regions" } },
+      { id: "fiches.provinces", labelKey: "nav.fiches.provinces", icon: "fiches.provinces", target: { path: "/fiches", hash: "provinces" } },
+      { id: "fiches.regions", labelKey: "nav.fiches.regions", icon: "fiches.regions", target: { path: "/fiches", hash: "regions" } },
     ],
   },
   {
@@ -95,33 +115,32 @@ export const NAV_TREE: readonly NavSection[] = [
     icon: "methode",
     target: { path: "/methode" },
     children: [
-      { id: "methode.modele", labelKey: "nav.methode.modele", target: { path: "/methode", hash: "modele-fiabilite" } },
+      { id: "methode.modele", labelKey: "nav.methode.modele", icon: "methode.modele", target: { path: "/methode", hash: "modele-fiabilite" } },
       {
         id: "methode.sources",
         labelKey: "nav.methode.sources",
+        icon: "methode.sources",
         target: { path: "/methode", hash: "sources-licences" },
       },
-      { id: "methode.limites", labelKey: "nav.methode.limites", target: { path: "/methode", hash: "limites" } },
-      { id: "methode.ia", labelKey: "nav.methode.ia", target: { path: "/methode", hash: "usage-ia" } },
+      { id: "methode.limites", labelKey: "nav.methode.limites", icon: "methode.limites", target: { path: "/methode", hash: "limites" } },
+      { id: "methode.ia", labelKey: "nav.methode.ia", icon: "methode.ia", target: { path: "/methode", hash: "usage-ia" } },
     ],
   },
 ];
 
-/** Entries of the mobile bottom bar (below 1024 px). "plus" opens the whole tree. */
+/** Entries of the mobile bottom bar (below 1024 px). "plus" opens the drawer with the whole tree. */
 export type BottomEntry =
-  | { id: "carte"; labelKey: string; icon: IconName; target: NavTarget }
-  | { id: "decider"; labelKey: string; icon: IconName; opens: SectionId }
-  | { id: "fiches"; labelKey: string; icon: IconName; target: NavTarget }
+  | { id: "carte" | "decider" | "assistant" | "fiches"; labelKey: string; icon: IconName; target: NavTarget }
   | { id: "plus"; labelKey: string; icon: IconName; opens: null };
 
 /**
- * Mobile bottom bar: the map, the decision tools (opens the Décider section of the drawer), the
- * fiches and "Plus" (whole tree, with Méthode). The Assistant is a tab of the bottom sheet, so it
- * does not appear twice.
+ * Mobile bottom bar: the map, the Décider and Assistant panels (they raise the bottom sheet), the
+ * fiches and "Plus" (the drawer, with Méthode).
  */
 export const BOTTOM_BAR: readonly BottomEntry[] = [
   { id: "carte", labelKey: "bas.carte", icon: "carte", target: { path: "/", params: { ...VIEW_RESET }, bus: { outil: null } } },
-  { id: "decider", labelKey: "bas.decider", icon: "decider", opens: "decider" },
+  { id: "decider", labelKey: "bas.decider", icon: "decider", target: { path: "/", bus: { onglet: "selection" } } },
+  { id: "assistant", labelKey: "bas.assistant", icon: "assistant", target: { path: "/", bus: { onglet: "assistant" } } },
   { id: "fiches", labelKey: "bas.fiches", icon: "fiches", target: { path: "/fiches" } },
   { id: "plus", labelKey: "bas.plus", icon: "plus", opens: null },
 ];

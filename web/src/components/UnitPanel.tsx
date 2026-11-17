@@ -16,15 +16,17 @@ import {
 } from "recharts";
 import Link from "next/link";
 import { api, ApiError, type Source } from "@/lib/api";
-import { RISK_LABELS, riskIndexOf, riskOfRow, round1 } from "@/lib/classify";
+import { RISK_LABELS, isRiskIndicator, riskIndexOf, riskOfRow, round1 } from "@/lib/classify";
 import { fmt, fmt1, fmtDelta, LEVEL_LABEL, numberFormat, ordinal, schoolYear } from "@/lib/format";
-import { useLang, useT } from "@/lib/i18n";
+import { useT } from "@/lib/i18n";
 import { mapBus, useMapState } from "@/lib/mapBus";
 import { genderOf } from "@/lib/indicators";
 import { chartScale } from "@/lib/series";
 import type { Indicator, Kind, Level, SeriesPoint, UnitCard } from "@/lib/types";
+import { Icon } from "@/components/shell/icons";
+import { buttonClass } from "@/components/ui/Button";
 import AudioSummary from "./AudioSummary";
-import { RiskScale } from "./ForecastSlot";
+import { IntervalBands, RiskChip } from "./ForecastSlot";
 import s from "./unitPanel.module.css";
 
 /** Forecast of the indicator shown, for the selected unit (null: indicator not forecast at this level). */
@@ -99,11 +101,13 @@ const CONTEXT_ROWS: { key: string; ids: string[]; pct?: boolean }[] = [
 ];
 const nf0 = numberFormat({ maximumFractionDigits: 0 });
 
-const ACCENT = "#2c5a85";
-const INK = "#16191d";
-const MUTED = "#5d646c";
-const RULE = "#d6d9dd";
-const RULE_STRONG = "#9aa1a8";
+const ACCENT = "var(--obs-4)";
+/** Forecast line and band: the orange of the forecast ramp. */
+const FC = "var(--fc-3)";
+const INK = "var(--ink)";
+const MUTED = "var(--muted)";
+const RULE = "var(--rule)";
+const RULE_STRONG = "var(--rule-strong)";
 
 /** "1er" / "12e" with the suffix raised. */
 function Ordinal({ n }: { n: number }) {
@@ -132,6 +136,7 @@ export default function UnitPanel({
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const td = useT("decision");
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -160,7 +165,7 @@ export default function UnitPanel({
     return (
       <div className={s.panel} aria-busy="true">
         <p className={s.status} role="status">
-          Chargement de l&apos;unité {pcode}...
+          {td("unite_panneau.chargement", { pcode })}
         </p>
       </div>
     );
@@ -170,20 +175,16 @@ export default function UnitPanel({
     return (
       <div className={s.panel}>
         <div className={s.errorBox} role="alert">
-          <h2 className={s.errorTitle}>{state.notFound ? "Unité introuvable" : "Chargement impossible"}</h2>
-          <p>
-            {state.notFound
-              ? `Aucune unité ne porte le code ${pcode}.`
-              : "Les données de cette unité n'ont pas pu être chargées. Vérifiez la connexion puis réessayez."}
-          </p>
+          <h2 className={s.errorTitle}>{td(state.notFound ? "unite_panneau.introuvable" : "unite_panneau.impossible")}</h2>
+          <p>{state.notFound ? td("unite_panneau.introuvable_detail", { pcode }) : td("unite_panneau.impossible_detail")}</p>
           <div className={s.errorActions}>
             {!state.notFound && (
-              <button type="button" className={s.button} onClick={() => setAttempt((a) => a + 1)}>
-                Réessayer
+              <button type="button" className={buttonClass({ size: "sm" })} onClick={() => setAttempt((a) => a + 1)}>
+                {td("unite_panneau.reessayer")}
               </button>
             )}
             <button type="button" className={s.linkButton} onClick={onBack}>
-              Retour au classement
+              {td("unite_panneau.retour")}
             </button>
           </div>
         </div>
@@ -234,8 +235,8 @@ function Loaded({
   isForecastView: boolean;
 }) {
   const t = useT("atlas");
+  const td = useT("decision");
   const { basket } = useMapState();
-  const { lang } = useLang();
   const inBasket = basket.includes(card.pcode);
   const tc = useT("common");
   const unit = indicator?.unit ?? "";
@@ -294,6 +295,8 @@ function Loaded({
   const estimated = series.some((p) => p.is_estimated);
   const obsRankShown = observedRank && ref && observedRank.year === ref.year ? observedRank : null;
   const isRate = unit === "%";
+  // Class of the observed value shown (dropout rates only; a flagged value never gets one).
+  const obsRisk = indicator && isRiskIndicator(indicator.id) && ref?.value != null && !ref.note ? riskIndexOf(ref.value) : -1;
 
   // Girls and boys of the same year, for the main dropout rate; the gap is computed on the
   // rounded figures shown so the subtraction on screen is exact.
@@ -308,43 +311,46 @@ function Loaded({
   })();
 
   const audio = card.audio ? (
-    <section className={s.section} id="resume-audio">
+    <section className={s.audioWrap} id="resume-audio">
       <AudioSummary audio={card.audio} source={source} anchor="resume-audio" />
     </section>
   ) : null;
-  const audioFirst = lang === "mos";
 
   const observedBlock = (
     <section className={s.section} aria-labelledby="obs-title">
-      <h3 id="obs-title" className={s.h3}>
-        {t("unite.observe_titre", { annee: schoolYear(ref?.year) })}
-      </h3>
+      <div className={s.secHead}>
+        <h3 id="obs-title" className={s.h3}>
+          {t("unite.observe_titre", { annee: schoolYear(ref?.year) })}
+        </h3>
+        {obsRisk >= 0 ? <RiskChip k={obsRisk} label={RISK_LABELS[obsRisk]} /> : null}
+      </div>
       <p className={s.indicator}>{indicator?.label}</p>
-      <div className={s.kpis}>
-        <div>
-          <span className={s.k}>{isRate ? t("unite.taux") : t("unite.valeur")}</span>
-          <span className={s.v}>
-            {fmt(ref?.value, unit)}
-            {ref?.note ? <NoteMark letter={letters.get(ref.year)} /> : null}
+      <div className={s.bigRow}>
+        <span className={s.big}>
+          <span className="visually-hidden">{isRate ? t("unite.taux") : t("unite.valeur")} </span>
+          {fmt(ref?.value, unit)}
+          {ref?.note ? <NoteMark letter={letters.get(ref.year)} /> : null}
+        </span>
+        {delta != null ? (
+          <span className={s.bigNote}>
+            {td("unite_panneau.sur_un_an", { v: fmtDelta(delta, isRate ? "pt" : unit || undefined) })}
           </span>
-        </div>
+        ) : null}
+      </div>
+      <dl className={s.fcList}>
+        {delta == null ? (
+          <div>
+            <dt>{t("unite.sur_un_an")}</dt>
+            <dd>
+              {tc("mention.nd")}
+              {deltaNote ? <NoteMark letter={letters.get(deltaNote.year)} /> : null}
+              {deltaNote ? <small className={s.kNote}>{t("unite.variation_note")}</small> : null}
+            </dd>
+          </div>
+        ) : null}
         <div>
-          <span className={s.k}>{t("unite.sur_un_an")}</span>
-          <span className={s.v}>
-            {delta != null ? (
-              fmtDelta(delta, isRate ? "pt" : unit || undefined)
-            ) : (
-              <>
-                {tc("mention.nd")}
-                {deltaNote ? <NoteMark letter={letters.get(deltaNote.year)} /> : null}
-              </>
-            )}
-          </span>
-          {deltaNote ? <span className={s.kNote}>{t("unite.variation_note")}</span> : null}
-        </div>
-        <div>
-          <span className={s.k}>{t("unite.rang_observe")}</span>
-          <span className={s.v}>
+          <dt>{t("unite.rang_observe")}</dt>
+          <dd>
             {obsRankShown ? (
               <>
                 <Ordinal n={obsRankShown.rank} /> <small>{t("rang.sur", { n: obsRankShown.n })}</small>
@@ -358,9 +364,9 @@ function Loaded({
             ) : (
               tc("mention.nd")
             )}
-          </span>
+          </dd>
         </div>
-      </div>
+      </dl>
       {sexLine && (
         <p className={s.sexes}>
           {t("unite.filles_garcons", { f: fmt(sexLine.f, "%"), g: fmt(sexLine.g, "%") })}{" "}
@@ -378,33 +384,32 @@ function Loaded({
 
   const forecastBlock =
     showForecast && fc ? (
-      <section className={s.section} aria-labelledby="fc-title">
-        <h3 id="fc-title" className={s.h3}>
-          <span>
+      <section className={`${s.section} ${s.fcCard}`} aria-labelledby="fc-title">
+        <div className={s.secHead}>
+          <h3 id="fc-title" className={s.h3}>
             {t(gender === "filles" ? "unite.prevision_filles" : gender === "garcons" ? "unite.prevision_garcons" : "unite.prevision", {
               annee: schoolYear(fcYear),
             })}
-          </span>
-          {instable && <span className="badge-instable">{tc("mention.instable")}</span>}
-        </h3>
-        <div className={s.fcHead}>
-          <p className={s.fcClass}>
-            {risk >= 0 ? t("unite.risque_mot", { classe: RISK_LABELS[risk] }) : t("unite.risque_aucun")}
-          </p>
-          <RiskScale
-            value={risk}
-            range={riskRange}
-            label={risk >= 0 ? t("unite.risque_aria", { classe: RISK_LABELS[risk] }) : t("unite.risque_aucun")}
-          />
+          </h3>
+          {risk >= 0 ? (
+            <RiskChip k={risk} label={RISK_LABELS[risk]} forecast />
+          ) : (
+            <span className={s.muted}>{t("unite.risque_aucun")}</span>
+          )}
         </div>
-        <dl className={s.fcList}>
-          <div>
-            <dt>{t("unite.taux_prevu")}</dt>
-            <dd className={s.fcRate}>{fmt(fc.value, unit)}</dd>
-          </div>
-          <div>
-            <dt>{t("unite.intervalle_court", { niveau: Math.round((rel?.niveau ?? 0.8) * 100) })}</dt>
-            <dd>
+        {risk >= 0 ? <span className="visually-hidden">{t("unite.risque_aria", { classe: RISK_LABELS[risk] })}</span> : null}
+        {instable && (
+          <p className={s.badgeLine}>
+            <span className="badge-instable">{tc("mention.instable")}</span>
+          </p>
+        )}
+        <div className={s.bigRow}>
+          <span className={`${s.big} ${s.bigFc}`}>
+            <span className="visually-hidden">{t("unite.taux_prevu")} </span>
+            {fmt(fc.value, unit)}
+          </span>
+          <span className={s.bigNote}>
+            <span className="visually-hidden">{t("unite.intervalle_court", { niveau: Math.round((rel?.niveau ?? 0.8) * 100) })} </span>
               {fc.lo != null && fc.hi != null ? (
                 fc.hi >= 100 ? (
                   <>
@@ -428,8 +433,21 @@ function Loaded({
               ) : (
                 tc("mention.nd")
               )}
-            </dd>
-          </div>
+          </span>
+        </div>
+        {fc.value != null && isRate ? (
+          <IntervalBands
+            value={fc.value}
+            lo={fc.lo ?? null}
+            hi={fc.hi ?? null}
+            label={
+              fc.lo != null && fc.hi != null
+                ? td("unite_panneau.bandes_alt", { v: fmt(fc.value, unit), lo: fmt1(fc.lo), hi: fmt(Math.min(fc.hi, 100), unit) })
+                : td("unite_panneau.bandes_alt_seul", { v: fmt(fc.value, unit) })
+            }
+          />
+        ) : null}
+        <dl className={s.fcList}>
           {riskRange && riskRange[0] !== riskRange[1] ? (
             <div>
               <dt>{t("unite.classes_possibles")}</dt>
@@ -537,7 +555,7 @@ function Loaded({
                     <span className="visually-hidden">, </span>
                   </span>
                   <span className={s.provClass}>
-                    {p.flagged ? tc("mention.signalee") : (cls ?? "")}
+                    {p.flagged ? tc("mention.signalee") : cls ? <RiskChip k={p.risk} label={cls} forecast={p.kind === "forecast"} /> : ""}
                   </span>
                   {p.estimated || p.instable ? (
                     <span className={s.provBadges}>
@@ -555,7 +573,7 @@ function Loaded({
         {provinces.length > 1 ? (
           <button
             type="button"
-            className={s.button}
+            className={buttonClass({ size: "sm", className: s.provCompare })}
             onClick={() => {
               // One gesture: the provinces of the list (at most 4, in the order shown) go to the comparison.
               mapBus.apply({ type: "add_to_basket", pcodes: provinces.slice(0, 4).map((p) => p.pcode) });
@@ -587,16 +605,16 @@ function Loaded({
             )}
           </p>
         </div>
-        <Link className={s.button} href={`/fiche/${encodeURIComponent(card.pcode)}`} target="_blank" rel="noopener">
-          <svg viewBox="0 0 24 24" aria-hidden="true" className={s.icon}>
-            <path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2M7 14h10v6H7z" />
-          </svg>
+      </header>
+      <div className={s.headActions}>
+        <Link className={buttonClass({ size: "sm" })} href={`/fiche/${encodeURIComponent(card.pcode)}`} target="_blank" rel="noopener">
+          <Icon name="print" size="sm" />
           {t("unite.fiche_imprimable")}
           <span className="visually-hidden"> {t("unite.nouvel_onglet")}</span>
         </Link>
         <button
           type="button"
-          className={s.button}
+          className={buttonClass({ size: "sm" })}
           aria-pressed={inBasket}
           onClick={() => {
             mapBus.apply({ type: "toggle_basket", pcode: card.pcode });
@@ -607,12 +625,14 @@ function Loaded({
             }
           }}
         >
+          <Icon name="decider.comparer" size="sm" />
           {inBasket ? t("unite.retirer_selection") : t("unite.ajouter_selection")}
         </button>
-      </header>
-      {audioFirst ? audio : null}
+      </div>
+      {audio}
       {estimated && (
         <p className={s.est}>
+          <Icon name="methode.ia" size="sm" className={s.estIcon} />
           <span className="badge-estime">{tc("mention.estimee")}</span>{" "}
           {t(isRegion ? "unite.estimee_region" : "unite.estimee", { niveau: levelLabel })}
         </p>
@@ -647,12 +667,11 @@ function Loaded({
             />
           </section>
 
-          {audioFirst ? null : audio}
 
-          <section className={`${s.section} ${s.last}`} aria-labelledby="table-title">
-            <h3 id="table-title" className={s.h3}>
+          <details className={`${s.section} ${s.last} ${s.fold}`}>
+            <summary id="table-title" className={s.h3}>
               {t("unite.valeurs_par_annee")}
-            </h3>
+            </summary>
             <ValuesTable
               observed={observed}
               forecasts={forecasts}
@@ -665,7 +684,7 @@ function Loaded({
                 * {t("unite.estimee_table", { niveau: levelLabel.toLowerCase() })}
               </p>
             )}
-          </section>
+          </details>
         </>
       )}
     </article>
@@ -673,10 +692,11 @@ function Loaded({
 }
 
 function NoteMark({ letter }: { letter?: string }) {
+  const td = useT("decision");
   if (!letter) return null;
   return (
     <sup className={s.noteMark}>
-      <span className="visually-hidden">, note </span>
+      <span className="visually-hidden">, {td("unite_panneau.note")} </span>
       {letter}
     </sup>
   );
@@ -709,6 +729,7 @@ function Evolution({
   letters: Map<number, string>;
 }) {
   const hatchId = `hatch-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const td = useT("decision");
   const unit = indicator.unit;
   const hasFc = forecasts.some((p) => p.value != null);
   const hasBand = forecasts.some((p) => p.lo != null && p.hi != null);
@@ -754,20 +775,20 @@ function Evolution({
   const years = rows.map((r) => r.year);
   const ticks = years.filter((_, i) => i % 2 === 0);
   const notes = observed.filter((p) => letters.has(p.year));
-  const shownRange = `${schoolYear(firstYear)} à ${schoolYear(lastObsYear)}`;
+  const shownRange = td("unite_panneau.de_a", { a: schoolYear(firstYear), b: schoolYear(lastObsYear) });
 
   return (
     <>
       <div
         className={s.chart}
         role="img"
-        aria-label={`${indicator.label}, ${name}, ${shownRange}. Valeurs dans le tableau ci-dessous.`}
+        aria-label={td("unite_panneau.courbe_alt", { indicateur: indicator.label, nom: name, periode: shownRange })}
       >
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={rows} margin={{ top: 24, right: 8, bottom: 0, left: 0 }}>
             <defs>
               <pattern id={hatchId} width="6" height="6" patternUnits="userSpaceOnUse">
-                <path d="M-1 1l2-2M0 6l6-6M5 7l2-2" stroke="#c3c8ce" strokeWidth="1" />
+                <path d="M-1 1l2-2M0 6l6-6M5 7l2-2" stroke="var(--nodata-line)" strokeWidth="1" />
               </pattern>
             </defs>
             <CartesianGrid stroke={RULE} vertical={false} />
@@ -801,7 +822,7 @@ function Evolution({
               isAnimationActive={false}
             />
             {hasBand && (
-              <Area dataKey="band" stroke="none" fill={ACCENT} fillOpacity={0.16} isAnimationActive={false} />
+              <Area dataKey="band" stroke="none" fill={FC} fillOpacity={0.2} isAnimationActive={false} />
             )}
             <Line
               dataKey="obs"
@@ -811,15 +832,15 @@ function Evolution({
               isAnimationActive={false}
               connectNulls={false}
               dot={(props: DotProps) => <Dot key={`d${props.index}`} {...props} current={current} letters={letters} unit={unit} />}
-              activeDot={{ r: 4, fill: ACCENT, stroke: "#fff", strokeWidth: 1.5 }}
+              activeDot={{ r: 4, fill: ACCENT, stroke: "var(--surface)", strokeWidth: 1.5 }}
             />
             {hasFc && (
               <Line
                 dataKey="fc"
-                stroke={ACCENT}
+                stroke={FC}
                 strokeWidth={2}
                 strokeDasharray="5 4"
-                dot={{ r: 3, fill: "#fff", stroke: ACCENT, strokeWidth: 1.5 }}
+                dot={{ r: 3, fill: "var(--surface)", stroke: FC, strokeWidth: 1.5 }}
                 isAnimationActive={false}
                 connectNulls={false}
               />
@@ -843,20 +864,20 @@ function Evolution({
         {hasFc ? (
           <>
             <span>
-              <i className={s.kLine} aria-hidden="true" /> observé
+              <i className={s.kLine} aria-hidden="true" /> {td("unite_panneau.observe")}
             </span>
             <span>
-              <i className={s.kDash} aria-hidden="true" /> prévision
+              <i className={s.kDash} aria-hidden="true" /> {td("unite_panneau.prevision")}
             </span>
             {hasBand && (
               <span>
-                <i className={s.kBand} aria-hidden="true" /> intervalle de prévision
+                <i className={s.kBand} aria-hidden="true" /> {td("unite_panneau.intervalle")}
               </span>
             )}
           </>
         ) : null}
-        {outliers.size > 0 && <span>Échelle coupée à {fmt(scale.max, unit)}, valeur réelle indiquée.</span>}
-        {scale.min > 0 && <span>Échelle à partir de {fmt(scale.min, unit)}.</span>}
+        {outliers.size > 0 && <span>{td("unite_panneau.echelle_coupee", { v: fmt(scale.max, unit) })}</span>}
+        {scale.min > 0 && <span>{td("unite_panneau.echelle_depuis", { v: fmt(scale.min, unit) })}</span>}
       </div>
     </>
   );
@@ -888,7 +909,7 @@ function Dot({
       fontSize={11.5}
       fontWeight={600}
       fill={INK}
-      stroke="#fff"
+      stroke="var(--surface)"
       strokeWidth={3}
       paintOrder="stroke"
       strokeLinejoin="round"
@@ -912,8 +933,8 @@ function Dot({
         cx={cx}
         cy={cy}
         r={isCur ? 3.8 : 2.8}
-        fill={isCur ? "#fff" : ACCENT}
-        stroke={isCur ? ACCENT : "#fff"}
+        fill={isCur ? "var(--surface)" : ACCENT}
+        stroke={isCur ? ACCENT : "var(--surface)"}
         strokeWidth={isCur ? 2 : 1.5}
       />
       {letter && label(cx, cy - 7, letter)}
@@ -932,6 +953,7 @@ function ChartTooltip({
   unit: string;
   letters: Map<number, string>;
 }) {
+  const td = useT("decision");
   if (!active || !payload?.length) return null;
   const p = payload[0].payload.point;
   if (!p) return null;
@@ -939,18 +961,14 @@ function ChartTooltip({
   return (
     <div className={s.tooltip}>
       <p>
-        <strong>{schoolYear(p.year)}</strong>, {p.kind === "forecast" ? "prévision" : "observé"}
+        <strong>{schoolYear(p.year)}</strong>, {td(p.kind === "forecast" ? "unite_panneau.prevision" : "unite_panneau.observe")}
       </p>
       <p>
         {fmt(p.value, unit)}
-        {letter ? ` (note ${letter})` : ""}
+        {letter ? ` (${td("unite_panneau.note")} ${letter})` : ""}
       </p>
-      {p.lo != null && p.hi != null && (
-        <p>
-          intervalle : {fmt1(p.lo)} à {fmt(p.hi, unit)}
-        </p>
-      )}
-      {p.is_estimated && <p>valeur estimée (créée en 2025)</p>}
+      {p.lo != null && p.hi != null && <p>{td("unite_panneau.intervalle_de_a", { lo: fmt1(p.lo), hi: fmt(p.hi, unit) })}</p>}
+      {p.is_estimated && <p>{td("unite_panneau.estimee")}</p>}
     </div>
   );
 }
@@ -970,19 +988,20 @@ function ValuesTable({
   unit: string;
   letters: Map<number, string>;
 }) {
+  const td = useT("decision");
   const rows = [...observed, ...forecasts].sort((a, b) => a.year - b.year);
   const hasInterval = rows.some((p) => p.lo != null && p.hi != null);
   return (
     <table className={s.table}>
       <thead>
         <tr>
-          <th scope="col">Année</th>
+          <th scope="col">{td("unite_panneau.col_annee")}</th>
           <th scope="col" className={s.r}>
-            Valeur
+            {td("unite_panneau.col_valeur")}
           </th>
           {hasInterval && (
             <th scope="col" className={s.r}>
-              Intervalle
+              {td("unite_panneau.col_intervalle")}
             </th>
           )}
         </tr>
@@ -996,19 +1015,19 @@ function ValuesTable({
           >
             <th scope="row">
               {schoolYear(p.year)}
-              {p.kind === "forecast" ? " (prévision)" : ""}
+              {p.kind === "forecast" ? ` (${td("unite_panneau.prevision")})` : ""}
             </th>
             <td className={s.r}>
               {fmt(p.value, unit)}
               {p.is_estimated ? (
-                <abbr className={s.noteMark} title="valeur estimée (créée en 2025)">
+                <abbr className={s.noteMark} title={td("unite_panneau.estimee")}>
                   *
                 </abbr>
               ) : null}
               <NoteMark letter={letters.get(p.year)} />
             </td>
             {hasInterval && (
-              <td className={s.r}>{p.lo != null && p.hi != null ? `${fmt1(p.lo)} à ${fmt1(p.hi)}` : ""}</td>
+              <td className={s.r}>{p.lo != null && p.hi != null ? td("unite_panneau.de_a", { a: fmt1(p.lo), b: fmt1(p.hi) }) : ""}</td>
             )}
           </tr>
         ))}

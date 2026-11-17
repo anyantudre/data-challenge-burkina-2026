@@ -1,9 +1,9 @@
 "use client";
-// Language button of the page header: one 44 px button that shows the other language by its own
-// name (« Mooré » in French, « Français » in Mooré) and switches to it. The accessible name starts
-// with that visible word, so speech input ("click Mooré") finds it.
+// Language switch of the page header: a segmented control « FR | Mooré ». Each option is named in
+// its own language (endonym), whatever the interface language, so speech input ("click Mooré")
+// finds it.
+import Segmented from "@/components/ui/Segmented";
 import { translate, useLang, useT, type Lang } from "@/lib/i18n";
-import s from "./shell.module.css";
 
 export interface LangSwitchProps {
   className?: string;
@@ -14,19 +14,17 @@ const endonym = (l: Lang) => translate("fr", "common", `langue.${l}`).text;
 
 export default function LangSwitch({ className }: LangSwitchProps) {
   const { lang, setLang } = useLang();
-  const t = useT("shell");
-  const next: Lang = lang === "fr" ? "mos" : "fr";
-  const name = endonym(next);
-  const label = `${name}, ${t("langue.passer", { langue: name.toLowerCase() })}`;
+  const tc = useT("common");
   return (
-    <button
-      type="button"
-      className={`${s.langBtn} ${className ?? ""}`}
-      onClick={() => setLang(next)}
-      aria-label={label}
-      title={label}
-    >
-      <span lang={next}>{name}</span>
-    </button>
+    <Segmented<Lang>
+      label={tc("langue.choisir")}
+      value={lang}
+      onChange={setLang}
+      className={className}
+      options={[
+        { value: "fr", label: translate("fr", "common", "langue.fr_court").text, ariaLabel: endonym("fr"), lang: "fr" },
+        { value: "mos", label: endonym("mos"), lang: "mos" },
+      ]}
+    />
   );
 }
