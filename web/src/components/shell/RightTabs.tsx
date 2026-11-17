@@ -1,12 +1,13 @@
 "use client";
-// Generic right panel: tabs (role=tablist, arrows, Home, End) whose active tab is the `onglet` of
-// the map bus (so it lives in the URL, `onglet=`), foldable to a 44 px strip on wide screens and a
-// bottom sheet with three heights below 1024 px. Every panel stays mounted (hidden when inactive)
-// so a conversation or a form keeps its state. Folding and Escape give the focus back to the
-// control that reopens the panel.
+// Generic right panel: tabs (role=tablist, arrows, Home, End), an icon over each label and an
+// indicator that slides under the active one, whose active tab is the `onglet` of the map bus (so
+// it lives in the URL, `onglet=`). Foldable from the top bar (panelStore) to a column of icons on
+// wide screens; a bottom sheet with three heights below 1024 px. Every panel stays mounted (hidden
+// when inactive) so a conversation or a form keeps its state.
 import {
   useCallback,
   useEffect,
+  type CSSProperties,
   useId,
   useRef,
   useState,
@@ -18,7 +19,8 @@ import type { Onglet } from "@/lib/agentTypes";
 import { useT } from "@/lib/i18n";
 import { mapBus as defaultBus, useMapState, type MapBus } from "@/lib/mapBus";
 import type { SheetHeight } from "@/lib/sheet";
-import { Icon } from "./icons";
+import { Icon, type ShellIcon } from "./icons";
+import { panelStore, usePanel } from "./panelStore";
 import s from "./shell.module.css";
 
 export interface RightTab {
@@ -26,16 +28,25 @@ export interface RightTab {
   /** Visible label; default: shell catalogue `onglets.<id>`. */
   label?: string;
   content: ReactNode;
-  /** Short count or mark after the label (e.g. basket size). */
+  /** Short count or mark on the icon (e.g. basket size). */
   badge?: ReactNode;
+  /** Icon over the label; default: the icon of the tab id. */
+  icon?: ShellIcon;
 }
+
+const TAB_ICONS: Record<Onglet, ShellIcon> = {
+  classement: "classement",
+  unite: "unite",
+  selection: "decider",
+  assistant: "assistant",
+};
 
 export type { SheetHeight };
 const HEIGHTS: SheetHeight[] = ["basse", "moitie", "haute"];
 
 export interface RightTabsProps {
   tabs: RightTab[];
-  /** Controlled unfolded state (wide screens). Uncontrolled: open, kept in the URL as `droite=0`. */
+  /** Controlled unfolded state (wide screens). Uncontrolled: panelStore, kept in the URL as `droite=0`. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   /** Accessible name of the panel (default "Panneau latéral"). */
@@ -48,7 +59,6 @@ export interface RightTabsProps {
 }
 
 const MOBILE = "(max-width: 1023.98px)";
-const RIGHT_PARAM = "droite";
 
 function useMobile(): boolean {
   const [m, setM] = useState(false);
@@ -60,18 +70,6 @@ function useMobile(): boolean {
     return () => mq.removeEventListener("change", on);
   }, []);
   return m;
-}
-
-function writeRightParam(open: boolean) {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    if (open) params.delete(RIGHT_PARAM);
-    else params.set(RIGHT_PARAM, "0");
-    const qs = params.toString().replace(/%2C/gi, ",").replace(/%3A/gi, ":");
-    window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`);
-  } catch {
-    /* no history */
-  }
 }
 
 export default function RightTabs({
@@ -90,26 +88,22 @@ export default function RightTabs({
   const mobile = useMobile();
   const activeId: Onglet = tabs.some((x) => x.id === onglet) ? onglet : (tabs[0]?.id ?? onglet);
 
-  const [openState, setOpenState] = useState(true);
+  const panel = usePanel();
   useEffect(() => {
-    if (openProp === undefined) setOpenState(new URLSearchParams(window.location.search).get(RIGHT_PARAM) !== "0");
+    if (openProp === undefined) panelStore.readUrl();
   }, [openProp]);
-  const open = openProp ?? openState;
+  const open = openProp ?? panel.open;
 
   const [sheet, setSheet] = useState<SheetHeight>("basse");
   const [animate, setAnimate] = useState(false);
   const tabRefs = useRef(new Map<Onglet, HTMLButtonElement>());
   const stripRef = useRef(new Map<Onglet, HTMLButtonElement>());
   const handleRef = useRef<HTMLButtonElement>(null);
-  const foldRef = useRef<HTMLButtonElement>(null);
 
   const setOpen = useCallback(
     (next: boolean) => {
       setAnimate(true);
-      if (openProp === undefined) {
-        setOpenState(next);
-        writeRightParam(next);
-      }
+      if (openProp === undefined) panelStore.setOpen(next);
       onOpenChange?.(next);
     },
     [openProp, onOpenChange],
@@ -152,10 +146,19 @@ export default function RightTabs({
     else if (!open) setOpen(true);
   }, [activeId, mobile, open, raiseOnChange, setOpen]);
 
-  const fold = () => {
-    setOpen(false);
-    requestAnimationFrame(() => stripRef.current.get(activeId)?.focus());
-  };
+  // Phones: the bottom bar's Décider and Assistant raise the sheet to mid height.
+  const raiseN = panel.raise?.n ?? 0;
+  const lastRaise = useRef(raiseN);
+  useEffect(() => {
+    if (lastRaise.current === raiseN) return;
+    lastRaise.current = raiseN;
+    const h = panelStore.get().raise?.height;
+    if (mobile && h) {
+      setAnimate(true);
+      setSheet((cur) => (HEIGHTS.indexOf(cur) < HEIGHTS.indexOf(h) ? h : cur));
+    }
+  }, [raiseN, mobile]);
+
   const unfold = (id: Onglet) => {
     select(id);
     setOpen(true);
@@ -230,23 +233,15 @@ export default function RightTabs({
 
   return (
     <aside
+      id="shell-panel"
       className={s.right}
       aria-label={label ?? t("onglets.titre")}
       data-open={open ? "true" : "false"}
       data-sheet={sheet}
       data-animate={animate ? "true" : undefined}
     >
-      {/* Folded strip (wide screens): one vertical button per tab. */}
+      {/* Folded (wide screens): a column of icons, one per tab, named by a tooltip. */}
       <div className={s.strip} hidden={open || mobile}>
-        <button
-          type="button"
-          className={s.stripOpen}
-          onClick={() => unfold(activeId)}
-          aria-label={t("onglets.ouvrir")}
-          title={t("onglets.ouvrir")}
-        >
-          <Icon name="chevron" size="sm" className={s.flip} />
-        </button>
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -257,9 +252,18 @@ export default function RightTabs({
             type="button"
             className={s.stripTab}
             data-active={tab.id === activeId ? "true" : undefined}
+            aria-label={labelOf(tab)}
             onClick={() => unfold(tab.id)}
           >
-            <span>{labelOf(tab)}</span>
+            <Icon name={tab.icon ?? TAB_ICONS[tab.id]} size="lg" />
+            {tab.badge !== undefined && tab.badge !== null ? (
+              <span className={s.tabBadge} aria-hidden="true">
+                {tab.badge}
+              </span>
+            ) : null}
+            <span className={s.tip} aria-hidden="true">
+              {labelOf(tab)}
+            </span>
           </button>
         ))}
       </div>
@@ -280,7 +284,12 @@ export default function RightTabs({
         </button>
 
         <div className={s.tabsHead}>
-          <div role="tablist" aria-label={label ?? t("onglets.titre")} className={s.tablist}>
+          <div
+            role="tablist"
+            aria-label={label ?? t("onglets.titre")}
+            className={s.tablist}
+            style={{ "--n": tabs.length, "--i": Math.max(0, tabs.findIndex((x) => x.id === activeId)) } as CSSProperties}
+          >
             {tabs.map((tab, i) => {
               const selected = tab.id === activeId;
               return (
@@ -304,31 +313,24 @@ export default function RightTabs({
                   onKeyDown={(e) => onTabKey(e, i)}
                   {...(tab.label ? {} : t.attrs(`onglets.${tab.id}`))}
                 >
-                  {labelOf(tab)}
-                  {tab.badge !== undefined && tab.badge !== null ? (
-                    <span className={s.tabBadge}>
-                      <span className="visually-hidden">, </span>
-                      {tab.badge}
-                      {typeof tab.badge === "number" ? (
-                        <span className="visually-hidden"> {t(tab.badge > 1 ? "onglets.badge_unites" : "onglets.badge_unite")}</span>
-                      ) : null}
-                    </span>
-                  ) : null}
+                  <span className={s.tabIcon}>
+                    <Icon name={tab.icon ?? TAB_ICONS[tab.id]} />
+                    {tab.badge !== undefined && tab.badge !== null ? (
+                      <span className={s.tabBadge}>
+                        <span className="visually-hidden">, </span>
+                        {tab.badge}
+                        {typeof tab.badge === "number" ? (
+                          <span className="visually-hidden"> {t(tab.badge > 1 ? "onglets.badge_unites" : "onglets.badge_unite")}</span>
+                        ) : null}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className={s.tabLabel}>{labelOf(tab)}</span>
                 </button>
               );
             })}
+            <span className={s.tabInd} aria-hidden="true" />
           </div>
-          <button
-            ref={foldRef}
-            type="button"
-            className={s.fold}
-            onClick={fold}
-            aria-label={t("onglets.replier")}
-            title={t("onglets.replier")}
-            hidden={mobile}
-          >
-            <Icon name="panneau" size="md" />
-          </button>
         </div>
 
         {tabs.map((tab) => (
