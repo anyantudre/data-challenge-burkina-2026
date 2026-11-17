@@ -310,6 +310,29 @@ def residue(text: str) -> bool:
     return bool(_RESIDUE.search(strip_tags(text or "")))
 
 
+_TAIL_START = re.compile(r"[!@<{\[|`]|\b[a-z]+_[a-z_]+\(|(?:R13_)?BF\d{2,8}")
+
+
+def trim_tail(raw: str) -> str | None:
+    """The answer without a residue at its very end only (« … 801 497 habitants de 5 à 14 ans.
+    !include @ui_select_unit(pcode=BF1300) »): the readable text before it, when it ends a sentence
+    and the residue is short, else None (the whole answer is then rejected)."""
+    t = (raw or "").rstrip()
+    cands = []
+    if "\n" in t:
+        cands.append(t.rsplit("\n", 1)[0])
+    tail_from = max(0, len(t) - 160)
+    if m := _TAIL_START.search(t, tail_from):
+        cands.append(t[: m.start()])
+    for c in cands:
+        c = c.rstrip()
+        if len(t) - len(c) > 120 or len(c) < 40 or not re.search(r"[.!?)»]$", c):
+            continue
+        if not unusable(plain_text(c)) and not residue(c):
+            return c
+    return None
+
+
 def unusable(text: str) -> list[str]:
     """Why a model's text cannot be shown (empty list when it can): JSON or markup residue, technical
     keys or raw ids, too short to be a sentence, unusual characters, too few letters. Calibrated

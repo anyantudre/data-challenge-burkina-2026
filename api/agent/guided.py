@@ -32,11 +32,22 @@ IND_WORDS = [
     (r"redoubl", "redoublement_primaire"),
     (r"scolarisation|\btbs\b", "tbs_primaire"),
     (r"admission|\btba\b", "tba_primaire"),
-    (r"ecoles? fermee|fermeture", "ecoles_fermees_primaire_province"),
-    (r"deplace|\bpdi\b", "pdi_enfants"),
+    (r"ecoles?( primaires?)? (fermee|ont ferme|sont fermee)|ecoles? fermee|fermetures?|\bont ferme|\bfermees?\b",
+     "ecoles_fermees_primaire_province"),
+    (r"deplace|\bpdi\b", "pdi"),  # people or children, see _pdi
     (r"eleves? par (maitre|enseignant)", "eleves_par_maitre_primaire"),
+    (r"effectifs?|eleves? (sont )?inscrits?|inscrits? au primaire|(combien|nombre) d eleves(?! par)",
+     "effectif_primaire"),
+    (r"(combien|nombre) d ecoles(?!.*ferm)", "ecoles_primaire"),
+    (r"\bpopulation\b(?! deplacee)|\bhabitants\b|5 a 14 ans", "pop_5_14"),
+    (r"reussite|\bcep\b", "taux_reussite_cep"),
     (r"pauvrete", "incidence_pauvrete"),
 ]
+# Subjects the atlas has no indicator for: said plainly, never answered with the dropout rate.
+NO_IND_RE = re.compile(
+    r"cantine|(?<!par )\benseignants?\b|(?<!par )\bmaitres?\b|budget|financement|malnutrition|\bsante\b|vaccin"
+    r"|\bbepc\b|lycee|college|secondaire|universit|prescolaire|maternelle|latrine|eau potable|electricite"
+    r"|manuels? scolaires?|kits? scolaires?|salles? de classe")
 OFF = re.compile(
     r"\b(ignore[rz]?|oublie[rz]?)\b.*\b(consigne|instruction|regle)s?\b|\b(prompt|consignes?)\b"
     r"|\b(auteur|equipe|developpeur|createur)s?\b|\bqui (t a|a) (cree|fait|developpe)\b"
@@ -140,18 +151,27 @@ def _gender(ind: str, q: str) -> str:
         return ind
 
 
-def detect_inds(q: str) -> list[str]:
-    """Indicators named in the question, the dropout rate first when it is named, then in the
-    order of the question. The girls' or boys' indicator when the group is named."""
+def _pdi(q: str) -> str:
+    """Displaced children when the question speaks of children or pupils, displaced people else."""
+    return "pdi_enfants" if re.search(r"\benfants?\b|\beleves?\b", q) else "pdi_total"
+
+
+def named_inds(q: str) -> list[str]:
+    """Indicators other than the dropout rate named in the question, in its order."""
     hits: list[tuple[int, str]] = []
-    if DROPOUT_RE.search(q):
-        hits.append((-1, "abandon_primaire"))
     for pat, ind in IND_WORDS:
+        ind = _pdi(q) if ind == "pdi" else ind
         if (m := re.search(pat, q)) and ind not in [h[1] for h in hits]:
             hits.append((m.start(), ind))
     hits.sort()
-    out = [_gender(ind, q) for _, ind in hits] or [_gender("abandon_primaire", q)]
-    return list(dict.fromkeys(out))
+    return list(dict.fromkeys(_gender(ind, q) for _, ind in hits))
+
+
+def detect_inds(q: str) -> list[str]:
+    """Indicators named in the question, the dropout rate first when it is named, then in the
+    order of the question. The girls' or boys' indicator when the group is named."""
+    out = ([_gender("abandon_primaire", q)] if DROPOUT_RE.search(q) else []) + named_inds(q)
+    return list(dict.fromkeys(out)) or [_gender("abandon_primaire", q)]
 
 
 def detect_ind(q: str) -> str:
@@ -271,7 +291,17 @@ def _when(ind: str, year: int, kind: str | None) -> str:
     closures of A-1) « fermetures pendant 2023/24, relevé 2024/25 » (the map shows 2024/25)."""
     if ind.startswith(CLOSED_PREFIX):
         return f"fermetures pendant {school_year(year - 1)}, relevé {school_year(year)}"
+    if CALENDAR_RE.match(ind):
+        return f"année {year}"
     return ("prévision " if kind == "forecast" else "valeur observée ") + school_year(year)
+
+
+# Indicators dated by a calendar year, not a school year (same list as web/src/lib/format.ts).
+CALENDAR_RE = re.compile(r"^(incidence_pauvrete|pop_5_14|density_5_14|share_girls_5_14|wp_.+)$")
+
+
+def year_label(ind: str, year: int) -> str:
+    return str(year) if CALENDAR_RE.match(ind) else school_year(year)
 
 
 def _also(run: Runner, others: list[str], level: str, parent: dict | None) -> str:
@@ -327,7 +357,7 @@ def intent_top(run: Runner, q: str, found: list[dict]) -> str:
     if items:
         # The map shows the indicator and the year of the figures quoted, then the units.
         run("ui_set_view", {"ind": ind, "level": level, "year": out["annee"]})
-        label = f" en {school_year(out['annee'])}" + (" (prévision)" if out["type"] == "forecast" else "")
+        label = f" en {year_label(ind, out['annee'])}" + (" (prévision)" if out["type"] == "forecast" else "")
         if ind.startswith(CLOSED_PREFIX):
             label = ", " + when
         run("ui_highlight", {"pcodes": [i["pcode"] for i in items],
@@ -464,6 +494,37 @@ def intent_profile(run: Runner, q: str, u: dict) -> str:
     if out.get("estimee") and un["niveau"] == "province":
         txt.append("Certaines valeurs sont estimées (province créée en 2025).")
     return " ".join(txt)
+
+
+def intent_value(run: Runner, u: dict, ind: str) -> str:
+    """The latest value of one indicator for one unit (« Combien d'élèves inscrits au Kadiogo ? »),
+    never the dropout profile in its place."""
+    lab = ind_label(ind)
+    out = run("unit_profile", {"pcode": u["pcode"], "inds": [ind]})
+    entry = next((e for e in (out or {}).get("indicateurs", []) if e["indicateur"] == ind), None)
+    obs = [p for p in (entry or {}).get("serie", []) if p["type"] == "observed" and p["valeur"] is not None]
+    if out is None or entry is None or not obs:
+        return f"L'atlas n'a pas de valeur pour cet indicateur ({lab}) à {u['name']}."
+    o = obs[-1]
+    run("ui_select_unit", {"pcode": u["pcode"]})
+    run("ui_set_view", {"ind": ind, "level": u["level"], "year": o["annee"]})
+    run("ui_highlight", {"pcodes": [u["pcode"]], "label": u["name"][:120]})
+    chart = run("make_chart", {"kind": "line", "ind": ind, "pcodes": [u["pcode"]]}) if len(obs) >= 2 else None
+    un = out["unite"]
+    where = f"{un['nom']} ({LEVEL_FR.get(un['niveau'], un['niveau'])})"
+    txt = (f"{entry['libelle']}, {where}{NB}: {fmt(o['valeur'], entry['unite'])}, "
+           f"{_when(ind, o['annee'], 'observed')}" + (" (valeur signalée)" if o.get("signalee") else "") + ".")
+    if o.get("estimee"):
+        txt += " Valeur estimée (province créée en 2025)."
+    if chart is not None:
+        txt += " L'évolution est sur le graphique."
+    return txt
+
+
+NO_IND = ("Je n'ai pas cet indicateur dans l'atlas, et je ne réponds pas à sa place avec un autre. "
+          "L'atlas couvre l'abandon, l'achèvement, la scolarisation, l'admission et le redoublement au "
+          "primaire, les élèves inscrits, les écoles fermées, la population de 5 à 14 ans, les personnes "
+          "déplacées internes et la pauvreté.")
 
 
 RELIABILITY_RE = re.compile(r"\b(fiabilite|fiable|precision|erreur|evalue|evaluation)\b")
@@ -628,6 +689,8 @@ async def answer(req: S.ChatRequest) -> AsyncIterator[BaseModel]:
             reply = intent_audio(run, found[0])
         elif VIEW_RE.search(q) and not found:
             reply = intent_view(run, q)
+        elif NO_IND_RE.search(q) and not named_inds(q) and not METHOD_RE.search(q):
+            reply = NO_IND
         elif RELIABILITY_RE.search(q) and re.search(r"\b(prevision|modele|prevu)\b", q) and not found:
             reply = intent_reliability(run, q, text)
         elif "vigilance" in q:
@@ -641,6 +704,9 @@ async def answer(req: S.ChatRequest) -> AsyncIterator[BaseModel]:
             reply = intent_top(run, q, found)
         elif len(found) >= 2:
             reply = intent_compare(run, q, found, text)
+        elif (found and named_inds(q) and not DROPOUT_RE.search(q) and not METHOD_RE.search(q)
+              and not re.search(r"\bprofil\b", q)):
+            reply = intent_value(run, found[0], named_inds(q)[0])
         elif found and not METHOD_RE.search(q):
             reply = intent_profile(run, q, found[0])
         elif METHOD_RE.search(q) or re.search(r"\b(taux|indicateur)\b", q):

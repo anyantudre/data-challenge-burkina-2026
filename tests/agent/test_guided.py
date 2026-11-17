@@ -158,3 +158,39 @@ def test_compare_since_a_year_gives_the_first_and_the_latest_observed(client):
     assert "Pelga\u00a0: 2,0\u00a0% en 2019/20" in t
     assert "|" not in t  # no table
     assert next(e for e in evs if e["event"] == "check")["status"] == "ok"
+
+
+@pytest.mark.parametrize("q, ind", [
+    ("quelles provinces ont le plus d ecoles primaires fermees", "ecoles_fermees_primaire_province"),
+    ("combien d ecoles ont ferme dans le yatenga", "ecoles_fermees_primaire_province"),
+    ("combien d eleves sont inscrits au primaire au kadiogo", "effectif_primaire"),
+    ("quelle population de 5 a 14 ans dans le kadiogo", "pop_5_14"),
+    ("combien de personnes deplacees internes dans le soum", "pdi_total"),
+    ("combien d enfants deplaces dans le soum", "pdi_enfants"),
+])
+def test_the_indicator_named_is_read(q, ind):
+    assert guided.detect_inds(q)[0] == ind
+
+
+def test_a_ranking_on_closed_schools_is_not_a_ranking_on_dropout(client):
+    _, evs = chat(client, "Quelles provinces ont le plus d'écoles primaires fermées ?")
+    text = _text(evs)
+    assert text.startswith("Écoles primaires fermées") and "abandon" not in text
+    assert "Nabri (35\u00a0écoles)" in text or "Nabri (35 écoles)" in text
+
+
+def test_a_value_of_one_unit_is_given_not_the_dropout_profile(client):
+    _, evs = chat(client, "Combien d'écoles ont fermé à Nabri ?")
+    text = _text(evs)
+    assert "35 écoles" in text and "fermetures pendant 2023/24" in text and "abandon" not in text
+    assert "unit_profile" in _tools(evs)
+    _, evs = chat(client, "Quelle population de 5 à 14 ans à Nabri ?")
+    text = _text(evs)
+    assert "50\u00a0000 habitants, année 2023" in text and "abandon" not in text
+
+
+def test_an_indicator_the_atlas_has_not_is_said(client):
+    _, evs = chat(client, "Combien de cantines scolaires à Nabri ?")
+    text = _text(evs)
+    assert text.startswith("Je n'ai pas cet indicateur") and "abandon" in text  # in the list of what exists
+    assert "Nabri" not in text and not _tools(evs)

@@ -21,8 +21,8 @@ from pydantic import BaseModel, ValidationError
 
 from api.agent import schemas as S
 from api.agent.guard import (
-    allowed_numbers, citations, plain_names, plain_text, residue, strip_quotes, tool_strings, typo_fr, unusable,
-    unverified, wrong_counts,
+    allowed_numbers, citations, plain_names, plain_text, residue, strip_quotes, tool_strings, trim_tail, typo_fr,
+    unusable, unverified, wrong_counts,
 )
 from api.agent.llm import LLMChain, ProviderError
 from api.agent.prompts import RETRY, system_prompt
@@ -238,7 +238,8 @@ class Turn:
         if (v := data_view(run)) is not None:
             self.view = v
         if run.name == "ui_set_view":
-            if run.events and isinstance(run.events[0], S.EvToolStart) and run.events[0].id != "auto_view"                     and "ind" in run.args:
+            start = run.events[0] if run.events else None
+            if isinstance(start, S.EvToolStart) and start.id != "auto_view" and "ind" in run.args:
                 self.model_view = True
             # An indicator or a level alone sends the map back to the latest observed year.
             new = {k: v for k, v in run.args.items() if k in ("ind", "level", "year")}
@@ -402,6 +403,11 @@ async def run_llm(req: S.ChatRequest, chain: LLMChain) -> AsyncIterator[BaseMode
     raw, text = text, polish(text, turn)
     # Checked after polish, and on the raw text for JSON or markup that polish would only cut.
     why = unusable(text) or (["résidu de JSON ou de balise"] if residue(raw) else [])
+    if why and (cut := trim_tail(raw)) is not None:
+        # A residue at the very end only (a tool call written as text): the answer before it stays.
+        log.warning("résidu en fin de réponse retiré (%s) : %r", ", ".join(why), raw[len(cut):][:120])
+        raw, text = cut, polish(cut, turn)
+        why = unusable(text)
     if why:  # nothing sent yet: the guided mode answers, with an honest notice
         log.warning("réponse du modèle inutilisable (%s) : %r", ", ".join(why), raw[:160])
         raise UnusableAnswer(why)

@@ -145,3 +145,23 @@ def test_an_unreadable_new_attempt_keeps_the_first_text(client):
     _, evs = chat(client, "Profil de Nabri")
     assert "Nabri\u00a0: prévision de 24,6" in _text(evs) and "texte" not in _text(evs)
     assert next(e for e in evs if e["event"] == "check" and e["status"] != "retry")["status"] == "unverified"
+
+
+def test_a_residue_at_the_very_end_is_cut_not_the_whole_answer(client):
+    chain = FakeChain([
+        {"tools": [("unit_profile", {"pcode": "BF9101", "inds": ["pop_5_14"]})]},
+        {"text": "Nabri compte 50 000 habitants de 5 à 14 ans en 2023. !include @ui_select_unit(pcode=BF9101)"},
+    ])
+    use_chain(chain)
+    _, evs = chat(client, "Quelle population de 5 à 14 ans à Nabri ?")
+    text = _text(evs)
+    assert not text.startswith(UNUSABLE_PREFIX)
+    assert text.startswith("Nabri compte 50") and text.endswith("000 habitants de 5 à 14 ans en 2023.")
+    assert "include" not in text and "@" not in text
+
+
+def test_a_residue_in_the_middle_still_falls_back(client):
+    chain = FakeChain([{"text": '{"pcode": "BF9101"} Nabri est en tête des provinces de la région.'}])
+    use_chain(chain)
+    _, evs = chat(client, "Quelle province est en tête ?")
+    assert _text(evs).startswith(UNUSABLE_PREFIX)
