@@ -10,6 +10,7 @@ import { numberFormat, schoolYear } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { coverage, type Coverage, type ScreenTable } from "@/lib/screen";
 import { useProvinceTable, useScreen, yearLabel, type ProvinceTableData } from "@/lib/useProvinceTable";
+import AllPupilsNote, { useShownView } from "./AllPupilsNote";
 import s from "./decision.module.css";
 
 export interface CriterionDef {
@@ -69,6 +70,9 @@ function parseNumber(s: string): number | null {
 
 const fmtValue = (v: number) => (Math.abs(v) >= 1000 ? nf0.format(v) : nf1.format(v));
 
+/** A population said in running text: to the thousand above 10 000 (the exact value stays in the title). */
+const roughCount = (v: number) => nf0.format(v >= 10_000 ? Math.round(v / 1000) * 1000 : v);
+
 /** Numeric field that keeps the typed text while focused (a trailing comma, an empty field). */
 function NumberField(props: { id: string; value: number; disabled: boolean; label: string; onValue: (v: number) => void }) {
   const [text, setText] = useState<string | null>(null);
@@ -103,6 +107,7 @@ export default function ScreenPanel({ bus = mapBus, hideTitle }: ScreenPanelProp
   const table = useProvinceTable(extra);
   const result = useScreen(table, filter);
   const data = table.status === "ready" ? table.data : null;
+  const shown = useShownView();
 
   // thresholds being typed or dragged, sent to the bus after a short pause
   const [draft, setDraft] = useState<Record<string, number>>({});
@@ -111,9 +116,14 @@ export default function ScreenPanel({ bus = mapBus, hideTitle }: ScreenPanelProp
 
   const emit = useCallback(
     (next: FilterSpec | null) => {
-      bus.apply({ type: "set_filter", filtre: next ? cleanFilter(next) : null });
+      const clean = next ? cleanFilter(next) : null;
+      bus.apply({ type: "set_filter", filtre: clean });
+      // The filter works on the 47 provinces: a map in regions (or communes) moves to the provinces of
+      // the forecast year. Level and year go together (a level alone sets the year back).
+      if (clean && shown.level && shown.level !== "province" && data)
+        bus.apply({ type: "set_view", level: "province", year: data.forecastYear });
     },
-    [bus],
+    [bus, shown.level, data],
   );
 
   const current = (): FilterSpec => {
@@ -214,6 +224,8 @@ export default function ScreenPanel({ bus = mapBus, hideTitle }: ScreenPanelProp
         </div>
       )}
 
+      <AllPupilsNote />
+
       <div className={s.section}>
         <h3 className={s.sectionTitle}>{t("filtre.presets")}</h3>
         <div className={s.presets}>
@@ -246,7 +258,7 @@ export default function ScreenPanel({ bus = mapBus, hideTitle }: ScreenPanelProp
           <>
             <p className={s.counterMain}>
               {t("filtre.compteur", { count: result.retenues.length })},{" "}
-              {t("filtre.enfants", { n: nf0.format(result.enfants5_14) })}
+              <span title={nf0.format(result.enfants5_14)}>{t("filtre.enfants", { n: roughCount(result.enfants5_14) })}</span>
             </p>
             <p className={s.counterSub}>
               {t("filtre.detail", { exclues: result.exclues.length, nonEval: result.nonEvaluables.length })}

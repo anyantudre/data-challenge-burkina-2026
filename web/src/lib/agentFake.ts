@@ -254,6 +254,22 @@ function brokenStream(session: string): Ev[] {
   return [META(session), { event: "tool_start", id: "t1", name: "unit_profile", label_fr: "Profil d'une unité", args: { pcode: "BF5401" } }];
 }
 
+// ---------- scenario: an answer reduced to the unit name (Nahouri, BF5102) ----------
+
+function bare(session: string): Ev[] {
+  return [
+    META(session),
+    { event: "tool_start", id: "t1", name: "unit_profile", label_fr: "Profil d'une unité", args: { pcode: "BF5102", inds: [] } },
+    { event: "tool_end", id: "t1", name: "unit_profile", ok: true, duration_ms: 31, summary_fr: `Nahouri, province${NB}: 9 indicateur(s)` },
+    { event: "tool_start", id: "t2", name: "ui_select_unit", label_fr: "Fiche d'une unité", args: { pcode: "BF5102" } },
+    { event: "ui", action: { type: "select_unit", pcode: "BF5102" } },
+    { event: "tool_end", id: "t2", name: "ui_select_unit", ok: true, duration_ms: 1, summary_fr: "Fiche de Nahouri" },
+    { event: "delta", text: "Nahouri" },
+    { event: "check", status: "ok", unverified: [] },
+    { event: "done", reason: "end" },
+  ];
+}
+
 function pick(req: ChatRequest): Ev[] {
   const q = (req.messages[req.messages.length - 1]?.content ?? "")
     .toLowerCase()
@@ -262,6 +278,7 @@ function pick(req: ChatRequest): Ev[] {
   const s = req.session_id;
   if (/quota/.test(q)) return quota(s);
   if (/coupure/.test(q)) return brokenStream(s);
+  if (/nahouri/.test(q)) return bare(s);
   if (/moore|audio|ecouter/.test(q)) return audio(s);
   if (/compar|yaadga|autres provinces/.test(q)) return yaadga(s, /non verifie/.test(q));
   if (/depass|20 ?%|20\s|priorit|plus eleve|plus exposee/.test(q)) return above20(s);

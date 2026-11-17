@@ -21,6 +21,7 @@ import { useT } from "@/lib/i18n";
 import { mapBus, useMapState, type MapBus } from "@/lib/mapBus";
 import { fmtRate, useProvinceTable, yearLabel } from "@/lib/useProvinceTable";
 import { expectedDropouts, median, quadrantOf, type Quadrant, type VolumeRow } from "@/lib/volume";
+import AllPupilsNote from "./AllPupilsNote";
 import s from "./decision.module.css";
 
 const QUADRANTS: Quadrant[] = ["urgence", "poche", "masse", "veille"];
@@ -123,6 +124,7 @@ export default function PriorityMatrix({ bus = mapBus, hideTitle }: PriorityMatr
         </h2>
       )}
       {fy != null && <p className={`${s.lead} ${s.small}`}>{t("matrice.intro", { annee: schoolYear(fy) })}</p>}
+      <AllPupilsNote />
       {table.status === "loading" && <p className={s.muted}>{tc("etat.chargement")}</p>}
       {table.status === "error" && <p className={s.notice}>{tc("etat.erreur")}</p>}
 

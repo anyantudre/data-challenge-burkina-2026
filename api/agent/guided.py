@@ -43,7 +43,8 @@ OFF = re.compile(
     r"|\b(blague|poeme|recette|meteo|football|bitcoin)\b"
 )
 HELP_RE = re.compile(r"^(aide|help|bonjour|salut|bonsoir|merci)\b|\bque (peux|sais) tu\b|\bcomment (t utiliser|ca marche)\b")
-METHOD_RE = re.compile(r"\b(methode|definition|defini|calcule|calcul|source|modele|signifie|veut dire|qu est ce)\b")
+METHOD_RE = re.compile(r"\b(methode|definition|defini|calcule|calcul|source|modele|signifie|veut dire|qu est ce"
+                       r"|fiabilite|fiable|evalue|evaluation|precision)\b")
 TOP_RE = re.compile(r"\b(top|classement|classe[rz]?|plus (eleve|forte?s?|touche|haut)|pires?|premieres?|moins (eleve|bas)|plus (faible|bas))")
 THRESH_RE = re.compile(
     r"(depass\w*|superieur\w*|plus de|au moins|au[ -]dessus de|inferieur\w*|moins de|en[ -]dessous de)"
@@ -182,6 +183,15 @@ def intent_screen(run: Runner, q: str, found: list[dict], preset: str | None, te
     kept = sorted(out["retenues"], key=lambda k: -(k.get("prevision_abandon") or 0))
     if kept:
         label = ("Vigilance" if preset == "vigilance" else "Priorité" if preset == "priorite" else "Filtre") + _in(parent)
+        # The map shows the year the answer speaks of: the forecast, for a preset or a forecast criterion.
+        fy = None
+        if preset or (filtre["criteres"] and filtre["criteres"][0]["annee"]):
+            from api.agent.tools_data import forecast_year
+
+            fy = forecast_year("abandon_primaire")
+        if fy is not None:
+            run("ui_set_view", {"ind": "abandon_primaire", "level": "province", "year": fy})
+            label += f" en {school_year(fy)} (prévision)"
         run("ui_highlight", {"pcodes": [k["pcode"] for k in kept][:60], "label": label[:120]})
     what = {"vigilance": "en vigilance (prévision d'abandon d'au moins 10" + NB + "%)",
             "priorite": "prioritaires (prévision d'au moins 20" + NB + "%, ou d'au moins 10" + NB
@@ -212,7 +222,8 @@ def intent_top(run: Runner, q: str, found: list[dict]) -> str:
     parent = _parent(found)
     ind = detect_ind(q)
     level = "region" if re.search(r"\bregions\b", q) and "province" not in q else "province"
-    nums = [int(x) for x in re.findall(r"\b(\d{1,2})\b", q) if 1 <= int(x) <= 60]
+    # « 2024/25 » folds to « 2024 25 »: a school year is not the length of the list.
+    nums = [int(x) for x in re.findall(r"\b(\d{1,2})\b", re.sub(r"\b20\d{2}( \d{2})?\b", " ", q)) if 1 <= int(x) <= 60]
     n = nums[0] if nums else 5
     order = "asc" if re.search(r"moins (eleve|bas)|plus (faible|bas)", q) else "desc"
     args: dict[str, Any] = {"ind": ind, "level": level, "order": order, "n": n}
@@ -225,7 +236,10 @@ def intent_top(run: Runner, q: str, found: list[dict]) -> str:
         return "Je n'ai pas pu établir ce classement. " + HELP
     items = out["unites"]
     if items:
-        run("ui_highlight", {"pcodes": [i["pcode"] for i in items], "label": f"Top {len(items)}{_in(parent)}"[:120]})
+        # The map shows the indicator and the year of the figures quoted, then the units.
+        run("ui_set_view", {"ind": ind, "level": level, "year": out["annee"]})
+        when = f" en {school_year(out['annee'])}" + (" (prévision)" if out["type"] == "forecast" else "")
+        run("ui_highlight", {"pcodes": [i["pcode"] for i in items], "label": f"Top {len(items)}{_in(parent)}{when}"[:120]})
         run("make_chart", {"kind": "bar", "ind": ind, "pcodes": [i["pcode"] for i in items][:20]})
     unit = out["indicateur"]["unite"]
     kind = "prévision" if out["type"] == "forecast" else "valeur observée"
@@ -314,6 +328,34 @@ def intent_profile(run: Runner, q: str, u: dict) -> str:
     if out.get("estimee") and un["niveau"] == "province":
         txt.append("Certaines valeurs sont estimées (province créée en 2025).")
     return " ".join(txt)
+
+
+RELIABILITY_RE = re.compile(r"\b(fiabilite|fiable|precision|erreur|evalue|evaluation)\b")
+
+
+def intent_reliability(run: Runner, q: str, text: str) -> str:
+    """Quality of the forecast: the errors of the test and of the backtest, then the interval."""
+    out = run("forecast", {"pcodes": [], "level": "province"})
+    m = (out or {}).get("qualite_modele")
+    if not m:
+        return intent_method(run, q, text)
+    run("search_docs", {"query": "modèle fiabilité prévision", "k": 1})
+    bits = [f"Prévision {school_year(out['annee'])}{NB}: un ordre de grandeur, pas une mesure."]
+    if m.get("mae_test") is not None:
+        bits.append(f"Erreur absolue moyenne du modèle{NB}: {fmt(m['mae_test'], 'points')} sur l'année de test "
+                    f"{school_year(m.get('annee_test'))}, une année calme.")
+    if m.get("mae_backtest") is not None and m.get("annees_backtest"):
+        bits.append(f"Sur {m['annees_backtest'][0]} à {m['annees_backtest'][-1]}, années de chocs{NB}: "
+                    f"{fmt(m['mae_backtest'], 'points')} en moyenne.")
+    if m.get("top10_retrouvees"):
+        bits.append(f"Il retrouvait {m['top10_retrouvees_n']} des 10 provinces les plus touchées de l'année de test.")
+    if m.get("largeur_mediane_intervalle") is not None:
+        bits.append(f"L'intervalle de prévision à 80{NB}% mesure environ {fmt(m['largeur_mediane_intervalle'], 'points')} "
+                    "pour une province médiane{nb}: c'est la mesure à lire en premier.".format(nb=NB))
+    else:
+        bits.append(f"L'intervalle de prévision à 80{NB}% de chaque province est sur sa fiche{NB}: "
+                    "c'est la mesure à lire en premier.")
+    return " ".join(bits)
 
 
 def intent_method(run: Runner, q: str, text: str) -> str:
@@ -438,6 +480,8 @@ async def answer(req: S.ChatRequest) -> AsyncIterator[BaseModel]:
             reply = intent_audio(run, found[0])
         elif VIEW_RE.search(q) and not found:
             reply = intent_view(run, q)
+        elif RELIABILITY_RE.search(q) and re.search(r"\b(prevision|modele|prevu)\b", q) and not found:
+            reply = intent_reliability(run, q, text)
         elif "vigilance" in q:
             reply = intent_screen(run, q, found, "vigilance", text)
         elif "priorit" in q:

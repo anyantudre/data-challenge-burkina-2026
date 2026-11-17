@@ -1,11 +1,11 @@
 {
   "filtre.titre": "Filtrer les provinces",
-  "filtre.intro": "Les provinces qui ne remplissent pas tous les critères s'estompent sur la carte. Une province sans valeur pour un critère est « non évaluable\u00a0».",
+  "filtre.intro": "Les provinces qui ne remplissent pas tous les critères s'estompent sur la carte. Une province sans valeur pour un critère est «\u00a0non évaluable\u00a0».",
   "filtre.presets": "Requêtes prédéfinies",
   "filtre.vigilance": "Vigilance",
-  "filtre.vigilance_regle": "prévision {annee} d'au moins 10\u00a0%",
+  "filtre.vigilance_regle": "abandon prévu {annee}, tous élèves, d'au moins 10\u00a0%",
   "filtre.priorite": "Priorité",
-  "filtre.priorite_regle": "prévision {annee} d'au moins 20\u00a0%, ou d'au moins 10\u00a0% avec une hausse de {debut} à {fin}",
+  "filtre.priorite_regle": "abandon prévu {annee}, tous élèves, d'au moins 20\u00a0%, ou d'au moins 10\u00a0% avec une hausse de {debut} à {fin}",
   "filtre.a_verifier": "Liste indicative, à vérifier sur le terrain. Elle ne vaut ni allocation ni liste d'actions.",
   "filtre.criteres": "Critères",
   "filtre.critere_actif": "Activer le critère {nom}",
@@ -32,7 +32,7 @@
   "filtre.voir": "Voir {nom} sur la carte",
   "filtre.estimee": "Prévision estimée (province créée en 2025)",
 
-  "critere.abandon_primaire": "Abandon prévu",
+  "critere.abandon_primaire": "Abandon prévu, tous élèves",
   "critere.abandon_observe": "Abandon observé",
   "critere.redoublement_primaire": "Redoublement",
   "critere.taux_achevement_primaire": "Achèvement du primaire",
@@ -80,7 +80,7 @@
   "rang.texte": "rang {rang}, probablement entre {p10} et {p90}",
   "rang.texte_fixe": "rang {rang}, stable sur les tirages",
   "rang.sur": "sur {n}",
-  "rang.methode": "Intervalle de rang\u00a0: {tirages} tirages de l'erreur du modèle, supposée indépendante d'une province à l'autre.",
+  "rang.methode": "Intervalle de rang\u00a0: {tirages} tirages de l'erreur du modèle, supposée indépendante d'une province à l'autre\u00a0; intervalle élargi pour contenir le rang de la prévision.",
 
   "matrice.titre": "Matrice taux × volume",
   "matrice.intro": "En abscisse le taux d'abandon prévu {annee}, en ordonnée les abandons attendus\u00a0: taux × élèves inscrits de la dernière année connue.",
@@ -98,9 +98,9 @@
   "matrice.masse_def": "taux modéré, beaucoup d'élèves",
   "matrice.veille": "Veille",
   "matrice.veille_def": "taux et volume sous les seuils",
-  "matrice.estime": "Point creux\u00a0: volume estimé, faute d'effectif inscrit\u00a0; la population de 5 à 14 ans est convertie en effectif attendu avec le rapport médian effectif sur population des autres provinces.",
+  "matrice.estime": "Point creux\u00a0: volume approché, faute d'effectif inscrit\u00a0; la population de 5 à 14 ans est convertie en effectif attendu avec le rapport médian effectif sur population des autres provinces.",
   "matrice.base_effectif": "{n} élèves inscrits en {annee}",
-  "matrice.base_pop": "{n} enfants de 5 à 14 ans en {annee}, volume estimé",
+  "matrice.base_pop": "{n} enfants de 5 à 14 ans en {annee}, volume approché",
   "matrice.tooltip_taux": "Taux prévu\u00a0: {v}",
   "matrice.tooltip_volume": "Abandons attendus\u00a0: {v}",
   "matrice.aucun": "Aucune province",
@@ -131,5 +131,9 @@
   "sim.note_base_other": "{count} provinces sans effectif publié\u00a0: la population de 5 à 14 ans est multipliée par {ratio}, rapport médian effectif sur population des provinces qui ont les deux chiffres. Volumes estimés.",
   "filtre.preset_actif": "Requête prédéfinie active",
   "filtre.modifier_criteres": "Modifier les critères",
-  "panier.ajout_rapide": "Comparer {noms}"
+  "panier.ajout_rapide": "Comparer {noms}",
+  "commun.tous_eleves": "Ces outils portent sur l'abandon de tous les élèves.",
+  "panier.intervalle_region": "intervalle non calculé pour une région",
+  "panier.sans_donnee": "Sans donnée pour ces zones\u00a0: {indicateurs}.",
+  "badge.volume_approche": "volume approché"
 }

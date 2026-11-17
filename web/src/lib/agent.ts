@@ -532,6 +532,88 @@ export function isUndoable(a: UiAction): boolean {
   return a.type === "highlight" || a.type === "add_to_basket" || a.type === "set_filter" || a.type === "clear";
 }
 
+// ---------- what the answer speaks of ----------
+
+/** Indicator and year of the figures a data tool returned, to show them on the map. */
+export interface DataView {
+  ind: string;
+  year: number;
+}
+
+const SCHOOL_YEAR = /\b(20\d{2})\/\d{2}\b/;
+
+/**
+ * Indicator and year used by a data tool, read from its arguments and its summary (« …, 2024/25 »).
+ * rank_units and forecast name their year in the summary; screen_units reads the forecast year for a
+ * preset or a criterion of that year. Null when the tool says nothing of a year.
+ */
+export function dataViewOf(
+  name: string,
+  args: Record<string, unknown> | null | undefined,
+  summary: string | null | undefined,
+  forecastYear: number | null,
+): DataView | null {
+  const a = args ?? {};
+  const fromSummary = summary ? SCHOOL_YEAR.exec(summary) : null;
+  if (name === "rank_units") {
+    const ind = typeof a.ind === "string" ? a.ind : null;
+    const year = typeof a.year === "number" ? a.year : fromSummary ? Number(fromSummary[1]) : null;
+    return ind && year ? { ind, year } : null;
+  }
+  if (name === "forecast") {
+    const year = fromSummary ? Number(fromSummary[1]) : forecastYear;
+    return year ? { ind: "abandon_primaire", year } : null;
+  }
+  if (name === "screen_units") {
+    const f = (a.filtre ?? {}) as { preset?: unknown; criteres?: { indicateur?: unknown; annee?: unknown }[] };
+    const crit = (f.criteres ?? []).find((c) => c && c.indicateur === "abandon_primaire" && typeof c.annee === "number");
+    const year = crit ? (crit.annee as number) : f.preset ? forecastYear : null;
+    return year ? { ind: "abandon_primaire", year } : null;
+  }
+  return null;
+}
+
+/** « 6 unité(s) trouvée(s) » -> « 6 unités trouvées », « 1 passage(s) » -> « 1 passage ». */
+export function plural(s: string): string {
+  let n = 2;
+  return s.replace(/(\d[\d\s]*)|\(s\)/g, (m, num: string | undefined) => {
+    if (num !== undefined) {
+      n = Number(num.replace(/\s/g, ""));
+      return m;
+    }
+    return n > 1 ? "s" : "";
+  });
+}
+
+/**
+ * Sources worth a reader's click: public pages of the atlas only (not the code notes), one entry
+ * per page section. Several data sources of /methode#sources become one entry whose `excerpt`
+ * lists them.
+ */
+export function publicCitations(cs: readonly Citation[], sourcesTitle: string): Citation[] {
+  const out: Citation[] = [];
+  for (const c of cs) {
+    if (!isInternalHref(c.href) || /#code$/.test(c.href)) continue;
+    const same = out.find((x) => x.href === c.href);
+    if (!same) {
+      out.push({ ...c });
+      continue;
+    }
+    if (c.href.endsWith("#sources")) {
+      same.excerpt = [same.excerpt ?? same.title, c.title].join(", ");
+      same.title = sourcesTitle;
+    }
+  }
+  return out;
+}
+
+/** An answer with no text, or only a unit name (no figure, no sentence). */
+export function isThinAnswer(text: string): boolean {
+  const t = text.trim();
+  if (!t) return true;
+  return t.length <= 40 && !/\d/.test(t) && !/[.!?:]\s*\S/.test(t) && t.split(/\s+/).length <= 4;
+}
+
 // ---------- minimal Markdown ----------
 
 export type Inline = { kind: "text"; text: string } | { kind: "bold"; children: Inline[] } | { kind: "unverified"; text: string };

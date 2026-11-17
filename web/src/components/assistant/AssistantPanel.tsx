@@ -4,10 +4,17 @@
 // active tab are read from mapBus, and every `ui` event of an answer goes through mapBus.apply,
 // the same bus as the clicks. Fills its container in height (desktop column or mobile sheet), with
 // the question field pinned at the bottom.
+// The map follows the figures of an answer: when a data tool worked on another indicator or year
+// than the map shows (the forecast 2024/25 over the observed 2023/24), the view is set to that
+// indicator and year before the highlight, unless the answer already set the view itself. Annuler
+// gives the previous view back with the highlight.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   EMPTY_TURN,
   buildMessages,
+  dataViewOf,
+  isThinAnswer,
+  type DataView,
   fetchStatus,
   isFakeAgent,
   isUndoable,
@@ -16,14 +23,18 @@ import {
   streamChat,
   tidyDashes,
   translateText,
+  type ClientErrorCode,
   type HistoryItem,
   type ServiceState,
 } from "@/lib/agent";
-import type { AgentLevel, ChatContext, ChatRequest } from "@/lib/agentTypes";
+import type { AgentLevel, ChatContext, ChatRequest, UiAction } from "@/lib/agentTypes";
+import { api } from "@/lib/api";
+import { schoolYear } from "@/lib/format";
 import { useLang, useT } from "@/lib/i18n";
 import { mapBus as defaultBus, useMapState, type MapBus, type MapState } from "@/lib/mapBus";
+import { useProvinceTable } from "@/lib/useProvinceTable";
 import Composer, { type ComposerHandle, type ContextChip } from "./Composer";
-import { AnswerView, QuestionView, type AssistantMessage, type Message } from "./MessageView";
+import { AnswerView, ERROR_KEYS, QuestionView, type AssistantMessage, type Message } from "./MessageView";
 import SuggestedQuestions, { type QuestionTarget } from "./SuggestedQuestions";
 import s from "./assistant.module.css";
 
@@ -54,6 +65,27 @@ const undoSig = (st: MapState) => JSON.stringify([st.highlighted, st.highlightLa
 let seq = 0;
 const nextId = () => `m${++seq}`;
 
+/** A fine pointer (mouse, trackpad): the question field can take the focus without a keyboard popping up. */
+const finePointer = () => typeof window !== "undefined" && !!window.matchMedia?.("(pointer: fine)").matches;
+
+/** Unit an answer is about: the panel it opened, or its single highlighted unit. */
+function answerUnit(m: AssistantMessage): string | null {
+  for (const c of m.turn.ui) if (c.action.type === "select_unit") return c.action.pcode;
+  const hl = m.turn.ui.filter((c) => c.action.type === "highlight");
+  const last = hl[hl.length - 1]?.action;
+  return last && last.type === "highlight" && last.pcodes.length === 1 ? last.pcodes[0] : null;
+}
+
+/** Name of a unit from the trace of an answer (« Nahouri, province : ... ») or a highlight label. */
+function unitName(m: AssistantMessage, pcode: string): string | null {
+  const prof = m.turn.tools.find((x) => x.name === "unit_profile" && x.status === "ok" && x.summary);
+  if (prof?.summary) return prof.summary.split(",")[0].trim() || null;
+  for (const c of m.turn.ui)
+    if (c.action.type === "highlight" && c.action.pcodes.length === 1 && c.action.pcodes[0] === pcode && c.action.label)
+      return c.action.label;
+  return null;
+}
+
 export default function AssistantPanel({ view, bus = defaultBus, autoFocus, className }: Props) {
   const t = useT("assistant");
   const tc = useT("common");
@@ -72,9 +104,22 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
   // Said once to screen readers at the end of an answer (the thread itself is not live: it
   // would be read token by token).
   const [announce, setAnnounce] = useState("");
-  const said = useRef(new Map<string, { text: string; zones: number }>());
+  const said = useRef(new Map<string, { text: string; zones: number; error: ClientErrorCode | null }>());
   // Zone of the last question: its guided questions are not offered again.
   const [askedFor, setAskedFor] = useState<string | null>(null);
+  // Latest view of the atlas and forecast year, read by the stream callbacks.
+  const viewRef = useRef(view);
+  const table = useProvinceTable();
+  const forecastYear = table.status === "ready" ? table.data.forecastYear : null;
+  const fyRef = useRef(forecastYear);
+  useEffect(() => {
+    viewRef.current = view;
+    fyRef.current = forecastYear;
+  });
+  // Units with a Mooré audio summary (HEAD on the MP3), checked once each.
+  const [audio, setAudio] = useState<Record<string, boolean>>({});
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const [focusQuestion, setFocusQuestion] = useState<string | null>(null);
 
   // ---------- service status ----------
   const checkStatus = useCallback((signal?: AbortSignal) => {
@@ -95,6 +140,51 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
     if (autoFocus) composer.current?.focus();
   }, [autoFocus]);
 
+  // Opening the Assistant tab (navigation link, or a click on the tab) puts the focus in the
+  // question field; on a touch screen, on the panel title (no keyboard popping up). Never on the
+  // first load, and not when the tab was reached with the arrow keys (the focus stays on the tab).
+  const lastKey = useRef(0);
+  const lastAct = useRef(0);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      lastAct.current = Date.now();
+      if (e.key.startsWith("Arrow") || e.key === "Home" || e.key === "End") lastKey.current = Date.now();
+    };
+    const onPointer = () => (lastAct.current = Date.now());
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("pointerdown", onPointer, true);
+    return () => {
+      document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("pointerdown", onPointer, true);
+    };
+  }, []);
+  const lastOnglet = useRef(map.onglet);
+  useEffect(() => {
+    const before = lastOnglet.current;
+    lastOnglet.current = map.onglet;
+    if (map.onglet !== "assistant" || before === "assistant") return;
+    // Only after a gesture of the reader (the tab read from a link is not one).
+    if (Date.now() - lastAct.current > 1500) return;
+    const active = document.activeElement;
+    if (active?.getAttribute("role") === "tab" && Date.now() - lastKey.current < 600) return;
+    let inner = 0;
+    // wait for the tab panel to be shown
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => (finePointer() ? composer.current?.focus() : headingRef.current?.focus()));
+    });
+    return () => {
+      cancelAnimationFrame(outer);
+      cancelAnimationFrame(inner);
+    };
+  }, [map.onglet]);
+
+  // After a suggested question on a touch screen, the focus goes to the question asked.
+  useEffect(() => {
+    if (!focusQuestion) return;
+    document.getElementById(`q-${focusQuestion}`)?.focus();
+    setFocusQuestion(null);
+  }, [focusQuestion]);
+
   // Abort a running answer when the panel goes away.
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -109,9 +199,10 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
     if (map.highlighted.length) {
       const key = `s:${map.highlighted.join(",")}`;
       if (dismissed === key) return null;
+      const zones = t("contexte.zones", { count: map.highlighted.length });
       return {
         key,
-        label: map.highlightLabel || t("contexte.zones", { count: map.highlighted.length }),
+        label: map.highlightLabel ? `${map.highlightLabel}, ${zones}` : zones,
         kind: t("contexte.selection"),
       };
     }
@@ -139,20 +230,25 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
   const update = (id: string, f: (m: AssistantMessage) => AssistantMessage) =>
     setMessages((ms) => ms.map((m) => (m.id === id && m.role === "assistant" ? f(m) : m)));
 
-  const ask = (question: string, history: Message[] = messages) => {
+  const ask = (question: string, history: Message[] = messages, shown?: { text: string; lang?: "mos" }) => {
     const q = question.trim();
-    if (!q || streamingId) return;
+    if (!q || streamingId) return null;
     abortRef.current?.abort();
     const ctrl = new AbortController();
     abortRef.current = ctrl;
-    const userMsg: Message = { id: nextId(), role: "user", text: q };
+    const userMsg: Message = {
+      id: nextId(),
+      role: "user",
+      text: q,
+      ...(shown && shown.text !== q ? { shown: shown.text, lang: shown.lang } : {}),
+    };
     const id = nextId();
     const answer: AssistantMessage = {
       id,
       role: "assistant",
       question: q,
       turn: EMPTY_TURN,
-      undo: { count: 0, sig: "", undone: false },
+      undo: { count: 0, sig: "", undone: false, view: null },
       translation: { status: "idle" },
     };
     const base = [...history, userMsg];
@@ -172,18 +268,53 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
       context: context(),
     };
 
-    said.current.set(id, { text: "", zones: 0 });
+    said.current.set(id, { text: "", zones: 0, error: null });
+    // What the data tools of this answer worked on, and whether the answer set the view itself.
+    const toolArgs = new Map<string, { name: string; args: Record<string, unknown> }>();
+    let data: DataView | null = null;
+    let viewSet = false;
+    let viewBefore: { ind: string | null; year: number | null } | null = null;
+
+    // Applied once, outside the state updater (which React may call twice).
+    const applyUi = (action: UiAction) => {
+      if (action.type === "set_view" && !viewSet) {
+        viewSet = true;
+        const v = viewRef.current;
+        viewBefore = { ind: v.ind ?? null, year: v.year ?? null };
+      }
+      const applied = bus.apply(action);
+      const counts = applied.changed && isUndoable(action);
+      const sig = undoSig(bus.getSnapshot());
+      const before = action.type === "set_view" && applied.changed ? viewBefore : null;
+      update(id, (m) => ({
+        ...m,
+        turn: reduceTurn(m.turn, { event: "ui", action }, applied),
+        undo: {
+          count: m.undo.count + (counts ? 1 : 0),
+          sig: counts ? sig : m.undo.sig,
+          undone: false,
+          view: m.undo.view ?? before,
+        },
+      }));
+    };
+
     streamChat(req, {
       signal: ctrl.signal,
       onEvent: (ev) => {
         const acc = said.current.get(id);
         if (acc && ev.event === "delta") acc.text += ev.text;
+        if (acc && ev.event === "error") acc.error = ev.code;
         if (acc && ev.event === "ui" && ev.action.type === "highlight") acc.zones = ev.action.pcodes.length;
         if (acc && ev.event === "done") {
+          // Said once: the error if any, else the answer, and « Réponse terminée » only after a text.
           const text = acc.text.trim();
+          const full = !!text && !isThinAnswer(text);
+          const first = acc.error && acc.error !== "no_key" ? t(ERROR_KEYS[acc.error] ?? "erreur.provider") : "";
           setAnnounce(
             [
-              text ? `${t("annonce.reponse")}\u00a0: ${text.length > 200 ? `${text.slice(0, 200)}…` : text}` : t("annonce.fin"),
+              first,
+              full ? `${t("annonce.reponse")}\u00a0: ${text.length > 200 ? `${text.slice(0, 200)}…` : text}` : first ? "" : t("vide.texte"),
+              full && !first ? t("annonce.fin") : "",
               acc.zones ? t("annonce.carte", { count: acc.zones }) : "",
             ]
               .filter(Boolean)
@@ -191,17 +322,31 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
           );
           said.current.delete(id);
         }
+        if (ev.event === "tool_start") toolArgs.set(ev.id, { name: ev.name, args: ev.args ?? {} });
+        if (ev.event === "tool_end" && ev.ok) {
+          data = dataViewOf(ev.name, toolArgs.get(ev.id)?.args, ev.summary_fr, fyRef.current) ?? data;
+        }
         if (ev.event === "ui") {
-          // Applied once, outside the state updater (which React may call twice).
-          const action = ev.action.type === "highlight" && ev.action.label ? { ...ev.action, label: tidyDashes(ev.action.label) } : ev.action;
-          const applied = bus.apply(action);
-          const counts = applied.changed && isUndoable(action);
-          const sig = undoSig(bus.getSnapshot());
-          update(id, (m) => ({
-            ...m,
-            turn: reduceTurn(m.turn, ev, applied),
-            undo: { count: m.undo.count + (counts ? 1 : 0), sig: counts ? sig : m.undo.sig, undone: false },
-          }));
+          let action = ev.action;
+          if (action.type === "highlight") {
+            if (data) {
+              // Safety net: the answer cites another indicator or year than the map shows, and did
+              // not set the view itself.
+              const v = viewRef.current;
+              const shown = v.year ?? null;
+              const other = data.ind !== (v.ind ?? null) || (shown == null ? data.year === fyRef.current : data.year !== shown);
+              if (!viewSet && other) applyUi({ type: "set_view", ind: data.ind, year: data.year });
+              // The label names the year of the figures (« Top 5 en 2024/25 (prévision) »).
+              const label = action.label ? tidyDashes(action.label) : t("ui.zones_citees");
+              const when = schoolYear(data.year);
+              const forecast = fyRef.current != null && data.year === fyRef.current;
+              action = {
+                ...action,
+                label: label.includes(when) ? label : t(forecast ? "ui.label_prevision" : "ui.label_annee", { label, annee: when }),
+              };
+            } else if (action.label) action = { ...action, label: tidyDashes(action.label) };
+          }
+          applyUi(action);
           return;
         }
         if (ev.event === "error" && ((ev.code as string) === "network" || (ev.code as string) === "unavailable")) {
@@ -213,6 +358,7 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
       if (abortRef.current === ctrl) abortRef.current = null;
       setStreamingId((cur) => (cur === id ? null : cur));
     });
+    return userMsg.id;
   };
 
   const stop = () => {
@@ -230,16 +376,40 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
   };
 
   const undo = (m: AssistantMessage) => {
-    if (undoSig(bus.getSnapshot()) !== m.undo.sig) return;
+    if (m.undo.count > 0 && undoSig(bus.getSnapshot()) !== m.undo.sig) return;
     for (let i = 0; i < m.undo.count; i++) bus.undo();
+    // The view before the answer: an indicator alone brings the latest observed year back.
+    const v = m.undo.view;
+    if (v?.ind) bus.apply(v.year != null ? { type: "set_view", ind: v.ind, year: v.year } : { type: "set_view", ind: v.ind });
     update(m.id, (x) => ({ ...x, undo: { ...x.undo, undone: true } }));
   };
+
+  const openUnit = (pcode: string) => {
+    bus.apply({ type: "select_unit", pcode });
+    bus.apply({ type: "set_onglet", onglet: "unite" });
+  };
+
+  // Audio summaries: checked for the unit of each finished answer, in Mooré only.
+  useEffect(() => {
+    if (lang !== "mos") return;
+    const ctrl = new AbortController();
+    for (const m of messages) {
+      if (m.role !== "assistant" || m.id === streamingId) continue;
+      const p = answerUnit(m);
+      if (!p || p in audio) continue;
+      api.hasAudio(p, ctrl.signal).then((ok) => {
+        if (!ctrl.signal.aborted) setAudio((a) => ({ ...a, [p]: ok }));
+      });
+    }
+    return () => ctrl.abort();
+  }, [messages, streamingId, lang, audio]);
 
   const retry = (m: AssistantMessage) => {
     // Ask again with the history before that question.
     const idx = messages.findIndex((x) => x.id === m.id);
     const before = messages.slice(0, Math.max(0, idx - 1));
-    ask(m.question, before);
+    const q = messages[idx - 1];
+    ask(m.question, before, q?.role === "user" && q.shown ? { text: q.shown, lang: q.lang } : undefined);
   };
 
   const translate = (m: AssistantMessage) => {
@@ -252,6 +422,13 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
         })),
       )
       .catch(() => update(m.id, (x) => ({ ...x, translation: { status: "none" } })));
+  };
+
+  const askSuggested = (q: string, shown: { text: string; lang?: "mos" }) => {
+    const asked = ask(q, messages, shown);
+    // Keep the focus out of <body>: the question field, or on a touch screen the question asked.
+    if (finePointer()) composer.current?.focus();
+    else if (asked) setFocusQuestion(asked);
   };
 
   // ---------- scrolling ----------
@@ -278,11 +455,17 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
     <section className={`${s.panel} ${className ?? ""}`} aria-label={t("titre")}>
       <header className={s.head}>
         <div className={s.headMain}>
-          <h2 className={s.title}>{t("titre")}</h2>
+          <h2 className={s.title} ref={headingRef} tabIndex={-1}>
+            {t("titre")}
+          </h2>
           <p className={s.status} data-state={status} role="status">
             <span className={s.statusMark} aria-hidden="true" />
             {t(statusKey)}
             {fake && <span className={s.fakeTag}>{t("etat.simulation")}</span>}
+          </p>
+          {/* Same line as under the question field (read there by screen readers), shown here on a sheet. */}
+          <p className={s.mentionTop} aria-hidden="true" lang={t.get("mention.erreur").lang}>
+            {t("mention.erreur")}
           </p>
         </div>
         {messages.length > 0 && (
@@ -309,16 +492,11 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
           <p className={s.notice}>{t("guide.texte")}</p>
         )}
 
-        {messages.length === 0 && (
-          <div className={s.intro}>
-            <p>{t("intro")}</p>
-          </div>
-        )}
-
-        {messages.map((m) =>
-          m.role === "user" ? (
-            <QuestionView key={m.id} message={m} />
-          ) : (
+        {messages.map((m) => {
+          if (m.role === "user") return <QuestionView key={m.id} message={m} />;
+          const p = answerUnit(m);
+          const unit = p ? { pcode: p, name: p === view.unit ? (view.unitName ?? null) : unitName(m, p) } : null;
+          return (
             <AnswerView
               key={m.id}
               message={m}
@@ -328,12 +506,15 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
               onRetry={() => retry(m)}
               onTranslate={() => translate(m)}
               canTranslate={(service.kind === "online" || service.kind === "guide") && !!service.status?.translate}
+              unit={unit}
+              listen={lang === "mos" && !!unit && audio[unit.pcode] === true}
+              onOpenUnit={openUnit}
             />
-          ),
-        )}
+          );
+        })}
 
-        {showUnitQuestions && <SuggestedQuestions target={target} onAsk={(q) => ask(q)} disabled={streaming} />}
-        {messages.length === 0 && <SuggestedQuestions target={null} onAsk={(q) => ask(q)} disabled={streaming} />}
+        {showUnitQuestions && <SuggestedQuestions target={target} onAsk={askSuggested} disabled={streaming} />}
+        {messages.length === 0 && <SuggestedQuestions target={null} onAsk={askSuggested} disabled={streaming} />}
       </div>
 
       <p className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
