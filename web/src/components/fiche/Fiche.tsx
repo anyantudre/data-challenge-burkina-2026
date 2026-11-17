@@ -151,7 +151,7 @@ const SECOND = "var(--obs-3)";
 const SECOND_INK = "var(--obs-4)";
 
 /** Units written by this file, shown translated in the chart heads (API units are shown as they are). */
-const UNIT_KEY: Record<string, string> = { "écoles": "unite.ecoles", personnes: "unite.personnes", "élèves": "unite.eleves" };
+const UNIT_KEY: Record<string, string> = { "écoles": "ecoles.unite", personnes: "personnes.unite", "élèves": "eleves.unite" };
 
 const axisLabel = (v: number) => (Math.abs(v) >= 1000 ? nfAxis.format(v) : fmt1(v));
 const shortYear = (y: number) => schoolYear(y);
