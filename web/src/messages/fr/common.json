@@ -25,6 +25,7 @@
   "action.lien_copie": "Lien copié",
   "action.telecharger_csv": "Télécharger en CSV",
   "action.imprimer": "Imprimer",
+  "action.retour_carte": "Retour à la carte",
   "etat.chargement": "Chargement…",
   "etat.erreur": "Chargement impossible",
   "etat.reveil": "Réveil du service, quelques secondes…",

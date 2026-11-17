@@ -7,10 +7,15 @@
 import Link from "next/link";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { api, type Source } from "@/lib/api";
-import { fmt, fmt1, LEVEL_LABEL, LEVEL_LABEL_PLURAL, ordinal, schoolYear } from "@/lib/format";
+import { PALETTE } from "@/lib/classify";
+import { fmt as fmtBase, fmt1 as fmt1Base, LEVEL_LABEL, LEVEL_LABEL_PLURAL, ordinal, schoolYear } from "@/lib/format";
+import { useLang, useT } from "@/lib/i18n";
 import { indicatorForRole } from "@/lib/indicators";
 import { nfAxis } from "@/lib/series";
-import type { GeoLevel, Indicator, IndicatorValues, Level, SeriesPoint, UnitCard, ValueRow } from "@/lib/types";
+import type { GeoLevel, Indicator, IndicatorValues, Level, SeriesPoint, UnitCard } from "@/lib/types";
+import { rankRanges } from "@/lib/uncertainty";
+import { rankItems, useModelInfo, useProvinceTable } from "@/lib/useProvinceTable";
+import { observedRank } from "./ficheRank";
 import f from "./fiche.module.css";
 
 type State =
@@ -52,20 +57,16 @@ function points(d: number): string {
   return `${v > 0 ? "+" : v < 0 ? "\u2212" : ""}${fmt1(Math.abs(v))}\u00a0pt`;
 }
 
-function median(xs: number[]): number | null {
-  if (xs.length === 0) return null;
-  const s = [...xs].sort((a, b) => a - b);
-  const m = Math.floor(s.length / 2);
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-}
+/** Minus sign U+2212 for negative numbers. */
+const minus = (s: string) => s.replace(/^-/, "\u2212");
+const fmt = (v: number | null | undefined, unit?: string) => minus(fmtBase(v, unit));
+const fmt1 = (v: number | null | undefined) => minus(fmt1Base(v));
 
-/** Rank of `pcode` among `rows` (ties share a rank), worst first. */
-function rankIn(rows: ValueRow[], pcode: string, higherIsWorse: boolean): { rank: number; n: number } | null {
-  const vals = rows.filter((r) => r.value != null && Number.isFinite(r.value));
-  const mine = vals.find((r) => r.pcode === pcode)?.value;
-  if (mine == null) return null;
-  const worse = vals.filter((r) => (higherIsWorse ? r.value! > mine : r.value! < mine)).length;
-  return { rank: worse + 1, n: vals.length };
+/** Counted units in the singular for 0 and 1 ("0 école", "1 personne"), French rule. */
+const COUNT_UNITS = new Set(["écoles", "personnes", "habitants", "élèves"]);
+function fmtCount(v: number | null | undefined, unit?: string): string {
+  if (v != null && unit && COUNT_UNITS.has(unit) && Math.abs(v) < 2) return fmt(v, unit.slice(0, -1));
+  return fmt(v, unit);
 }
 
 const lower = (s: string) => s.toLocaleLowerCase("fr-FR");
@@ -132,6 +133,13 @@ function niceStep(max: number): number {
   for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= raw) return m * p;
   return 10 * p;
 }
+
+/**
+ * Second series (boys): a lighter blue of the ramp, solid line with hollow dots; dashes stay for
+ * the forecast. 3.2:1 on white. Its label uses the darker step for text contrast.
+ */
+const SECOND = PALETTE[2];
+const SECOND_INK = PALETTE[3];
 
 const axisLabel = (v: number) => (Math.abs(v) >= 1000 ? nfAxis.format(v) : fmt1(v));
 const shortYear = (y: number) => schoolYear(y);
@@ -272,14 +280,20 @@ function MiniChart({
         d += `${cmd}${x(p.year).toFixed(1)},${ys(p.value!).toFixed(1)}`;
         prev = p.year;
       }
-      out.push(<path key={`l${s.id}`} className={si === 0 ? f.ln : f.ln2} d={d} />);
+      out.push(<path key={`l${s.id}`} className={si === 0 ? f.ln : f.ln2} style={si === 0 ? undefined : { stroke: SECOND } } d={d} />);
       pts.forEach((p) => {
         const nk = p.note ? noteKey(p) : "";
         const letter = nk && !drawn.has(nk) ? sheetNotes.letter.get(nk) : undefined;
         if (letter) drawn.add(nk);
         out.push(
           <g key={`p${s.id}${p.year}`}>
-            <circle className={si === 0 ? f.dot : f.dot2} cx={x(p.year)} cy={ys(p.value!)} r={si === 0 ? 2.2 : 1.8} />
+            <circle
+              className={si === 0 ? f.dot : f.dot2}
+              style={si === 0 ? undefined : { stroke: SECOND }}
+              cx={x(p.year)}
+              cy={ys(p.value!)}
+              r={si === 0 ? 2.2 : 1.8}
+            />
             {letter && (
               <text className={f.noteMark} x={x(p.year) + 4} y={ys(p.value!) - 4}>
                 {letter}
@@ -289,6 +303,29 @@ function MiniChart({
         );
       });
     });
+    // Two series: direct labels at the end of each line, kept apart (readable in grey print).
+    if (spec.series.length === 2) {
+      const ends = spec.series.map((s) => observed(s.points).filter(inRange).at(-1) ?? null);
+      // A note letter at the last point takes that place: the key above the chart is enough then.
+      if (ends[0] && ends[1] && !ends[0].note && !ends[1].note) {
+        const ya = ys(ends[0].value!);
+        const yb = ys(ends[1].value!);
+        const gap = 11;
+        const mid = (ya + yb) / 2;
+        let [la, lb] = Math.abs(ya - yb) >= gap ? [ya, yb] : ya <= yb ? [mid - gap / 2, mid + gap / 2] : [mid + gap / 2, mid - gap / 2];
+        // stay above the x axis labels
+        const over = Math.max(la, lb) - (m.t + ih - 5);
+        if (over > 0) [la, lb] = [la - over, lb - over];
+        [la, lb].forEach((ly, si) => {
+          const end = ends[si]!;
+          out.push(
+            <text key={`end${si}`} className={f.endLabel} x={x(end.year) + 5} y={ly + 3} style={si === 0 ? undefined : { fill: SECOND_INK }}>
+              {spec.series[si].name}
+            </text>,
+          );
+        });
+      }
+    }
     if (lastObs && spec.series.length === 1 && !fcPoint) {
       const yv = ys(lastObs.value!);
       out.push(
@@ -327,7 +364,8 @@ function MiniChart({
         <p className={f.chartKey}>
           {spec.series.map((s, i) => (
             <span key={s.id}>
-              <i className={i === 0 ? f.kLine : f.kDash} aria-hidden="true" /> {s.name}
+              <i className={i === 0 ? f.kLine : f.kDash} style={i === 0 ? undefined : { borderTopColor: SECOND }} aria-hidden="true" />{" "}
+              {s.name}
             </span>
           ))}
         </p>
@@ -489,20 +527,14 @@ export default function Fiche({ pcode }: { pcode: string }) {
     const prev = cur ? abObs.find((p) => p.year === cur.year - 1) ?? null : null;
     const fcYear = cur ? cur.year + 1 : null;
     const fc = fcYear != null ? ab.find((p) => p.kind === "forecast" && p.year === fcYear && p.value != null) ?? null : null;
-    const worse = abInd?.higher_is_worse !== false;
+    // Observed rank as in the atlas: units of the map layer, values with a note left out.
+    const units = state.geo ? state.geo.features.map((ft) => ft.properties) : [];
+    const rank = cur && values && units.length ? observedRank(units, values.rows, cur.year, card.pcode, abInd ?? null) : null;
+    const med = rank?.median ?? null;
 
-    const rowsCur = cur && values ? values.rows.filter((r) => r.year === cur.year && r.kind === "observed") : [];
-    const rank = cur ? rankIn(rowsCur, card.pcode, worse) : null;
-    const med = median(rowsCur.filter((r) => r.value != null).map((r) => r.value!));
-
-    const rowsFc = fcYear != null && values ? values.rows.filter((r) => r.year === fcYear && r.kind === "forecast") : [];
-    const fcRank =
-      card.fiche?.rank != null && card.fiche.n != null
-        ? { rank: card.fiche.rank, n: card.fiche.n }
-        : fc
-          ? rankIn(rowsFc, card.pcode, worse)
-          : null;
-    const riskClass = card.fiche?.risk_class ?? null;
+    // Forecast rank and risk class come from the API, as in the atlas.
+    const fcRank = card.fiche?.rank != null && card.fiche.n != null ? { rank: card.fiche.rank, n: card.fiche.n } : null;
+    const riskClass = card.fiche?.risk_class ?? fc?.risk_class ?? null;
     const unstable = card.fiche?.instable ? (card.fiche.annees_signalees ?? []) : null;
 
     // context rows
@@ -515,7 +547,7 @@ export default function Fiche({ pcode }: { pcode: string }) {
       context.push({
         id,
         label: c.label,
-        value: fmt(p.value, ind?.unit),
+        value: fmtCount(p.value, ind?.unit),
         when: c.dated ?? schoolYear(p.year),
         remark: c.remark ?? "",
         estimated: !!p.is_estimated,
@@ -623,6 +655,12 @@ export default function Fiche({ pcode }: { pcode: string }) {
           .join(", ")
       : "";
   const demo = state.status === "ok" && state.source === "demo";
+  // Back to the atlas on this unit, in the reader's language (the fiche itself stays in French).
+  const tc = useT("common");
+  const { lang } = useLang();
+  const backQs = new URLSearchParams({ unit: card?.pcode ?? pcode });
+  if (lang !== "fr") backQs.set("lang", lang);
+  const backHref = `/?${backQs.toString()}`;
 
   // reading sentence, generated from the data only
   let reading: ReactNode = null;
@@ -631,13 +669,19 @@ export default function Fiche({ pcode }: { pcode: string }) {
     reading = (
       <>
         En {schoolYear(cur.year)}, le taux d&apos;abandon au primaire est de <b>{fmt(cur.value, "%")}</b>
-        {rank ? (
+        {rank?.rank != null ? (
           <>
             , <Ord n={rank.rank} /> sur {rank.n} {levelPlural}
           </>
+        ) : rank ? (
+          <>, non classée&nbsp;: valeur signalée (voir la note)</>
         ) : null}
         .{prev && prev.value != null && !prev.note ? ` Il était de ${fmt(prev.value, "%")} en ${schoolYear(prev.year)}.` : ""}
-        {med != null ? ` La médiane des ${levelPlural} est de ${fmt(med, "%")}.` : ""}
+        {med != null && rank
+          ? rank.flagged > 0
+            ? ` La médiane des ${rank.n} ${levelPlural} classées est de ${fmt(med, "%")}.`
+            : ` La médiane des ${levelPlural} est de ${fmt(med, "%")}.`
+          : ""}
         {view.estimated && card.former?.province
           ? ` Valeur estimée\u00a0: la ${levelWord} reprend le taux de l'ancienne province ${card.former.province}, scindée en 2025.`
           : ""}
@@ -648,12 +692,12 @@ export default function Fiche({ pcode }: { pcode: string }) {
 
   return (
     <div className={f.page}>
-      <div className={f.toolbar}>
-        <Link href={`/?unit=${encodeURIComponent(card?.pcode ?? pcode)}`} className={f.back}>
+      <header className={f.toolbar}>
+        <Link href={backHref} className={f.back} {...tc.attrs("action.retour_carte")}>
           <svg viewBox="0 0 24 24" aria-hidden="true" className={f.ico}>
             <path d="M5 12h14M5 12l6 6M5 12l6-6" />
           </svg>
-          Retour à l&apos;atlas
+          {tc("action.retour_carte")}
         </Link>
         <span className={f.spacer} />
         {demo && (
@@ -667,8 +711,9 @@ export default function Fiche({ pcode }: { pcode: string }) {
           </svg>
           Imprimer ou enregistrer en PDF
         </button>
-      </div>
+      </header>
 
+      <main lang="fr">
       <article className={f.sheet} aria-busy={state.status === "loading"} aria-label="Fiche au format A4">
         {state.status === "loading" && <p className={f.status}>Chargement de la fiche...</p>}
         {state.status === "error" && (
@@ -743,20 +788,33 @@ export default function Fiche({ pcode }: { pcode: string }) {
                 <div>
                   <span className={f.k}>Rang observé</span>
                   <span className={f.v}>
-                    {view.rank ? (
+                    {view.rank?.rank != null ? (
                       <>
                         <Ord n={view.rank.rank} /> <small>sur {view.rank.n}</small>
                       </>
+                    ) : view.rank ? (
+                      "non classée"
                     ) : (
                       "n.d."
                     )}
                   </span>
-                  <span className={f.d}>1 = taux le plus élevé</span>
+                  <span className={f.d}>
+                    {view.rank && view.rank.rank == null
+                      ? "valeur signalée (voir la note)"
+                      : `1 = taux le plus élevé${
+                          view.rank && view.rank.flagged > 0
+                            ? `\u00a0; ${view.rank.flagged} ${view.rank.flagged > 1 ? `${levelPlural} signalées non classées` : `${levelWord} signalée non classée`}`
+                            : ""
+                        }`}
+                  </span>
                 </div>
                 <div>
                   <span className={f.k}>Médiane des {levelPlural}</span>
                   <span className={f.v}>{fmt(view.med, "%")}</span>
-                  <span className={f.d}>{schoolYear(view.cur.year)}</span>
+                  <span className={f.d}>
+                    {schoolYear(view.cur.year)}
+                    {view.rank && view.rank.flagged > 0 ? `, ${view.rank.n} classées` : ""}
+                  </span>
                 </div>
               </section>
             ) : (
@@ -786,6 +844,7 @@ export default function Fiche({ pcode }: { pcode: string }) {
                       view.fcRank ? (
                         <>
                           <Ord n={view.fcRank.rank} /> <small>sur {view.fcRank.n}</small>
+                          {card.level === "province" && <ProbableRank pcode={card.pcode} />}
                         </>
                       ) : null
                     }
@@ -858,7 +917,29 @@ export default function Fiche({ pcode }: { pcode: string }) {
           </>
         )}
       </article>
+      </main>
     </div>
+  );
+}
+
+/**
+ * Probable forecast rank (10th to 90th percentile of the seeded draws), computed exactly as in the
+ * atlas: same province table, same pcode order, same residuals of GET /model, same seed. Nothing
+ * is shown until everything is loaded, nor when /model gives no residuals.
+ */
+function ProbableRank({ pcode }: { pcode: string }) {
+  const table = useProvinceTable();
+  const model = useModelInfo();
+  const range = useMemo(() => {
+    if (table.status !== "ready" || !model?.residuals) return null;
+    const d = table.data;
+    return rankRanges(rankItems(d.table, d.pcodes, d.forecastYear), model.residuals)[pcode] ?? null;
+  }, [table, model, pcode]);
+  if (!range) return null;
+  return (
+    <span className={f.slotSub}>
+      probablement entre <Ord n={range.p10} /> et <Ord n={range.p90} />
+    </span>
   );
 }
 
