@@ -1,92 +1,148 @@
-/* Printable fiche (direction B). On screen: an A4 sheet (210 x 297 mm) with 14 mm padding.
-   In print: the page margins of globals.css (@page A4, 14 mm) replace the padding, so the
-   content keeps the same width (182 mm) on screen and on paper and fits one page. */
+/* Printable fiche. On screen: an A4 sheet (210 x 297 mm) that stays light like paper whatever the
+   theme around it, with the actions beside it. In print: the page margins of globals.css (@page
+   A4, 14 mm) replace the padding, the sheet turns black and white and fits one page. */
 
 .page {
   min-height: 100vh;
-  background: var(--tint);
-  padding: 0 0 40px;
+  background: var(--canvas);
 }
 
-/* ---------- screen toolbar ---------- */
+/* ---------- screen top bar ---------- */
 .toolbar {
   position: sticky;
   top: 0;
   z-index: 10;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  padding: 6px 20px;
+  gap: var(--sp-2) var(--sp-3);
+  min-height: 60px;
+  padding: var(--sp-2) var(--sp-4);
   background: var(--surface);
   border-bottom: 1px solid var(--rule);
-  font-size: 14px;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 6px;
+  border-radius: var(--r-1);
+}
+.brand img {
+  display: block;
+  width: auto;
+  height: 28px;
+}
+.logoDark {
+  display: none !important;
+}
+:global(:root[data-theme="dark"]) .logoLight {
+  display: none !important;
+}
+:global(:root[data-theme="dark"]) .logoDark {
+  display: block !important;
 }
 .spacer {
   flex: 1;
 }
-.ico {
-  flex: none;
-}
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  font-weight: 600;
-  color: var(--accent-ink);
-  text-decoration: none;
-}
-.back:hover {
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .demo {
-  font-size: 13px;
-  color: var(--warn-ink);
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
   background: var(--warn-bg);
-  padding: 3px 8px;
-}
-.print {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  border: 1px solid var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-  border-radius: 0;
-  padding: 0 16px;
-  cursor: pointer;
+  color: var(--warn-ink);
+  font-size: 13px;
   font-weight: 600;
-}
-.print:hover {
-  background: var(--accent-ink);
-  border-color: var(--accent-ink);
-}
-.print:disabled {
-  background: var(--surface);
-  color: var(--muted);
-  border-color: var(--rule);
-  cursor: default;
 }
 
-/* ---------- the sheet ---------- */
+/* ---------- sheet and actions ---------- */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 210mm) minmax(0, 300px);
+  justify-content: center;
+  align-items: start;
+  gap: var(--sp-5);
+  padding: var(--sp-5) var(--sp-4) var(--sp-7);
+}
+
+/* Paper stays light in the dark theme: the light values of globals.css, for the sheet only.
+   Shared with the printable reports (rapport.module.css composes it). */
+.paper {
+  color-scheme: light;
+}
+@media screen {
+  :global(:root[data-theme="dark"]) .paper {
+    --surface: #ffffff;
+    --surface-2: #eef1f4;
+    --surface-3: #e3e8ed;
+    --ink: #0f161e;
+    --ink-2: #3f4a56;
+    --muted: #58636f;
+    --rule: #dde2e8;
+    --rule-strong: #87929e;
+    --accent: #0b7364;
+    --accent-ink: #095f53;
+    --warn-ink: #8a5300;
+    --warn-bg: #fbf1df;
+    --obs-1: #dce8f4;
+    --obs-2: #93b9dd;
+    --obs-3: #4b84c0;
+    --obs-4: #1f4f8a;
+    --obs-mid: #6f9ece;
+    --fc-1: #fde4c9;
+    --fc-2: #f6a96a;
+    --fc-3: #e0622f;
+    --fc-4: #a8271b;
+    --map-stroke: #6b6f76;
+    --nodata-bg: #ecebe8;
+    --nodata-line: #7f7a73;
+    border-color: transparent;
+    color-scheme: light;
+  }
+}
 .sheet {
+  composes: paper;
   display: flex;
   flex-direction: column;
-  width: 210mm;
+  gap: 12px;
+  min-width: 0;
   min-height: 297mm;
-  margin: 24px auto 0;
-  padding: 14mm;
+  padding: 12mm 13mm;
   background: var(--surface);
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-1);
+  box-shadow: var(--shadow-3);
   color: var(--ink);
   font-size: 12.5px;
-  line-height: 1.35;
+  line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }
+/* Black and white, as printed: grey classes, patterns instead of colours, values written
+   (above the light paper values of the dark theme). */
+:global(:root) .mono {
+  --obs-1: #f2f2f2;
+  --obs-2: #bdbdbd;
+  --obs-3: #6f6f6f;
+  --obs-4: #222222;
+  --obs-mid: #969696;
+  --fc-1: #f2f2f2;
+  --fc-2: #bdbdbd;
+  --fc-3: #555555;
+  --fc-4: #000000;
+  --ink: #000000;
+  --ink-2: #333333;
+  --muted: #444444;
+  --rule: #b5b5b5;
+  --map-stroke: #555555;
+  --warn-ink: #000000;
+  --warn-bg: #ffffff;
+}
+.mono .pupils i.on {
+  background: repeating-linear-gradient(45deg, #000 0 1.5px, #fff 1.5px 3.5px);
+  border-color: #000;
+}
+.mono .span {
+  background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.25) 0 2px, transparent 2px 5px);
+}
+
 .status,
 .error {
   margin: 0;
@@ -98,44 +154,68 @@
 
 .top {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 5px;
-  border-bottom: 1px solid var(--rule);
-  font-size: 11.5px;
+  align-items: center;
+  gap: 8px 12px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--ink);
+}
+.topLogo {
+  display: block;
+  width: auto;
+  height: 30px;
+}
+.topMeta {
+  font-size: 12px;
   font-weight: 600;
   color: var(--ink-2);
 }
 
+/* identity, reading sentence, situation map */
 .head {
   display: grid;
-  grid-template-columns: 1fr 132px;
-  gap: 16px;
-  align-items: end;
-  padding: 10px 0 8px;
-  border-bottom: 1.5px solid var(--ink);
+  grid-template-columns: minmax(0, 1fr) 150px;
+  gap: 20px;
+  align-items: start;
 }
-.head h1 {
-  font-size: 30px;
-  line-height: 1.1;
+.ident h1 {
+  font-size: 34px;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
 }
 .meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 18px;
+  gap: 2px 16px;
   margin: 6px 0 0;
-  font-size: 12px;
+  font-size: 12.5px;
+  color: var(--ink-2);
 }
 .meta div {
   display: flex;
   gap: 5px;
 }
-.meta dt {
-  color: var(--muted);
-}
 .meta dd {
   margin: 0;
   font-weight: 600;
+  color: var(--ink);
+}
+.reading {
+  margin: 10px 0 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--obs-3);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.reading b {
+  font-weight: 600;
+}
+.reading sup,
+.v sup,
+.fcText sup {
+  font-size: 0.6em;
+  line-height: 0;
 }
 
 .loc {
@@ -147,189 +227,262 @@
   height: auto;
 }
 .locUnit {
-  /* medium grey country, the unit in the darkest blue of the ramp (5.9:1 between them) */
-  fill: var(--surface-3);
-  stroke: var(--surface);
-  stroke-width: 0.6;
+  fill: var(--surface-2);
+  stroke: var(--map-stroke);
+  stroke-width: 0.5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
 }
 .locOn {
   fill: var(--obs-4);
-  stroke: var(--surface);
-  stroke-width: 0.8;
+  stroke: var(--ink);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
 }
 .loc figcaption {
-  margin-top: 2px;
-  font-size: 10.5px;
+  margin-top: 4px;
+  font-size: 11px;
   color: var(--muted);
   text-align: center;
-}
-
-.reading {
-  margin: 0;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--rule);
-  font-size: 13px;
-  line-height: 1.45;
-}
-.reading b {
-  font-weight: 600;
 }
 
 /* key figures */
 .band {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-bottom: 1px solid var(--rule);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-2);
 }
 .band > div {
-  padding: 6px 10px;
-  border-left: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
   min-width: 0;
+  padding: 9px 12px;
 }
-.band > div:first-child {
-  border-left: 0;
-  padding-left: 0;
+.band > div + div {
+  border-left: 1px solid var(--rule);
 }
 .k {
-  display: block;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--muted);
+  font-size: 11.5px;
+  color: var(--ink-2);
 }
 .v {
-  display: block;
   font-size: 22px;
   font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
 }
-.v small,
-.slotV small {
+.v small {
   font-size: 12px;
   font-weight: 400;
-  color: var(--muted);
-}
-.v sup,
-.slotV sup,
-.reading sup {
-  font-size: 0.55em;
-  line-height: 0;
+  color: var(--ink-2);
 }
 .d {
-  display: block;
   font-size: 11px;
   color: var(--muted);
+}
+
+/* forecast: value, class, interval on the risk bands, one hundred pupils */
+.fcSec {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+  padding: 14px 16px;
+  border: 1.5px dashed var(--fc-3);
+  border-radius: var(--r-2);
+}
+.fcSec h2 {
+  font-size: 14.5px;
+}
+.fcLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 6px 0 8px;
+}
+.bigFc {
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--fc-4);
+}
+.risk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.sw {
+  flex: none;
+  width: 14px;
+  height: 9px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--map-stroke);
+}
+.fcText {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.fcText b {
+  font-weight: 600;
+}
+.fcSide {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.fcSide .fcText {
+  margin: 0;
+}
+
+.ivlWrap {
+  margin-top: 4px;
+}
+.ivl {
+  position: relative;
+  height: 30px;
+}
+.bands {
+  position: absolute;
+  top: 9px;
+  left: 0;
+  right: 0;
+  display: flex;
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--map-stroke);
+}
+.bands span {
+  height: 100%;
+}
+.span {
+  position: absolute;
+  top: 4px;
+  height: 22px;
+  border: 2px solid var(--ink);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  transform-origin: left center;
+  animation: ivl-in var(--d-4) var(--ease-out) both;
+}
+.pt {
+  position: absolute;
+  top: 1px;
+  width: 4px;
+  height: 28px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.scale {
+  position: relative;
+  height: 14px;
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.scale span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.scale span:first-child {
+  transform: none;
+}
+.scale span:last-child {
+  transform: translateX(-100%);
+}
+@keyframes ivl-in {
+  from {
+    opacity: 0;
+    transform: scaleX(0.3);
+  }
+}
+
+.pupils {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 3px;
+  width: 150px;
+  max-width: 100%;
+}
+.pupils i {
+  aspect-ratio: 1;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background: var(--surface-2);
+}
+.pupils i.on {
+  border-color: var(--obs-4);
+  background: var(--obs-3);
+  animation: dot-in 420ms var(--spring) both;
+}
+@keyframes dot-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
 }
 
 /* section heads */
 .secHead {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
-  gap: 10px;
-  margin-bottom: 5px;
+  gap: 2px 10px;
 }
 .secHead h2 {
-  font-size: 14px;
+  font-size: 14.5px;
 }
 .secHead > span {
   font-size: 11px;
-  color: var(--muted);
-  text-align: right;
-}
-.waitTag {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--ink-2) !important;
-  border: 1px dashed var(--rule-strong);
-  padding: 0 6px;
-}
-
-/* forecast slots */
-.fcSec {
-  padding: 7px 0 8px;
-  border-bottom: 1px solid var(--rule);
-}
-.slots {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-}
-.slot {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 5px 8px;
-  border: 1px solid var(--rule);
-  min-width: 0;
-}
-.slotWait {
-  border-style: dashed;
-  border-color: var(--rule-strong);
-  background: repeating-linear-gradient(135deg, var(--surface) 0 5px, var(--surface-2) 5px 6px);
-}
-.slotK {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--ink-2);
-}
-.slotV {
-  font-size: 15px;
-  font-weight: 600;
-}
-.slotSub {
-  display: block;
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--ink-2);
-}
-.slotWait .slotV {
-  font-size: 11.5px;
-  font-weight: 400;
   color: var(--muted);
 }
 
 /* context */
 .ctx {
-  padding: 7px 0 6px;
-  border-bottom: 1px solid var(--rule);
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-2);
 }
-.ctxTable {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
+.ctxGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 16px;
+  margin: 6px 0 0;
 }
-.ctxTable th,
-.ctxTable td {
-  padding: 2px 8px 2px 0;
-  border-top: 1px solid var(--rule);
-  text-align: left;
-  vertical-align: baseline;
-}
-.ctxTable tr:first-child th,
-.ctxTable tr:first-child td {
-  border-top: 0;
-}
-.ctxTable th {
-  font-weight: 400;
+.ctxGrid dt {
+  font-size: 11.5px;
   color: var(--ink-2);
 }
+.ctxGrid dd {
+  margin: 1px 0 0;
+}
 .num {
-  text-align: right !important;
+  font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
 }
-.when {
-  white-space: nowrap;
-  color: var(--ink-2);
-}
-.remark {
-  color: var(--muted);
-  font-size: 11px;
-  padding-right: 0 !important;
-}
 .num abbr {
   text-decoration: none;
+  color: var(--muted);
+}
+.when {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.remark {
+  display: block;
+  font-size: 10.5px;
   color: var(--muted);
 }
 
@@ -337,19 +490,14 @@
 .charts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-bottom: 1px solid var(--rule);
+  gap: 10px;
 }
 .chartBox {
-  margin: 0;
-  padding: 7px 12px 7px 0;
   min-width: 0;
-}
-.chartBox:nth-child(2n) {
-  border-left: 1px solid var(--rule);
-  padding: 7px 0 7px 12px;
-}
-.chartBox:nth-child(n + 3) {
-  border-top: 1px solid var(--rule);
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-2);
 }
 .chartHead {
   display: flex;
@@ -379,21 +527,13 @@
 .kLine,
 .kDash {
   display: inline-block;
-  width: 16px;
+  width: 18px;
   height: 0;
-  border-top: 2px solid var(--accent);
+  border-top: 2px solid var(--obs-4);
 }
 .kDash {
-  /* colour set inline (PALETTE[2]); solid: dashes are kept for the forecast */
-  border-top-width: 1.6px;
-}
-.kHatch {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  vertical-align: -1px;
-  border: 1px solid var(--rule-strong);
-  background: repeating-linear-gradient(135deg, var(--nodata-bg) 0 2px, var(--nodata-line) 2px 3px);
+  /* colour set inline (second series) */
+  border-top-style: dashed;
 }
 .chart {
   display: block;
@@ -422,58 +562,60 @@
   stroke-linecap: round;
 }
 .ln {
-  stroke: var(--accent);
+  stroke: var(--obs-4);
   stroke-width: 1.8;
 }
 .ln2 {
   stroke-width: 1.6;
+  stroke-dasharray: 4 3;
+  stroke-linecap: butt;
 }
 .endLabel {
   font-size: 9.5px;
   font-weight: 600;
-  fill: var(--accent-ink);
+  fill: var(--obs-4);
+}
+.fcZone {
+  fill: var(--fc-1);
+  opacity: 0.55;
+}
+.fan {
+  fill: var(--fc-2);
+  opacity: 0.4;
 }
 .lnFc {
-  stroke: var(--accent);
+  stroke: var(--fc-3);
   stroke-width: 1.6;
   stroke-dasharray: 3 3;
 }
 .dot {
-  fill: var(--accent);
+  fill: var(--obs-4);
 }
 .dot2 {
   fill: var(--surface);
+  stroke: var(--obs-4);
   stroke-width: 1.2;
 }
 .dotFc {
   fill: var(--surface);
-  stroke: var(--accent);
-  stroke-width: 1.6;
+  stroke: var(--fc-4);
+  stroke-width: 1.8;
 }
 .fcBand line {
-  stroke: var(--accent);
+  stroke: var(--fc-4);
   stroke-width: 1.2;
 }
-.fcCol {
-  stroke: var(--rule-strong);
-  stroke-width: 0.8;
-  stroke-dasharray: 2 2;
-}
-.lastVal {
-  font-size: 10px;
-  font-weight: 600;
-  fill: var(--ink);
-}
+.lastVal,
 .noteMark {
   font-size: 10px;
   font-weight: 600;
   fill: var(--ink);
 }
 .bar {
-  fill: var(--obs-mid);
+  fill: var(--obs-2);
 }
 .barLast {
-  fill: var(--accent-ink);
+  fill: var(--obs-4);
 }
 .barVal {
   font-size: 9px;
@@ -485,7 +627,7 @@
 }
 .notes {
   list-style: none;
-  margin: 3px 0 0;
+  margin: 4px 0 0;
   padding: 0;
   font-size: 10.5px;
   color: var(--ink-2);
@@ -503,7 +645,7 @@
 /* footer */
 .foot {
   margin-top: auto;
-  padding-top: 6px;
+  padding-top: 8px;
   border-top: 1px solid var(--rule);
   font-size: 10.5px;
   color: var(--ink-2);
@@ -515,118 +657,221 @@
   font-weight: 600;
 }
 
-/* ---------- narrow screens: the sheet becomes a page that flows ---------- */
-@media screen and (max-width: 860px) {
-  .toolbar {
-    padding: 4px 16px;
+/* ---------- actions beside the sheet ---------- */
+.aside {
+  position: sticky;
+  top: 76px;
+  display: grid;
+  gap: var(--sp-4);
+}
+.card {
+  display: grid;
+  gap: 10px;
+  padding: var(--sp-4);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-3);
+}
+.card h2 {
+  font-size: 16px;
+}
+.card > button,
+.card > a {
+  width: 100%;
+}
+.card ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .span,
+  .pupils i.on {
+    animation: none;
+  }
+}
+
+/* ---------- narrower screens ---------- */
+@media screen and (max-width: 1180px) {
+  .layout {
+    grid-template-columns: minmax(0, 210mm);
+  }
+  .aside {
+    position: static;
+  }
+}
+@media screen and (max-width: 720px) {
+  .hideSm {
+    display: none !important;
   }
   .demo {
     order: 3;
     width: 100%;
+    text-align: center;
+  }
+  .toolbar {
+    flex-wrap: wrap;
+  }
+  .layout {
+    gap: var(--sp-4);
+    padding: var(--sp-4) var(--sp-4) var(--sp-6);
   }
   .sheet {
-    width: auto;
     min-height: 0;
-    margin: 12px 12px 0;
-    padding: 16px 14px;
+    padding: 20px 16px;
+    gap: 14px;
+  }
+  .topLogo {
+    height: 26px;
   }
   .head {
-    grid-template-columns: 1fr 96px;
-    gap: 10px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
-  .head h1 {
-    font-size: 26px;
+  .loc {
+    max-width: 220px;
   }
-  .top {
-    flex-direction: column;
-    gap: 0;
+  .ident h1 {
+    font-size: 28px;
   }
   .band {
     grid-template-columns: 1fr 1fr;
   }
   .band > div:nth-child(3) {
     border-left: 0;
-    padding-left: 0;
   }
   .band > div:nth-child(n + 3) {
     border-top: 1px solid var(--rule);
   }
-  .slots {
-    grid-template-columns: 1fr 1fr;
-  }
+  .fcSec,
   .charts {
     grid-template-columns: minmax(0, 1fr);
   }
-  .chartBox,
-  .chartBox:nth-child(2n) {
-    border-left: 0;
-    padding: 8px 0;
-  }
-  .chartBox:nth-child(n + 2) {
-    border-top: 1px solid var(--rule);
-  }
-  .ctxTable,
-  .ctxTable tbody,
-  .ctxTable tr {
-    display: block;
-  }
-  .ctxTable tr {
-    display: grid;
-    grid-template-columns: 1fr auto auto;
-    gap: 0 10px;
-    padding: 4px 0;
-    border-top: 1px solid var(--rule);
-  }
-  .ctxTable tr:first-child {
-    border-top: 0;
-  }
-  .ctxTable th,
-  .ctxTable td {
-    border: 0;
-    padding: 0;
-  }
-  .ctxTable .remark {
-    grid-column: 1 / -1;
-  }
-  .ctxTable .remark:empty {
-    display: none;
+  .ctxGrid {
+    grid-template-columns: 1fr 1fr;
   }
 }
 
-/* ---------- print: one A4 page, no toolbar ---------- */
+/* ---------- print: one A4 page in black and white, no screen controls ---------- */
 @media print {
   .page {
     min-height: 0;
-    padding: 0;
-    background: var(--surface);
+    background: #fff;
   }
-  .toolbar {
+  .toolbar,
+  .aside {
     display: none;
   }
+  .layout {
+    display: block;
+    padding: 0;
+  }
   .sheet {
-    width: auto;
+    --obs-1: #f2f2f2;
+    --obs-2: #bdbdbd;
+    --obs-3: #6f6f6f;
+    --obs-4: #222222;
+    --obs-mid: #969696;
+    --fc-1: #f2f2f2;
+    --fc-2: #bdbdbd;
+    --fc-3: #555555;
+    --fc-4: #000000;
+    --ink: #000000;
+    --ink-2: #333333;
+    --muted: #444444;
+    --rule: #b5b5b5;
+    --map-stroke: #555555;
+    --warn-ink: #000000;
+    --warn-bg: #ffffff;
     min-height: 0;
-    margin: 0;
+    gap: 9px;
     padding: 0;
     border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    font-size: 8.5pt;
+    /* Fiches with four notes under the charts must still hold on one page. */
+    zoom: 0.84;
   }
   .sheet * {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+    animation: none !important;
   }
-  /* Fits one A4 page even with four notes under the charts: smaller text, shorter charts, and
-     the sources may run on if a fiche is longer still. */
-  .sheet {
-    font-size: 8.5pt;
-    /* Fiches with four notes under the charts ran onto a second page. */
-    zoom: 0.86;
+  .pupils i.on {
+    background: repeating-linear-gradient(45deg, #000 0 1.5px, #fff 1.5px 3.5px);
+    border-color: #000;
+  }
+  .span {
+    background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.25) 0 2px, transparent 2px 5px);
+  }
+  /* Compact on paper: smaller titles and figures, tighter cards, shorter charts. */
+  .top {
+    padding-bottom: 6px;
+  }
+  .topLogo {
+    height: 24px;
+  }
+  .head {
+    grid-template-columns: minmax(0, 1fr) 120px;
+  }
+  .ident h1 {
+    font-size: 28px;
+  }
+  .reading {
+    margin-top: 6px;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .band > div {
+    padding: 5px 10px;
+  }
+  .v {
+    font-size: 18px;
+  }
+  .fcSec {
+    padding: 8px 12px;
+    gap: 14px;
+  }
+  .bigFc {
+    font-size: 24px;
+  }
+  .fcLine {
+    margin: 3px 0 4px;
+  }
+  .fcText {
+    margin-top: 4px;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+  .pupils {
+    width: 110px;
+    gap: 2px;
+  }
+  .ctx,
+  .chartBox {
+    padding: 6px 10px;
+  }
+  .ctxGrid {
+    gap: 4px 14px;
+    margin-top: 3px;
+  }
+  .num {
+    font-size: 13px;
   }
   .chart {
-    max-height: 34mm;
+    max-height: 28mm;
   }
   .notes,
+  .cap,
   .foot {
     font-size: 7.5pt;
+    line-height: 1.3;
   }
   .band,
   .fcSec,
