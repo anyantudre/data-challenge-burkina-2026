@@ -39,6 +39,18 @@ INTERVAL_TOP = 99.95  # a forecast upper bound at 100 % is clipped
 RISK_CLASSES = [(5.0, "faible"), (10.0, "modere"), (20.0, "eleve")]
 RISK_LABEL = {"faible": "faible", "modere": "modéré", "eleve": "élevé", "tres_eleve": "très élevé"}
 
+# Translation source of the forecast sentence, per risk class. The level comes first, before a colon
+# (placed second, it was often lost in back-translation), and the sentence says "may not come back to
+# school": the former source ("la prévision donne environ N élèves sur cent") came back as pupils who
+# will attend. « Très élevé » adds « urgent », since the model renders grand, très grand and énorme alike.
+PREVISION_SUITE = "l'année prochaine, environ {N1} élèves sur cent pourraient ne pas revenir à l'école."
+PREVISION_MT = {
+    "faible": "Le danger est petit : " + PREVISION_SUITE,
+    "modere": "Le danger est réel, mais pas très grand : " + PREVISION_SUITE,
+    "eleve": "Le danger est grand : " + PREVISION_SUITE,
+    "tres_eleve": "Le danger est très grave et urgent : " + PREVISION_SUITE,
+}
+
 LEVEL_NOUN = {"province": "province", "region": "région", "region13": "ancienne région"}
 
 # id -> (screen text, translation source). Screen markers are filled by `rendre_fr`, translation
@@ -64,7 +76,7 @@ TEMPLATES: dict[str, dict[str, str]] = {
     },
     "taux_non_fiable": {
         "fr": "Pour l'année scolaire {ANNEE}, le taux d'abandon publié est une donnée non fiable.",
-        "mt": "Pour la dernière année scolaire mesurée, le taux d'abandon publié n'est pas fiable.",
+        "mt": "Pour la dernière année, le chiffre des élèves qui abandonnent l'école est douteux.",
     },
     "sexe": {
         "fr": "Chez les filles" + NB + ": {TAUX_F}. Chez les garçons" + NB + ": {TAUX_G}.",
@@ -84,13 +96,13 @@ TEMPLATES: dict[str, dict[str, str]] = {
     },
     "prec_non_fiable": {
         "fr": "Le taux de l'année précédente est une donnée non fiable" + NB + ": la comparaison n'est pas faite.",
-        "mt": "Le taux de l'année précédente n'est pas fiable, donc on ne compare pas.",
+        "mt": "Le chiffre de l'année dernière n'est pas sûr. Nous ne faisons donc pas de comparaison.",
     },
     "estime_province": {
         "fr": "Ces chiffres sont estimés" + NB + ": ils reprennent ceux de l'ancienne province {ANCIENNE}, "
               "partagée lors du nouveau découpage.",
-        "mt": "Ces chiffres sont des estimations : ce sont ceux de l'ancienne province {ANCIENNE}, "
-              "partagée en deux.",
+        "mt": "Ces nombres ne sont pas exacts. Ce sont ceux de l'ancienne province {ANCIENNE}, qui a été "
+              "coupée en deux.",
     },
     "estime_region": {
         "fr": "Ces chiffres sont estimés" + NB + ": ils reprennent ceux de l'ancienne province dont la "
@@ -100,26 +112,26 @@ TEMPLATES: dict[str, dict[str, str]] = {
     **{
         f"prevision_{c}": {
             "fr": "Prévision pour {ANNEE_P}" + NB + ": environ {TAUX_P}, soit un risque " + RISK_LABEL[c] + ".",
-            "mt": "Pour l'année scolaire suivante, la prévision donne environ {N1} élèves sur cent, soit un risque "
-                  + RISK_LABEL[c] + ".",
+            "mt": PREVISION_MT[c],
         }
         for c in RISK_LABEL
     },
     "intervalle": {
         "fr": "Intervalle de prévision à 80" + NB + "%" + NB + ": de {TAUX_BAS} à {TAUX_HAUT}.",
-        "mt": "Le taux réel se situe probablement entre environ {N1} et {N2} élèves sur cent.",
+        "mt": "Le vrai nombre peut probablement aller de {N1} à {N2} élèves sur cent.",
     },
     "intervalle_ecrete": {
         "fr": "Intervalle de prévision à 80" + NB + "%" + NB + ": de {TAUX_BAS} à 100" + NB + "%, très incertain.",
-        "mt": "Le taux réel est très incertain : il peut aller d'environ {N1} élèves sur cent à presque tous.",
+        "mt": "Nous ne savons pas bien. Peut-être {N1} élèves sur cent, ou bien presque tous.",
     },
     "prevision_instable": {
         "fr": "Prévision instable" + NB + ": plusieurs années de la série sont signalées.",
-        "mt": "Cette prévision est instable, car plusieurs années passées sont douteuses.",
+        "mt": "Il faut être prudent avec ce chiffre : il peut changer beaucoup, car les chiffres passés ne "
+              "sont pas sûrs.",
     },
     "ordre_grandeur": {
         "fr": "C'est un ordre de grandeur, pas une mesure.",
-        "mt": "C'est un ordre de grandeur, pas une mesure.",
+        "mt": "Ce chiffre n'est pas exact : c'est une estimation.",
     },
     "encadrement": {
         "fr": "Il y a en moyenne {N} élèves par enseignant.",
@@ -128,7 +140,8 @@ TEMPLATES: dict[str, dict[str, str]] = {
     "fermees": {
         "fr": "En {ANNEE_F}, l'INSD compte {N} écoles primaires fermées pour raison de sécurité (valeur "
               "annuelle, date non précisée).",
-        "mt": "Au dernier relevé disponible, {N1} écoles primaires étaient fermées pour raison de sécurité.",
+        "mt": "Selon les derniers chiffres, {N1} écoles primaires étaient fermées pour protéger les élèves "
+              "des attaques.",
     },
     "conclusion": {
         "fr": "Parents, enseignants et responsables locaux" + NB + ": chaque enfant gardé à l'école compte.",
