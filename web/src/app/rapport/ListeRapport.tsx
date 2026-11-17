@@ -16,6 +16,7 @@ import { ordinal, schoolYear } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { joinNames, rankUnits, sharedEstimates } from "@/lib/ranking";
 import { evaluate, PRESET_FILTERS } from "@/lib/screen";
+import { THEME_PARAM } from "@/lib/theme";
 import type { ValueRow } from "@/lib/types";
 import { rankRanges } from "@/lib/uncertainty";
 import { fmtRate, rankItems, useModelInfo, useProvinceTable } from "@/lib/useProvinceTable";
@@ -69,7 +70,10 @@ export default function ListeRapport() {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    setHref(window.location.href);
+    // The link to quote, without the screen theme of whoever printed it.
+    const url = new URL(window.location.href);
+    url.searchParams.delete(THEME_PARAM);
+    setHref(url.toString());
     Promise.all([api.values(IND, "province", ctrl.signal), loadModelQuality(ctrl.signal)])
       .then(([v, m]) => {
         setRows(v.data.rows);
