@@ -1,13 +1,18 @@
 "use client";
-// Shell shared by the pages: navigation rail on the left (56 px folded, 288 px unfolded), main
-// column, optional right column (RightTabs), mobile bottom bar. Layout is pure CSS
-// (shell.module.css); this component holds the unfolded state and the keyboard behaviour.
+// Shell shared by the pages: navigation on the left, main column, optional right column
+// (RightTabs), mobile bottom bar. Layout is pure CSS (shell.module.css); this component holds the
+// unfolded state and the keyboard behaviour.
 //
-// Widths: 1280 px and up, the unfolded rail is a column that pushes the content; 1024 to 1279 px,
-// it opens over the content; below 1024 px the rail gives way to a bottom bar of 5 entries and the
-// tree opens as a drawer. Unfolded state: `nav=1` in the URL, else the stored preference (wide
-// screens only), else `defaultNavOpen`. Escape closes the overlay or the drawer and gives the
+// Left column: folded, a 56 px icon rail, or, when the page has view settings (`context`), a
+// 256 px column with the "Menu" button above the settings: folding hides the tree, never the
+// settings. Unfolded: the labelled tree above the settings, a 288 px column that pushes the content
+// from 1440 px, an overlay from 1024 to 1439 px, a drawer below 1024 px (bottom bar of 4 entries).
+// Unfolded state: `nav=1` in the URL, else the stored preference (pushing column only), else
+// `defaultNavOpen` (pushing column only). Escape closes the overlay or the drawer and gives the
 // focus back to the button that opened it.
+//
+// The shell also owns the top right corner of the page (method link and language button, same
+// place on every page) and the machine translation notice of the Mooré interface.
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -23,7 +28,7 @@ import s from "./shell.module.css";
 
 export type ShellMode = "push" | "overlay" | "mobile";
 
-const PUSH = "(min-width: 1280px)";
+const PUSH = "(min-width: 1440px)";
 const MOBILE = "(max-width: 1023.98px)";
 
 function currentMode(): ShellMode {
@@ -77,6 +82,27 @@ function writeNavState(open: boolean, persist: boolean) {
   }
 }
 
+/** Path of the previous page of this tab: focus goes to the new page's h1 only on a real change. */
+let lastPath: string | null = null;
+
+/** Moves the focus to the page title (tabIndex -1), once it is rendered. */
+function focusTitle(tries = 20) {
+  const h1 = document.querySelector<HTMLElement>("h1");
+  if (!h1) {
+    if (tries > 0) requestAnimationFrame(() => focusTitle(tries - 1));
+    return;
+  }
+  if (!h1.hasAttribute("tabindex")) h1.setAttribute("tabindex", "-1");
+  h1.focus();
+}
+
+/** Extra skip link (after "Aller au contenu" or "Aller à la carte"). */
+export interface SkipLink {
+  label: string;
+  href: string;
+  onActivate?: () => void;
+}
+
 export interface AppShellProps {
   /** Centre of the page. Rendered inside `<main>` unless `mainAs="div"`. */
   children: ReactNode;
@@ -93,6 +119,8 @@ export interface AppShellProps {
   /** Skip link: target id (default `mainId`) and label (default "Aller au contenu"). */
   skipTarget?: string;
   skipLabel?: string;
+  /** More skip links (e.g. "Aller à l'assistant" on the atlas). */
+  moreSkips?: SkipLink[];
   /** Unfolded state when neither the URL nor a stored preference says otherwise. */
   defaultNavOpen?: boolean;
   /** Optional tools present on the page (e.g. ["simuler"]); their nav entries are hidden otherwise. */
@@ -133,6 +161,7 @@ export default function AppShell({
   mainAs = "main",
   skipTarget,
   skipLabel,
+  moreSkips,
   defaultNavOpen = false,
   optionalTools,
   syncMapUrl = true,
@@ -161,6 +190,9 @@ export default function AppShell({
   // only: an overlay or a drawer never opens by itself over the map.
   const readyMode = useRef<ShellMode | null>(null);
   useEffect(() => {
+    // The mode state starts at "push" (server value): wait until it matches the window, so a
+    // narrow screen never renders the unfolded state for one frame.
+    if (mode !== currentMode()) return;
     if (readyMode.current === mode) return;
     const first = readyMode.current === null;
     readyMode.current = mode;
@@ -223,6 +255,13 @@ export default function AppShell({
     }
   }, [mode, open, focusReq.section]);
 
+  // A new page (not the first one, not a change of query on the same page): focus on its title.
+  useEffect(() => {
+    const prev = lastPath;
+    lastPath = pathname;
+    if (prev !== null && prev !== pathname) focusTitle();
+  }, [pathname]);
+
   const onNavigate = useCallback(() => {
     if (mode !== "push") setNav(false);
   }, [mode, setNav]);
@@ -254,17 +293,27 @@ export default function AppShell({
       data-nav-overlay={isOverlay ? "open" : undefined}
       data-animate={animate ? "true" : undefined}
       data-has-aside={aside ? "true" : undefined}
+      data-has-context={context ? "true" : undefined}
     >
       <a className="skip-link" href={`#${skipId}`}>
         {skipLabel ?? tc("evitement.contenu")}
       </a>
+      {moreSkips?.map((k) => (
+        <a
+          key={k.href}
+          className="skip-link"
+          href={k.href}
+          onClick={(e) => {
+            if (!k.onActivate) return;
+            e.preventDefault();
+            k.onActivate();
+          }}
+        >
+          {k.label}
+        </a>
+      ))}
 
-      {lang === "mos" && (
-        // The mention stays in French: it is addressed to readers of the French reference.
-        <p className={s.mtBanner} role="note" lang="fr">
-          <span className="badge-mt">{translate("fr", "common", "mention.mt").text}</span>
-        </p>
-      )}
+      {lang === "mos" && <MtNotice />}
 
       <div className={s.body}>
         <div className={s.navCol}>
@@ -274,14 +323,14 @@ export default function AppShell({
             id="shell-nav-panel"
             data-mobile-open={mode === "mobile" && open ? "true" : undefined}
           >
-            <header className={s.navHead}>
+            <div className={s.navHead}>
               <button
                 ref={toggleRef}
                 type="button"
                 className={s.navToggle}
                 aria-expanded={open}
                 aria-controls="shell-nav-panel"
-                aria-label={mode === "mobile" ? t("nav.fermer") : open ? t("nav.replier") : t("nav.deplier")}
+                aria-label={mode === "mobile" ? t("nav.fermer") : undefined}
                 title={mode === "mobile" ? t("nav.fermer") : open ? t("nav.replier") : t("nav.deplier")}
                 onClick={(e) => {
                   if (mode === "mobile") setNav(false, { restoreFocus: true });
@@ -289,19 +338,13 @@ export default function AppShell({
                 }}
               >
                 <Icon name={mode === "mobile" ? "close" : "menu"} />
-              </button>
-              <SearchAware>
-                {(search) => (
-                  <Link
-                    className={s.brand}
-                    href={hrefFor({ path: "/" }, pathname, search)}
-                    {...tc.attrs("app.titre_court")}
-                  >
-                    {tc("app.titre_court")}
-                  </Link>
+                {mode === "mobile" ? null : (
+                  <span className={s.navToggleText} {...t.attrs("nav.menu")}>
+                    {t("nav.menu")}
+                  </span>
                 )}
-              </SearchAware>
-            </header>
+              </button>
+            </div>
 
             <nav className={s.navScroll} aria-label={t("nav.titre")}>
               <Suspense fallback={null}>
@@ -317,24 +360,30 @@ export default function AppShell({
               </Suspense>
             </nav>
 
-            {context && expanded && (
+            {context && (
               <aside className={s.context} aria-label={contextLabel ?? t("contexte.titre")}>
                 {context}
               </aside>
             )}
-
-            <section className={s.navFoot} aria-label={t("pied.titre")}>
-              <LangSwitch compact={!expanded} />
-              {expanded ? (
-                <Link className={s.footLink} href="/methode" onClick={onNavigate}>
-                  {t("pied.methode")}
-                </Link>
-              ) : null}
-            </section>
           </div>
         </div>
 
         <Main id={mainId} className={s.main} inert={mode === "mobile" && open ? true : undefined} tabIndex={-1}>
+          <section className={s.headTools} aria-label={t("tete.titre")}>
+            <SearchAware>
+              {(search) => (
+                <Link
+                  className={s.headLink}
+                  href={hrefFor({ path: "/methode" }, pathname, search)}
+                  aria-current={pathname === "/methode" ? "page" : undefined}
+                  {...t.attrs("nav.methode")}
+                >
+                  {t("nav.methode")}
+                </Link>
+              )}
+            </SearchAware>
+            <LangSwitch />
+          </section>
           <ApiWakeNotice />
           {children}
         </Main>
@@ -415,5 +464,24 @@ export default function AppShell({
 
       {syncMapUrl ? <MapUrlSync bus={bus} /> : null}
     </div>
+  );
+}
+
+/**
+ * Notice of the Mooré interface, a named region at the top of every page: the Mooré sentence first
+ * (when the catalogue has one), then the French mention, complete and at body size, because it
+ * is a mention of honesty for the readers of the French reference.
+ */
+function MtNotice() {
+  const mos = translate("mos", "shell", "bandeau.mt");
+  return (
+    <section className={s.mtBanner} aria-label={translate("fr", "shell", "bandeau.titre").text} lang="fr">
+      {mos.lang === "mos" ? (
+        <span lang="mos" className={s.mtMos}>
+          {mos.text}
+        </span>
+      ) : null}
+      <span>{translate("fr", "shell", "bandeau.mt").text}</span>
+    </section>
   );
 }

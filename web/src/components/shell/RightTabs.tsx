@@ -41,6 +41,8 @@ export interface RightTabsProps {
   label?: string;
   /** Raises the sheet to mid height when the active tab changes from outside (map click, assistant). */
   raiseOnChange?: boolean;
+  /** Stable prefix of the tab and panel ids (skip link targets); default: a generated id. */
+  idPrefix?: string;
   bus?: MapBus;
 }
 
@@ -77,10 +79,12 @@ export default function RightTabs({
   onOpenChange,
   label,
   raiseOnChange = true,
+  idPrefix,
   bus = defaultBus,
 }: RightTabsProps) {
   const t = useT("shell");
-  const uid = useId();
+  const genId = useId();
+  const uid = idPrefix ?? genId;
   const { onglet, highlighted } = useMapState(bus);
   const mobile = useMobile();
   const activeId: Onglet = tabs.some((x) => x.id === onglet) ? onglet : (tabs[0]?.id ?? onglet);

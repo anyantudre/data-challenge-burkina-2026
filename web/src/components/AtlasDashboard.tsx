@@ -19,7 +19,7 @@ import AppShell from "./shell/AppShell";
 import RightTabs from "./shell/RightTabs";
 import s from "./dashboard.module.css";
 
-/** Tools of the Sélection tab, in the order of the switch. */
+/** Tools of the Décider tab, in the order of the switch. */
 const SELECTION_TOOLS: { id: Outil; key: string }[] = [
   { id: "filtre", key: "nav.decider.filtre" },
   { id: "comparer", key: "nav.decider.comparer" },
@@ -53,6 +53,24 @@ function SelectionTab({ outil, suggestions }: { outil: Outil | null; suggestions
       </div>
     </div>
   );
+}
+
+/**
+ * "Aller à l'assistant": opens the Assistant tab through the bus, then focuses its text box once
+ * the panel is shown and no longer inert (the bottom sheet rises on phones).
+ */
+function goToAssistant() {
+  mapBus.apply({ type: "set_onglet", onglet: "assistant" });
+  let tries = 30;
+  const step = () => {
+    const box = document.querySelector<HTMLTextAreaElement>('[role="tabpanel"]:not([hidden]) textarea');
+    if (box && !box.closest("[inert]") && box.offsetParent !== null) {
+      box.focus();
+      return;
+    }
+    if (--tries > 0) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 
 /** The three most affected units of the view (flagged values left out), for one-click starts. */
@@ -109,6 +127,7 @@ export default function AtlasDashboard() {
       rankRanges={ranges}
       renderRight={(c) => (
         <RightTabs
+          idPrefix="atlas"
           tabs={[
             { id: "classement", content: <div className={s.pad}>{c.rankingNode}</div> },
             {
@@ -166,6 +185,9 @@ export default function AtlasDashboard() {
           mainId="atlas"
           skipTarget="atlas-carte"
           skipLabel={tc("evitement.carte")}
+          moreSkips={[{ href: "#atlas-tab-assistant", label: tc("evitement.assistant"), onActivate: goToAssistant }]}
+          // Open only where it pushes the map (1440 px and up); narrower, the settings stay
+          // visible beside the map and the tree waits behind "Menu".
           defaultNavOpen
           context={p.context}
           aside={p.right}

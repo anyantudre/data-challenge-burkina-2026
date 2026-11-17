@@ -5,6 +5,10 @@
   --bottombar-h: 56px;
   --sheet-peek: 108px;
   --motion: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Left column of a page with view settings, navigation folded. */
+  --ctx-w: 256px;
+  /* Room kept at the top right of the page for the method link and the language button. */
+  --head-tools-w: 196px;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   height: 100vh;
@@ -13,14 +17,25 @@
   background: var(--bg);
 }
 
+/* Mooré interface: the machine translation notice, Mooré first, then the French mention at body
+   size (a mention of honesty, never smaller than the text it qualifies). */
 .mtBanner {
   grid-row: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 12px;
   margin: 0;
-  padding: 4px 16px;
-  border-bottom: 1px solid var(--rule);
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--warn-ink);
   background: var(--warn-bg);
-  font-size: 13px;
+  color: var(--warn-ink);
+  font-size: 15px;
+  line-height: 1.35;
   text-align: center;
+}
+.mtMos {
+  font-weight: 600;
 }
 
 .body {
@@ -39,7 +54,7 @@
   z-index: calc(var(--z-overlay) + 2);
 }
 
-/* One scrolling column: head and foot stay in view, the tree and the settings scroll together. */
+/* One scrolling column: the head stays in view, the tree and the settings scroll together. */
 .navPanel {
   display: flex;
   flex-direction: column;
@@ -48,6 +63,8 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scroll-padding-top: 64px;
+  scroll-padding-bottom: 24px;
   background: var(--bg);
   border-right: 1px solid var(--rule);
 }
@@ -56,8 +73,36 @@
   width: var(--nav-w);
 }
 
-/* 1024 to 1279 px: the unfolded rail opens over the content, without pushing it. */
+/* 1024 px and up, page with view settings: folding hides the tree, never the settings. The column
+   keeps --ctx-w, the tree opens over the content below 1440 px. Before hydration (data-nav="auto")
+   the server state is resolved here, so nothing moves when the script runs. */
 @media (min-width: 1024px) and (max-width: 1279.98px) {
+  .shell {
+    --ctx-w: 240px;
+  }
+}
+@media (min-width: 1024px) {
+  .shell[data-has-context] .body {
+    grid-template-columns: var(--ctx-w) minmax(0, 1fr) auto;
+  }
+  .shell[data-has-context][data-nav="closed"] .navPanel {
+    width: var(--ctx-w);
+  }
+  .shell[data-has-context][data-nav="closed"] .navScroll {
+    display: none;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1439.98px) {
+  .shell[data-has-context][data-nav="auto"] .navPanel {
+    width: var(--ctx-w);
+  }
+  .shell[data-has-context][data-nav="auto"] .navScroll {
+    display: none;
+  }
+}
+
+/* 1024 to 1439 px: the unfolded navigation opens over the content, without pushing it. */
+@media (min-width: 1024px) and (max-width: 1439.98px) {
   .shell[data-nav="open"] .navPanel {
     position: absolute;
     top: 0;
@@ -70,18 +115,15 @@
   }
 }
 
-/* 1280 px and up: the unfolded rail is a column. Before hydration (data-nav="auto") the
-   server renders it open on wide screens, so the map does not jump when the script runs. */
-@media (min-width: 1280px) {
+/* 1440 px and up: the unfolded navigation is a column. Before hydration (data-nav="auto") the
+   server renders it open, so the map does not jump when the script runs. */
+@media (min-width: 1440px) {
   .shell[data-nav="open"] .body,
   .shell[data-nav="auto"] .body {
     grid-template-columns: var(--nav-w) minmax(0, 1fr) auto;
   }
   .shell[data-nav="auto"] .navPanel {
     width: var(--nav-w);
-  }
-  .shell[data-nav="auto"] .brand {
-    display: inline-flex;
   }
 }
 
@@ -108,13 +150,13 @@
 }
 
 .navToggle,
-.railBtn,
-.langCompact {
+.railBtn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   flex: none;
-  width: 44px;
+  min-width: 44px;
   height: 44px;
   padding: 0;
   border: 1px solid transparent;
@@ -124,8 +166,7 @@
   text-decoration: none;
 }
 .navToggle:hover,
-.railBtn:hover,
-.langCompact:hover {
+.railBtn:hover {
   background: var(--tint);
   color: var(--ink);
 }
@@ -135,20 +176,23 @@
   background: var(--tint);
 }
 
-.brand {
+/* "Menu" is written out whenever the column is wider than the icon rail. */
+.navToggleText {
   display: none;
-  min-height: 44px;
-  align-items: center;
-  padding: 0 6px;
-  font-family: var(--font-serif-stack);
-  font-size: 16px;
   font-weight: 600;
-  line-height: 1.2;
-  color: var(--ink);
-  text-decoration: none;
+  font-size: 15px;
 }
-.shell[data-nav="open"] .brand {
-  display: inline-flex;
+.shell[data-nav="open"] .navToggle,
+.shell[data-nav="auto"] .navToggle,
+.shell[data-has-context] .navToggle {
+  padding: 0 12px 0 8px;
+  border-color: var(--rule-strong);
+  color: var(--ink);
+}
+.shell[data-nav="open"] .navToggleText,
+.shell[data-nav="auto"] .navToggleText,
+.shell[data-has-context] .navToggleText {
+  display: inline;
 }
 
 .navScroll {
@@ -245,80 +289,84 @@
   text-underline-offset: 4px;
 }
 
-/* ---------- context panel and foot ---------- */
+/* ---------- context panel ---------- */
 
 .context {
   flex: none;
   border-top: 1px solid var(--ink);
   padding: 12px 14px 16px;
 }
-
-.navFoot {
-  position: sticky;
-  bottom: 0;
-  margin-top: auto;
-  background: var(--bg);
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  padding: 6px;
-  border-top: 1px solid var(--rule);
-}
-.shell[data-nav="closed"] .navFoot {
-  align-items: center;
-}
-.footLink {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 8px;
-  color: var(--accent-ink);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.lang {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  border: 1px solid var(--rule-strong);
-}
-.langBtn {
-  min-height: 44px;
-  padding: 0 8px;
-  border: 0;
-  background: var(--bg);
-  color: var(--ink-2);
-  font-weight: 600;
-  cursor: pointer;
-}
-.langBtn + .langBtn {
-  border-left: 1px solid var(--rule-strong);
-}
-.langBtn[aria-pressed="true"] {
-  background: var(--selected-bg);
-  color: var(--selected-ink);
-}
-.langBtn:hover:not([aria-pressed="true"]) {
-  background: var(--tint);
-}
-.langCompact {
-  flex-direction: column;
-  gap: 0;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  line-height: 1;
+.shell[data-has-context][data-nav="closed"] .context,
+.shell[data-has-context][data-nav="auto"] .context {
+  border-top: 0;
 }
 
 /* ---------- main ---------- */
 
 .main {
+  position: relative;
   min-width: 0;
   min-height: 0;
   overflow: auto;
   outline: none;
+}
+
+/* Top right corner of every page: method link and language button, over the right end of the
+   page header, which keeps that room free (first header or first title of the page). */
+.headTools {
+  position: absolute;
+  z-index: 2;
+  top: 3px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.main.main > * > header:first-child,
+.main.main > article > h1:first-child,
+.main.main > .wake {
+  padding-right: var(--head-tools-w);
+}
+.headLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 6px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.headLink:hover {
+  color: var(--ink);
+}
+.headLink[aria-current] {
+  color: var(--ink);
+  text-decoration-thickness: 2px;
+}
+.langBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+.langBtn:hover {
+  background: var(--tint);
+  border-color: var(--ink);
+}
+
+/* Page titles take the focus after a change of page (tabIndex -1 set by the shell): the outline
+   shows where reading starts, whatever opened the page. */
+.main h1[tabindex="-1"]:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
 }
 
 .wake {
@@ -498,6 +546,22 @@
   background: var(--tint);
   color: var(--ink);
 }
+/* 1024 to 1439 px: the narrower panel keeps the four labels whole, never cut. */
+@media (min-width: 1024px) and (max-width: 1439.98px) {
+  .tab {
+    gap: 4px;
+    padding: 0 7px;
+    font-size: 14px;
+  }
+  .fold {
+    width: 44px;
+    margin-left: 0;
+  }
+  .tabBadge {
+    min-width: 18px;
+    padding: 0 3px;
+  }
+}
 .fold[hidden] {
   display: none;
 }
@@ -551,8 +615,17 @@
   .shell[data-animate] .navPanel[data-mobile-open="true"] {
     animation: slideIn var(--motion);
   }
-  .shell[data-nav] .navPanel[data-mobile-open="true"] .brand {
-    display: inline-flex;
+  /* Phones and tablets: the method link lives in "Plus", only the language button stays. */
+  .headTools {
+    right: 8px;
+  }
+  .headLink {
+    display: none;
+  }
+  .main.main > * > header:first-child,
+  .main.main > article > h1:first-child,
+  .main.main > .wake {
+    padding-right: 68px;
   }
 
   .main {

@@ -110,11 +110,15 @@ export default function SideNav({
     [optionalTools],
   );
 
-  const [openSections, setOpenSections] = useState<Set<SectionId>>(
-    () => new Set(active.section ? [active.section] : []),
-  );
-  // The active section opens when the location changes (another page, a tool chosen elsewhere).
+  // Every section starts folded: five short lines to scan. The active one is marked, and it opens
+  // only when the location changes afterwards (a tool chosen from the map or the assistant).
+  const [openSections, setOpenSections] = useState<Set<SectionId>>(() => new Set());
+  const seenSection = useRef(false);
   useEffect(() => {
+    if (!seenSection.current) {
+      seenSection.current = true;
+      return;
+    }
     if (active.section)
       setOpenSections((prev) => (prev.has(active.section!) ? prev : new Set(prev).add(active.section!)));
   }, [active.section]);
@@ -125,11 +129,14 @@ export default function SideNav({
   const focusFirstChild = useCallback((id: SectionId) => {
     const root = rootRef.current;
     if (!root) return false;
-    const el =
-      root.querySelector<HTMLElement>(`[data-section="${id}"] [data-nav-leaf]`) ??
-      root.querySelector<HTMLElement>(`[data-section="${id}"] [data-nav-item]`);
+    const visible = (sel: string) =>
+      Array.from(root.querySelectorAll<HTMLElement>(sel)).find((e) => e.offsetParent !== null) ?? null;
+    const leaf = visible(`[data-section="${id}"] [data-nav-leaf]`);
+    // Leaves exist but their list is still hidden: wait for the next render.
+    if (!leaf && root.querySelector(`[data-section="${id}"] ul [data-nav-leaf]`)) return false;
+    const el = leaf ?? visible(`[data-section="${id}"] [data-nav-item]`);
     el?.focus();
-    return !!el;
+    return !!el && document.activeElement === el;
   }, []);
 
   // After the rail unfolds on a section, focus moves to that section's first entry.
@@ -146,9 +153,14 @@ export default function SideNav({
     setOpenSections((prev) => new Set(prev).add(focusSection));
     pendingFocus.current = focusSection;
     if (expanded) {
-      requestAnimationFrame(() => {
-        if (pendingFocus.current && focusFirstChild(pendingFocus.current)) pendingFocus.current = null;
-      });
+      // The section's list opens in the next render: try for a few frames.
+      let tries = 10;
+      const step = () => {
+        if (!pendingFocus.current) return;
+        if (focusFirstChild(pendingFocus.current)) pendingFocus.current = null;
+        else if (--tries > 0) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
     }
     // focusKey re-applies the same section (two taps on the same bar entry).
   }, [focusSection, focusKey, expanded, focusFirstChild]);
