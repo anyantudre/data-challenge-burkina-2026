@@ -1,0 +1,259 @@
+"use client";
+// One message of the conversation. An answer shows, in order: the trace of the tools, the map
+// update (with Annuler), the charts, reports and audio summaries, the text (minimal Markdown,
+// rendered by React nodes only), the numbers the server could not verify (dotted underline), the
+// sources, an error in plain words, and the « Traduire en mooré » button.
+import Link from "next/link";
+import { Fragment, type ReactNode } from "react";
+import AudioSummary from "@/components/AudioSummary";
+import { describeUi, isInternalHref, parseBlocks, type ClientErrorCode, type Inline, type TurnState } from "@/lib/agent";
+import { useT } from "@/lib/i18n";
+import ChartBlock from "./ChartBlock";
+import ReportCard from "./ReportCard";
+import ToolTrace from "./ToolTrace";
+import s from "./assistant.module.css";
+
+export interface UserMessage {
+  id: string;
+  role: "user";
+  text: string;
+}
+
+export type TranslationState =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "done"; text: string; complete: boolean }
+  | { status: "none" };
+
+export interface AssistantMessage {
+  id: string;
+  role: "assistant";
+  /** The question it answers, sent again by « Réessayer ». */
+  question: string;
+  turn: TurnState;
+  /** Undoable map changes of this answer and the map state they left. */
+  undo: { count: number; sig: string; undone: boolean };
+  translation: TranslationState;
+}
+
+export type Message = UserMessage | AssistantMessage;
+
+function InlineNodes({ nodes, unverifiedTitle, unverifiedSuffix }: { nodes: Inline[]; unverifiedTitle: string; unverifiedSuffix: string }) {
+  return (
+    <>
+      {nodes.map((n, i) =>
+        n.kind === "text" ? (
+          <Fragment key={i}>{n.text}</Fragment>
+        ) : n.kind === "bold" ? (
+          <strong key={i}>
+            <InlineNodes nodes={n.children} unverifiedTitle={unverifiedTitle} unverifiedSuffix={unverifiedSuffix} />
+          </strong>
+        ) : (
+          <span key={i} className={s.unverified} title={unverifiedTitle} tabIndex={0}>
+            {n.text}
+            <span className="visually-hidden"> ({unverifiedSuffix})</span>
+          </span>
+        ),
+      )}
+    </>
+  );
+}
+
+export function AnswerText({ text, unverified }: { text: string; unverified: string[] }) {
+  const t = useT("assistant");
+  const blocks = parseBlocks(text, unverified);
+  const props = { unverifiedTitle: t("non_verifie.titre"), unverifiedSuffix: t("non_verifie") };
+  return (
+    <div className={s.answer}>
+      {blocks.map((b, i) =>
+        b.kind === "p" ? (
+          <p key={i}>
+            <InlineNodes nodes={b.inline} {...props} />
+          </p>
+        ) : b.kind === "ul" ? (
+          <ul key={i}>
+            {b.items.map((it, j) => (
+              <li key={j}>
+                <InlineNodes nodes={it} {...props} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <ol key={i}>
+            {b.items.map((it, j) => (
+              <li key={j}>
+                <InlineNodes nodes={it} {...props} />
+              </li>
+            ))}
+          </ol>
+        ),
+      )}
+    </div>
+  );
+}
+
+const ERROR_KEYS: Record<ClientErrorCode, string> = {
+  no_key: "erreur.no_key",
+  quota: "erreur.quota",
+  timeout: "erreur.timeout",
+  provider: "erreur.provider",
+  invalid: "erreur.invalid",
+  network: "erreur.network",
+  unavailable: "erreur.unavailable",
+};
+
+interface AnswerProps {
+  message: AssistantMessage;
+  streaming: boolean;
+  canUndo: boolean;
+  onUndo: () => void;
+  onRetry: () => void;
+  onTranslate: () => void;
+}
+
+export function AnswerView({ message, streaming, canUndo, onUndo, onRetry, onTranslate }: AnswerProps) {
+  const t = useT("assistant");
+  const { turn, undo, translation } = message;
+  const unverified = turn.check?.status === "unverified" ? turn.check.unverified : [];
+  const changed = turn.ui.filter((c) => c.changed);
+  const working = streaming && !turn.text && !turn.error;
+  const err = turn.error;
+  let errorText: ReactNode = null;
+  if (err) {
+    errorText =
+      err.code === "quota" && err.retryAfter
+        ? t("erreur.quota_delai", { count: err.retryAfter })
+        : t(ERROR_KEYS[err.code] ?? "erreur.provider");
+  }
+  const guided = turn.meta?.mode === "guide";
+
+  return (
+    <article className={s.msgAssistant} aria-label={t("message.assistant")} aria-busy={streaming}>
+      <p className={s.who}>
+        {t("message.assistant")}
+        {guided && <span className={s.whoTag}>{t("message.mode_guide")}</span>}
+      </p>
+
+      <ToolTrace tools={turn.tools} streaming={streaming} />
+
+      {changed.length > 0 && (
+        <div className={s.uiLine}>
+          <svg className={s.uiIcon} viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2 4l4-1.5 4 1.5 4-1.5v9.5L10 13.5 6 12 2 13.5zM6 2.5V12M10 4v9.5" />
+          </svg>
+          <span>
+            {t("ui.prefixe")}&nbsp;:{" "}
+            {changed
+              .map((c) => {
+                const d = describeUi(c);
+                return t(d.key, d.vars) + (c.truncated ? ` (${t("ui.plafond")})` : "");
+              })
+              .join(", ")}
+          </span>
+          {undo.count > 0 &&
+            (undo.undone ? (
+              <span className={s.uiDone}>{t("ui.annule")}</span>
+            ) : (
+              <button
+                type="button"
+                className={s.linkBtn}
+                onClick={onUndo}
+                disabled={!canUndo}
+                title={canUndo ? undefined : t("ui.annuler_impossible")}
+              >
+                {t("ui.annuler")}
+              </button>
+            ))}
+        </div>
+      )}
+
+      {turn.outputs.map((o) =>
+        o.kind === "chart" ? (
+          <ChartBlock key={o.key} chart={o.chart} />
+        ) : o.kind === "report" ? (
+          <ReportCard key={o.key} report={o.report} />
+        ) : (
+          <div key={o.key} className={s.audio}>
+            <AudioSummary audio={{ lang: o.audio.lang, url: o.audio.url, text_fr: o.audio.text_fr, text_mos: o.audio.text_mos }} source="api" />
+          </div>
+        ),
+      )}
+
+      {working && turn.tools.length === 0 && (
+        <p className={s.working} role="status">
+          {t("message.en_cours")}
+        </p>
+      )}
+
+      {turn.text && <AnswerText text={turn.text} unverified={unverified} />}
+
+      {unverified.length > 0 && <p className={s.checkNote}>{t("check.non_verifie")}</p>}
+
+      {turn.citations.length > 0 && (
+        <div className={s.cites}>
+          <h3 className={s.citesTitle}>{t("sources")}</h3>
+          <ul className={s.citeList}>
+            {turn.citations.map((c) =>
+              isInternalHref(c.href) ? (
+                <li key={c.id}>
+                  <Link className={s.cite} href={c.href} title={c.excerpt ?? undefined}>
+                    {c.title}
+                  </Link>
+                </li>
+              ) : null,
+            )}
+          </ul>
+        </div>
+      )}
+
+      {err && (
+        <div className={s.error} role="alert">
+          <p>{errorText}</p>
+          {err.code !== "no_key" && err.code !== "invalid" && !streaming && (
+            <button type="button" className={s.linkBtn} onClick={onRetry}>
+              {t("reessayer")}
+            </button>
+          )}
+        </div>
+      )}
+
+      {turn.done === "tool_limit" && <p className={s.note}>{t("fin.tool_limit")}</p>}
+      {turn.done === null && !streaming && <p className={s.note}>{t("fin.arretee")}</p>}
+
+      {turn.text && !streaming && (
+        <div className={s.translate}>
+          {translation.status === "idle" && (
+            <button type="button" className={s.ghostBtn} onClick={onTranslate}>
+              {t("traduire")}
+            </button>
+          )}
+          {translation.status === "loading" && (
+            <p className={s.working} role="status">
+              {t("traduction.en_cours")}
+            </p>
+          )}
+          {translation.status === "none" && <p className={s.note}>{t("traduction.indisponible")}</p>}
+          {translation.status === "done" && (
+            <div className={s.mos}>
+              <p className={s.mosHead}>
+                <span className="badge-mt">{t("traduction.mention")}</span>
+                {!translation.complete && <span className={s.note}>{t("traduction.partielle")}</span>}
+              </p>
+              <p lang="mos">{translation.text}</p>
+            </div>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
+export function QuestionView({ message }: { message: UserMessage }) {
+  const t = useT("assistant");
+  return (
+    <div className={s.msgUser}>
+      <p className="visually-hidden">{t("message.vous")}</p>
+      <p className={s.userText}>{message.text}</p>
+    </div>
+  );
+}
