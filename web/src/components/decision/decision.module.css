@@ -675,3 +675,21 @@
   border: 1px solid var(--rule-strong);
   background: #fff;
 }
+
+/* The tools do not follow the girls or boys indicator of the map: warning box at the top. */
+.warnBox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--warn-ink);
+  background: var(--warn-bg);
+  color: var(--ink);
+  font-size: 14px;
+}
+.warnBox p {
+  margin: 0;
+  flex: 1 1 220px;
+  font-weight: 600;
+}

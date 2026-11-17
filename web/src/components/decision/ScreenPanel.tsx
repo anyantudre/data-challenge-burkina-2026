@@ -26,6 +26,8 @@ export interface CriterionDef {
 /** Criteria offered by the form, in display order. */
 export const CRITERIA: CriterionDef[] = [
   { id: "abandon_primaire", annee: "forecast", op: ">=", step: 0.5, defaut: 10 },
+  { id: "abandon_primaire_filles", annee: "forecast", op: ">=", step: 0.5, defaut: 10 },
+  { id: "abandon_primaire_garcons", annee: "forecast", op: ">=", step: 0.5, defaut: 10 },
   { id: "redoublement_primaire", annee: null, op: ">=", step: 0.5 },
   { id: "taux_achevement_primaire", annee: null, op: "<=", step: 1 },
   { id: "eleves_par_maitre_primaire", annee: null, op: ">=", step: 1 },
@@ -194,7 +196,7 @@ export default function ScreenPanel({ bus = mapBus, hideTitle }: ScreenPanelProp
     if (!cov || !data) return "";
     if (!cov.n) return t("filtre.couverture_aucune");
     let annees: string;
-    if (d.id === "abandon_primaire" && d.annee === "forecast") annees = t("critere.prevision", { annee: schoolYear(data.forecastYear) });
+    if (d.id.startsWith("abandon_primaire") && d.annee === "forecast") annees = t("critere.prevision", { annee: schoolYear(data.forecastYear) });
     else if (cov.years.length === 1) annees = t("filtre.valeur", { annee: yearLabel(d.id, cov.years[0]) });
     else
       annees = t("filtre.valeurs", {

@@ -132,8 +132,12 @@
   "filtre.preset_actif": "Requête prédéfinie active",
   "filtre.modifier_criteres": "Modifier les critères",
   "panier.ajout_rapide": "Comparer {noms}",
-  "commun.tous_eleves": "Ces outils portent sur l'abandon de tous les élèves.",
   "panier.intervalle_region": "intervalle non calculé pour une région",
   "panier.sans_donnee": "Sans donnée pour ces zones\u00a0: {indicateurs}.",
-  "badge.volume_approche": "volume approché"
+  "badge.volume_approche": "volume approché",
+  "commun.tous_eleves_filles": "Ces outils calculent sur tous les élèves, pas sur les filles\u00a0: leurs taux diffèrent de ceux de la carte.",
+  "commun.tous_eleves_garcons": "Ces outils calculent sur tous les élèves, pas sur les garçons\u00a0: leurs taux diffèrent de ceux de la carte.",
+  "commun.voir_tous_eleves": "Afficher la carte tous élèves",
+  "critere.abandon_primaire_filles": "Abandon prévu, filles",
+  "critere.abandon_primaire_garcons": "Abandon prévu, garçons"
 }

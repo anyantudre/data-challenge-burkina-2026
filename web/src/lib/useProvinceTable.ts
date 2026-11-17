@@ -15,6 +15,8 @@ import type { GeoLevel, Indicator, IndicatorValues } from "./types";
 /** Indicators loaded by the table (filter criteria, plus the bases of the volume). */
 export const TABLE_INDICATORS = [
   "abandon_primaire",
+  "abandon_primaire_filles",
+  "abandon_primaire_garcons",
   "redoublement_primaire",
   "taux_achevement_primaire",
   "eleves_par_maitre_primaire",
