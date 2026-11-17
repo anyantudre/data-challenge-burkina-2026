@@ -319,58 +319,43 @@
   color: var(--muted);
   cursor: default;
 }
-/* Share and export: two buttons from 1280 px, folded in a menu below (more room for the title). */
+/* Share and export: two direct buttons from 768 px; below, one « Partager » button whose menu
+   opens as a full-width sheet under the toolbar (never off screen). */
 .toolsInline {
   display: contents;
 }
-.toolsMenu {
-  display: none;
-  position: relative;
-}
-.toolsMenu > summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 10px;
-  border: 1px solid var(--rule-strong);
-  background: #fff;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  list-style: none;
-}
-.toolsMenu > summary::-webkit-details-marker {
+.share {
   display: none;
 }
-.toolsMenu > summary:hover,
-.toolsMenu[open] > summary {
-  border-color: var(--ink);
-  background: var(--tint);
-}
-.toolsMenuList {
-  position: absolute;
-  z-index: 700;
-  right: 0;
-  top: calc(100% + 4px);
+.shareMenu {
   display: grid;
-  min-width: 240px;
   border: 1px solid var(--ink);
   background: #fff;
 }
-.toolsMenuList .tool {
+.shareMenu[hidden] {
+  display: none;
+}
+.shareMenu .tool {
   border: 0;
   text-align: left;
 }
-.toolsMenuList .tool + .tool {
+.shareMenu .tool + .tool {
   border-top: 1px solid var(--rule);
 }
-@media (max-width: 1279.98px) {
+.share > .tool[aria-expanded="true"] {
+  border-color: var(--ink);
+  background: var(--tint);
+}
+@media (max-width: 767.98px) {
   .toolsInline {
     display: none;
   }
-  .toolsMenu {
-    display: block;
+  .share {
+    display: contents;
+  }
+  .shareMenu {
+    flex: 1 0 100%;
+    order: 10;
   }
 }
 .top {

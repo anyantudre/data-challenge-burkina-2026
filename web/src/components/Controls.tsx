@@ -67,7 +67,11 @@ export default function Controls({
   onLevel,
 }: ControlsProps) {
   const t = useT("atlas");
-  const groups = groupByTheme(levelIndicators);
+  // One source per measure: a WorldPop variant is left out where the same measure exists from
+  // another source at this level (it stays alone at the commune level, and stays listed while shown).
+  const ids = new Set(levelIndicators.map((i) => i.id));
+  const offered = levelIndicators.filter((i) => !(i.id.startsWith("wp_") && ids.has(i.id.slice(3)) && i.id !== indicator?.id));
+  const groups = groupByTheme(offered);
   const option = (i: Indicator) => (
     <option key={i.id} value={i.id}>
       {i.label}
@@ -87,7 +91,7 @@ export default function Controls({
             className={s.select}
             value={indicator?.id ?? ""}
             title={indicator?.label}
-            aria-describedby={indicator ? "indicator-def" : unpublished ? "indicator-state" : undefined}
+            aria-describedby={indicator?.description ? "indicator-def" : unpublished ? "indicator-state" : undefined}
             disabled={!indicators || levelIndicators.length === 0}
             onChange={(e) => e.target.value && onIndicator(e.target.value)}
           >
@@ -100,7 +104,7 @@ export default function Controls({
                     {g.items.map(option)}
                   </optgroup>
                 ))
-              : levelIndicators.map(option)}
+              : offered.map(option)}
           </select>
         </div>
         {unpublished && (
@@ -113,12 +117,14 @@ export default function Controls({
             )}
           </div>
         )}
-        {indicator && (
-          <p id="indicator-def" className={s.def}>
-            <span className={s.defLabel}>{sentence(indicator.label)}</span>
-            {indicator.description ? ` ${sentence(indicator.description)}` : null}
-          </p>
-        )}
+        {indicator?.description ? (
+          <details className={s.defBox}>
+            <summary>{t("reglages.definition")}</summary>
+            <p id="indicator-def" className={s.def}>
+              {sentence(indicator.description)}
+            </p>
+          </details>
+        ) : null}
       </div>
 
       <fieldset className={s.block}>

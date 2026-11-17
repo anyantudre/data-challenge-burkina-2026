@@ -14,6 +14,12 @@ export interface UnitSearchProps {
   onSelect: (pcode: string) => void;
   /** Visible label; defaults to « Rechercher une unité ». */
   label?: string;
+  /**
+   * Units of another level offered after the units of the level (the 13 former regions), shown
+   * with `extraLabel` (« Nord (ancienne région, avant 2025) »). `onSelect` receives their pcode.
+   */
+  extra?: UnitProperties[];
+  extraLabel?: (name: string) => string;
 }
 
 const MAX = 8;
@@ -50,7 +56,7 @@ export function searchUnits(units: UnitProperties[], query: string, max = MAX): 
   return scored.slice(0, max).map((x) => x.u);
 }
 
-export default function UnitSearch({ units, level, onSelect, label }: UnitSearchProps) {
+export default function UnitSearch({ units, level, onSelect, label, extra, extraLabel }: UnitSearchProps) {
   const t = useT("atlas");
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -58,7 +64,12 @@ export default function UnitSearch({ units, level, onSelect, label }: UnitSearch
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
 
-  const results = useMemo(() => searchUnits(units, query), [units, query]);
+  const results = useMemo(() => {
+    const own = searchUnits(units, query);
+    if (!extra?.length || own.length >= MAX) return own;
+    return [...own, ...searchUnits(extra, query, MAX - own.length)];
+  }, [units, extra, query]);
+  const extraSet = useMemo(() => new Set((extra ?? []).map((u) => u.pcode)), [extra]);
   const expanded = open && query.trim().length > 0;
   const optId = (i: number) => `${id}-opt-${i}`;
 
@@ -165,8 +176,10 @@ export default function UnitSearch({ units, level, onSelect, label }: UnitSearch
             }}
             onMouseEnter={() => setActive(i)}
           >
-            <span className={s.name}>{u.name}</span>
-            {u.adm1_name && level !== "region" && level !== "region13" ? <span className={s.parent}>{u.adm1_name}</span> : null}
+            <span className={s.name}>{extraSet.has(u.pcode) && extraLabel ? extraLabel(u.name) : u.name}</span>
+            {u.adm1_name && level !== "region" && level !== "region13" && !extraSet.has(u.pcode) ? (
+              <span className={s.parent}>{u.adm1_name}</span>
+            ) : null}
           </li>
         ))}
         {expanded && results.length === 0 && (
