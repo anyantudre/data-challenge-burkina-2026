@@ -72,7 +72,12 @@ def run(version: str = "v0") -> str:
     out = GOLD / f"livraison_{version}"
     out.mkdir(parents=True, exist_ok=True)
     with duckdb.connect(str(DATA / "warehouse.duckdb"), read_only=True) as con:
-        methode = con.execute("select min(methode) from mart_abandon_province").fetchone()[0]
+        # Count each method: most rows are weighted by pupils, the simple mean only fills rows whose
+        # pupil counts are missing (min() picked the rarer one alphabetically).
+        counts = con.execute(
+            "select methode, count(*) from mart_abandon_province group by 1 order by 2 desc"
+        ).fetchall()
+        methode = ", ".join(f"{m} pour {n} lignes" for m, n in counts)
         for t in TABLES:
             con.execute(f"copy {t} to '{(out / f'{t}.parquet').as_posix()}' (format parquet)")
             con.execute(f"copy {t} to '{(out / f'{t}.csv').as_posix()}' (header, delimiter ';')")

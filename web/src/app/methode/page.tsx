@@ -534,11 +534,11 @@ export default function MethodePage() {
                   <div>
                     <dt>
                       <Ico name="warning" className={m.limIco} />
-                      Écoles fermées en t-1
+                      Écoles fermées
                     </dt>
                     <dd>
-                      Le modèle lit les écoles fermées de l&apos;année précédente, seule valeur connue au début de
-                      l&apos;année prévue. Une vague de fermetures en cours d&apos;année n&apos;entre donc pas dans la
+                      Les écoles fermées sont écartées de tous les modèles : la prévision ne lit que les taux
+                      d&apos;abandon passés. Une vague de fermetures en cours d&apos;année n&apos;entre donc pas dans la
                       prévision.
                     </dd>
                   </div>
