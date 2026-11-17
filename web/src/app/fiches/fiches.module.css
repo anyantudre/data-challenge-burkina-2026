@@ -20,17 +20,24 @@
 .liste {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--sp-3);
   max-width: 560px;
-  min-height: 56px;
-  margin-top: 20px;
-  padding: 10px 12px;
-  border: 1px solid var(--accent);
+  min-height: 64px;
+  margin-top: var(--sp-5);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-3);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
   color: var(--ink);
   text-decoration: none;
+  transition: transform var(--d-2) var(--ease-out);
 }
 .liste:hover {
-  background: var(--tint-accent);
+  transform: translateY(-1px);
+}
+.liste:active {
+  transform: scale(0.99);
 }
 .liste:hover .listeTitle {
   text-decoration: underline;
@@ -42,6 +49,10 @@
 }
 .listeIcon {
   flex: none;
+  box-sizing: content-box;
+  padding: 10px;
+  border-radius: var(--r-2);
+  background: var(--accent-soft);
   color: var(--accent-ink);
 }
 .listeText {
@@ -84,8 +95,8 @@
   min-height: 44px;
   padding: 0 12px 0 40px;
   border: 1px solid var(--rule-strong);
-  border-radius: 0;
-  background: var(--bg);
+  border-radius: var(--r-2);
+  background: var(--surface);
 }
 .searchBox input:focus-visible {
   outline: 2px solid var(--focus);
@@ -105,34 +116,44 @@
 }
 
 .block {
-  margin-top: 32px;
-  padding-top: 14px;
-  border-top: 1px solid var(--ink);
+  margin-top: var(--sp-6);
 }
 .block h2 {
   font-family: var(--font-display);
   font-weight: 500;
   font-size: 22px;
+  letter-spacing: -0.01em;
 }
 .block[hidden] {
   display: none;
 }
 
+/* region cards in columns, read top to bottom, never cut */
 .groups {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 24px 32px;
-  margin-top: 16px;
+  columns: 260px 3;
+  column-gap: var(--sp-4);
+  margin-top: var(--sp-4);
+}
+.group {
+  break-inside: avoid;
+  margin-bottom: var(--sp-4);
+}
+/* one card per region, and one for the list of regions */
+.group,
+.cols {
+  padding: var(--sp-3) var(--sp-3) var(--sp-1);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-3);
+  background: var(--surface);
 }
 .group h3 {
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--rule);
+  padding: 2px var(--sp-2) var(--sp-2);
   font-family: var(--font-text);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--ink-2);
+  color: var(--muted);
 }
 
 .list {
@@ -143,10 +164,17 @@
 .cols {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  column-gap: 32px;
-  margin-top: 12px;
+  column-gap: var(--sp-5);
+  margin-top: var(--sp-4);
+  padding-bottom: var(--sp-3);
 }
-.list li {
+.list li + li {
+  border-top: 1px solid var(--rule);
+}
+.cols li + li {
+  border-top: 0;
+}
+.cols li {
   border-bottom: 1px solid var(--rule);
 }
 
@@ -159,14 +187,19 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   min-height: 44px;
-  padding: 4px 4px 4px 0;
+  padding: 4px var(--sp-2);
+  border-radius: var(--r-1);
   color: var(--ink);
   text-decoration: none;
 }
 .link:hover {
-  background: var(--tint);
+  background: var(--surface-2);
+}
+.link:hover .go {
+  transform: translateX(2px);
+  color: var(--accent-ink);
 }
 .link:hover .name {
   text-decoration: underline;
@@ -184,10 +217,11 @@
   justify-content: center;
   width: 44px;
   min-height: 44px;
+  border-radius: var(--r-1);
   color: var(--accent-ink);
 }
 .audio:hover {
-  background: var(--tint);
+  background: var(--surface-2);
 }
 .audio:focus-visible,
 .link:focus-visible {
@@ -197,6 +231,7 @@
 .go {
   flex: none;
   color: var(--muted);
+  transition: transform var(--d-2) var(--ease-out);
 }
 
 .note {
@@ -226,6 +261,7 @@
   gap: 12px;
   margin-top: 24px;
   padding: 12px 16px;
+  border-radius: var(--r-2);
   border: 1px solid var(--warn-ink);
   background: var(--warn-bg);
   color: var(--warn-ink);
@@ -238,7 +274,8 @@
   min-height: 44px;
   padding: 0 14px;
   border: 1px solid currentColor;
-  background: var(--bg);
+  border-radius: var(--r-2);
+  background: var(--surface);
   color: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -247,8 +284,15 @@
 .skeleton {
   height: 220px;
   margin: 16px 0 0;
-  background: var(--hatch);
-  opacity: 0.6;
+  border-radius: var(--r-3);
+  background: var(--surface-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liste,
+  .go {
+    transition: none;
+  }
 }
 
 @media (max-width: 767.98px) {
