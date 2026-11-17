@@ -39,7 +39,14 @@ const LOROUM_POINTS: ChartPoint[] = [
 
 const SOURCE_DGESS = "DGESS, annuaires statistiques du primaire 2017/18 à 2024/25";
 
-function loroum(session: string): Ev[] {
+// A failed step (`echec` in the question): the audio file is looked for and missing; the answer goes
+// on without it, as the trace and the answer say.
+const FAILED_AUDIO: Ev[] = [
+  { event: "tool_start", id: "t1b", name: "moore_audio", label_fr: "Audio en mooré", args: { pcode: "BF5401" } },
+  { event: "tool_end", id: "t1b", name: "moore_audio", ok: false, duration_ms: 12, summary_fr: "Fichier audio introuvable" },
+];
+
+function loroum(session: string, failed = false): Ev[] {
   return [
     META(session),
     { event: "tool_start", id: "t1", name: "unit_profile", label_fr: "Profil d'une unité", args: { pcode: "BF5401", inds: [] } },
@@ -51,6 +58,7 @@ function loroum(session: string): Ev[] {
       duration_ms: 38,
       summary_fr: `Loroum, province de Yaadga${NB}: série 2016/17 à 2023/24 et prévision 2024/25`,
     },
+    ...(failed ? FAILED_AUDIO : []),
     { event: "tool_start", id: "t2", name: "ui_highlight", label_fr: "Surbrillance sur la carte", args: { pcodes: ["BF5401"], label: "Loroum" } },
     { event: "ui", action: { type: "highlight", pcodes: ["BF5401"], mode: "replace", label: "Loroum", recadrer: true } },
     { event: "tool_end", id: "t2", name: "ui_highlight", ok: true, duration_ms: 2, summary_fr: "1 province surlignée" },
@@ -282,7 +290,7 @@ function pick(req: ChatRequest): Ev[] {
   if (/moore|audio|ecouter/.test(q)) return audio(s);
   if (/compar|yaadga|autres provinces/.test(q)) return yaadga(s, /non verifie/.test(q));
   if (/depass|20 ?%|20\s|priorit|plus eleve|plus exposee/.test(q)) return above20(s);
-  return loroum(s);
+  return loroum(s, /echec/.test(q));
 }
 
 // ---------- SSE serialisation ----------

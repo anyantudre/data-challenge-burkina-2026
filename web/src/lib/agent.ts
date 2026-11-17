@@ -616,12 +616,49 @@ export function isThinAnswer(text: string): boolean {
 
 // ---------- minimal Markdown ----------
 
-export type Inline = { kind: "text"; text: string } | { kind: "bold"; children: Inline[] } | { kind: "unverified"; text: string };
+export type Inline =
+  | { kind: "text"; text: string }
+  | { kind: "bold"; children: Inline[] }
+  | { kind: "unverified"; text: string }
+  | { kind: "verified"; text: string };
 export type Block = { kind: "p"; inline: Inline[] } | { kind: "ul" | "ol"; items: Inline[][] };
 
-function marks(text: string, unverified: readonly string[]): Inline[] {
+// Numbers of a French text as the server's guard reads them (api/agent/guard.py, `numbers_in`):
+// school years (2023/24) and plain years are left aside.
+const SCHOOL_YEAR_RE = /\b(?:19|20)\d{2}\s*[/-]\s*\d{2,4}\b/g;
+const YEAR_RE = /(?<![\d,.])(?:19|20)\d{2}(?![\d,]\d)/g;
+const NUM_RE = /(?<![\p{L}\p{N}_,./])(?:-?\d{1,3}(?:[   ]\d{3})+|-?\d+)(?:[,.]\d+)?(?![\p{L}\p{N}_/])/gu;
+/** Above this many unverified numbers the server's list may be cut: no number is marked checked. */
+const UNVERIFIED_CAP = 20;
+
+/** Splits a plain text into text and checked numbers (the numbers the guard looked at). */
+function checkedNumbers(text: string): Inline[] {
+  const blank = (m: string) => " ".repeat(m.length);
+  const masked = text.replace(SCHOOL_YEAR_RE, blank).replace(YEAR_RE, blank);
+  const out: Inline[] = [];
+  let last = 0;
+  for (const m of masked.matchAll(NUM_RE)) {
+    const start = m.index ?? 0;
+    if (start > last) out.push({ kind: "text", text: text.slice(last, start) });
+    out.push({ kind: "verified", text: text.slice(start, start + m[0].length) });
+    last = start + m[0].length;
+  }
+  if (last < text.length) out.push({ kind: "text", text: text.slice(last) });
+  return out;
+}
+
+/**
+ * Whether the numbers of an answer not listed as unverified were found in the tool outputs: the
+ * check came back (`ok` or `unverified`) and its list was not cut.
+ */
+export function numbersChecked(check: { status: CheckStatus; unverified: string[] } | null): boolean {
+  return !!check && check.status !== "retry" && check.unverified.length < UNVERIFIED_CAP;
+}
+
+function marks(text: string, unverified: readonly string[], checked = false): Inline[] {
+  const found = (nodes: Inline[]) => (checked ? nodes.flatMap((n) => (n.kind === "text" ? checkedNumbers(n.text) : [n])) : nodes);
   const needles = [...new Set(unverified.map((u) => u.trim()).filter((u) => u.length > 0))].sort((a, b) => b.length - a.length);
-  if (!needles.length) return text ? [{ kind: "text", text }] : [];
+  if (!needles.length) return text ? found([{ kind: "text", text }]) : [];
   const out: Inline[] = [];
   let i = 0;
   let plain = "";
@@ -638,20 +675,23 @@ function marks(text: string, unverified: readonly string[]): Inline[] {
     }
   }
   if (plain) out.push({ kind: "text", text: plain });
-  return out;
+  return found(out);
 }
 
-/** Inline content: **bold**, and the numbers the server could not verify. */
-export function parseInline(text: string, unverified: readonly string[] = []): Inline[] {
+/**
+ * Inline content: **bold**, the numbers the server could not verify and, once the check came back
+ * (`checked`), the numbers it found in the tool outputs.
+ */
+export function parseInline(text: string, unverified: readonly string[] = [], checked = false): Inline[] {
   const out: Inline[] = [];
   const re = /\*\*([^*\n]+?)\*\*/g;
   let last = 0;
   for (let m = re.exec(text); m; m = re.exec(text)) {
-    if (m.index > last) out.push(...marks(text.slice(last, m.index), unverified));
-    out.push({ kind: "bold", children: marks(m[1], unverified) });
+    if (m.index > last) out.push(...marks(text.slice(last, m.index), unverified, checked));
+    out.push({ kind: "bold", children: marks(m[1], unverified, checked) });
     last = m.index + m[0].length;
   }
-  if (last < text.length) out.push(...marks(text.slice(last), unverified));
+  if (last < text.length) out.push(...marks(text.slice(last), unverified, checked));
   return out;
 }
 
@@ -659,16 +699,16 @@ export function parseInline(text: string, unverified: readonly string[] = []): I
  * Minimal Markdown of an answer: paragraphs (blank line), bullet lists (`- ` or `* `), numbered
  * lists (`1. `), bold. Headings and other marks stay plain text. Rendered by React nodes only.
  */
-export function parseBlocks(text: string, unverified: readonly string[] = []): Block[] {
+export function parseBlocks(text: string, unverified: readonly string[] = [], checked = false): Block[] {
   const blocks: Block[] = [];
   let para: string[] = [];
   let list: { kind: "ul" | "ol"; items: string[] } | null = null;
   const flushPara = () => {
-    if (para.length) blocks.push({ kind: "p", inline: parseInline(para.join(" "), unverified) });
+    if (para.length) blocks.push({ kind: "p", inline: parseInline(para.join(" "), unverified, checked) });
     para = [];
   };
   const flushList = () => {
-    if (list) blocks.push({ kind: list.kind, items: list.items.map((it) => parseInline(it, unverified)) });
+    if (list) blocks.push({ kind: list.kind, items: list.items.map((it) => parseInline(it, unverified, checked)) });
     list = null;
   };
   for (const raw of text.replace(/\r\n?/g, "\n").split("\n")) {
