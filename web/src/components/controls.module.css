@@ -268,3 +268,18 @@ legend.label + * {
     right: 0;
   }
 }
+/* Phone: Définition beside the indicator it defines, the level on the line of the export and share
+   actions (as the prototype), so no action is left alone on a line. */
+@media (max-width: 767.98px) {
+  .barIndicator {
+    flex: 1 1 calc(100% - 104px);
+    min-width: 0;
+  }
+  .barDef {
+    order: 3;
+  }
+  .barLevel {
+    flex: 1 1 150px;
+    min-width: 150px;
+  }
+}

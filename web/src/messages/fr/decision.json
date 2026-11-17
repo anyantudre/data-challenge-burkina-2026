@@ -45,7 +45,7 @@
   "critere.prevision": "prévision {annee}",
 
   "panier.titre": "Comparer la sélection",
-  "panier.vide": "Ajoutez de 2 à 4 zones\u00a0: touchez une zone puis « Ajouter à la sélection » dans sa fiche, ou Maj et clic sur la carte.",
+  "panier.vide": "Ajoutez de 2 à 4 zones\u00a0: touchez une zone puis «\u00a0Ajouter à la sélection\u00a0» dans sa fiche, ou Maj et clic sur la carte.",
   "panier.un": "Ajoutez au moins une autre zone pour comparer.",
   "panier.ajouter_province": "Ajouter une province",
   "panier.ajouter_region": "Ajouter les provinces d'une région",

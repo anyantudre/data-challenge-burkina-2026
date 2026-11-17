@@ -252,9 +252,13 @@ export default function Legend({
                   <span className={s.topValue}>
                     {fmt(r.value, unit)}
                     {r.flagged ? <span className={s.mark}>{t("top.signalee")}</span> : null}
-                    {r.estimated ? <span className="badge-estime">{tc("mention.estimee")}</span> : null}
-                    {r.instable ? <span className="badge-instable">{tc("mention.instable")}</span> : null}
                   </span>
+                  {r.estimated || r.instable ? (
+                    <span className={s.topMarks}>
+                      {r.estimated ? <span className="badge-estime">{tc("mention.estimee")}</span> : null}
+                      {r.instable ? <span className="badge-instable">{tc("mention.instable")}</span> : null}
+                    </span>
+                  ) : null}
                 </li>
               ))}
             </ol>

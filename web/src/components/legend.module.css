@@ -106,6 +106,7 @@
   color: var(--ink);
 }
 .range {
+  white-space: nowrap;
   font-size: 10.5px;
   line-height: 1.2;
   color: var(--muted);
@@ -177,7 +178,8 @@
   padding: 0;
   list-style: none;
 }
-/* A name is never cut for its marks: when they do not fit, the value goes under it, on the right. */
+/* Name and value on one line (the value under it, on the right, only when the name is too long);
+   the marks (estimated, unstable forecast) on a line of their own under the name. */
 .top li {
   display: flex;
   flex-wrap: wrap;
@@ -202,7 +204,8 @@
   color: var(--ink);
 }
 .pick {
-  min-height: 44px;
+  position: relative;
+  min-height: 30px;
   padding: 0;
   border: 0;
   background: none;
@@ -211,6 +214,12 @@
   text-decoration-color: var(--accent);
   text-underline-offset: 3px;
   cursor: pointer;
+}
+/* 30 px drawn, 44 px to the touch. */
+.pick::before {
+  content: "";
+  position: absolute;
+  inset: -7px 0;
 }
 .pick:hover {
   text-decoration-thickness: 2px;
@@ -233,6 +242,13 @@
 }
 .mark {
   color: var(--muted);
+}
+.topMarks {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: -2px 0 4px;
 }
 
 /* ---- foot: flagged values, notes on the classes ---- */
