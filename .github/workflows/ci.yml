@@ -10,10 +10,11 @@ jobs:
     runs-on: [self-hosted, linux, x64, dcb]
     steps:
       - uses: actions/checkout@v4
+      # No "cache: pip": on this self-hosted runner pip's cache already stays on disk between runs,
+      # and uploading it to GitHub (5 GB at about 2 MB/s) ran past the job limit.
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-          cache: pip
       - run: pip install -r requirements.txt
       # Data is not in the repository: tests that need the warehouse skip themselves.
       - run: python -m pytest -q tests
@@ -38,8 +39,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run lint
       - name: vitest
