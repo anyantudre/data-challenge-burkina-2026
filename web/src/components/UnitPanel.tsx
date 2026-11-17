@@ -8,7 +8,6 @@ import {
   CartesianGrid,
   ComposedChart,
   Line,
-  ReferenceArea,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -17,22 +16,39 @@ import {
 } from "recharts";
 import Link from "next/link";
 import { api, ApiError, type Source } from "@/lib/api";
+import { riskIndex } from "@/lib/classify";
 import { fmt, fmt1, LEVEL_LABEL, ordinal, schoolYear, numberFormat } from "@/lib/format";
+import { useT } from "@/lib/i18n";
+import { genderOf } from "@/lib/indicators";
 import { chartScale } from "@/lib/series";
-import type { Indicator, SeriesPoint, UnitCard } from "@/lib/types";
+import type { Indicator, Level, SeriesPoint, UnitCard } from "@/lib/types";
 import AudioSummary from "./AudioSummary";
-import { Blank, ForecastSlot, riskIndex, RiskScale, WAITING } from "./ForecastSlot";
+import { ForecastSlot, RiskScale } from "./ForecastSlot";
 import s from "./unitPanel.module.css";
+
+/** Forecast of the indicator shown, for the selected unit (null: indicator not forecast at this level). */
+export interface ForecastInfo {
+  /** Forecast school year (2024 = 2024/25). */
+  year: number;
+  /** Forecast rank among the ranked units of the level, when the unit is ranked. */
+  rank: { rank: number; n: number; tie: boolean } | null;
+  /** Probable rank interval (80 %), when the uncertainty tool provides it. */
+  range: { lo: number; hi: number } | null;
+}
 
 export interface UnitPanelProps {
   pcode: string;
   indicator: Indicator | null;
+  /** Level shown by the atlas. */
+  level: Level;
   year: number | null;
   /** Back to the ranking (closes the panel, keeps the column open). */
   onBack: () => void;
   onSource: (src: Source) => void;
-  /** Observed rank of this unit for the year shown, when it has a value. */
-  rank: { rank: number; n: number } | null;
+  /** Observed rank of this unit for the last observed year shown (also in the forecast view). */
+  observedRank: { rank: number; n: number; tie: boolean; year: number | null } | null;
+  /** Forecast section, only for the dropout rates outside the communes; null hides it. */
+  forecast: ForecastInfo | null;
 }
 
 type State =
@@ -59,7 +75,7 @@ function Ordinal({ n }: { n: number }) {
   );
 }
 
-export default function UnitPanel({ pcode, indicator, year, onBack, onSource, rank }: UnitPanelProps) {
+export default function UnitPanel({ pcode, indicator, level, year, onBack, onSource, observedRank, forecast }: UnitPanelProps) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -122,29 +138,45 @@ export default function UnitPanel({ pcode, indicator, year, onBack, onSource, ra
     );
   }
 
-  return <Loaded card={state.card} source={state.source} indicator={indicator} year={year} rank={rank} titleRef={titleRef} />;
+  return (
+    <Loaded
+      card={state.card}
+      source={state.source}
+      indicator={indicator}
+      level={level}
+      year={year}
+      observedRank={observedRank}
+      forecast={forecast}
+      titleRef={titleRef}
+    />
+  );
 }
 
 function Loaded({
   card,
   source,
   indicator,
+  level,
   year,
-  rank,
+  observedRank,
+  forecast,
   titleRef,
 }: {
   card: UnitCard;
   source: Source;
   indicator: Indicator | null;
+  level: Level;
   year: number | null;
-  rank: { rank: number; n: number } | null;
+  observedRank: UnitPanelProps["observedRank"];
+  forecast: ForecastInfo | null;
   titleRef: RefObject<HTMLHeadingElement | null>;
 }) {
+  const t = useT("atlas");
+  const tc = useT("common");
   const unit = indicator?.unit ?? "";
   const series = [...((indicator && card.series[indicator.id]) || [])].sort((a, b) => a.year - b.year);
   const observed = series.filter((p) => p.kind === "observed" && p.value != null);
   const forecasts = series.filter((p) => p.kind === "forecast");
-  const lastObs = observed.length ? observed[observed.length - 1].year : null;
 
   // Observed year shown: the atlas year when this unit has it, else the last observed year before it.
   const ref =
@@ -153,14 +185,22 @@ function Loaded({
     observed[observed.length - 1] ??
     null;
   const prev = ref ? observed.find((p) => p.year === ref.year - 1) : undefined;
-  const delta = ref?.value != null && prev?.value != null ? ref.value - prev.value : null;
+  // A change computed against a value with a note (clipped to 0, exceptional) means nothing: n.d.
+  const deltaNote = ref?.note ? ref : prev?.note ? prev : null;
+  const delta = !deltaNote && ref?.value != null && prev?.value != null ? ref.value - prev.value : null;
 
-  // Model slots: the school year after the last observed one.
-  const fcYear = forecasts[0]?.year ?? (lastObs != null ? lastObs + 1 : year != null ? year + 1 : null);
-  const fc = forecasts.find((p) => p.year === fcYear) ?? null;
-  const fiche = card.fiche ?? null;
-  const risk = riskIndex(fiche?.risk_class);
-  const fcN = fiche?.n ?? rank?.n ?? null;
+  // Forecast: only for the indicators the model forecasts (dropout rates, outside the communes),
+  // and only when this unit has a forecast row. Never a placeholder.
+  const showForecast = !!forecast && card.level !== "commune" && level !== "commune";
+  const fcYear = showForecast ? forecast!.year : null;
+  const fc = fcYear != null ? (forecasts.find((p) => p.year === fcYear && p.value != null) ?? null) : null;
+  const risk = riskIndex(fc?.risk_class);
+  // Unstable forecast: the series it rests on has at least 2 flagged years (API field for the main rate).
+  const flaggedYears = observed.filter((p) => p.note).length;
+  const instable =
+    indicator?.id === "abandon_primaire" && typeof card.fiche?.instable === "boolean" ? card.fiche.instable : flaggedYears >= 2;
+  const gender = indicator ? genderOf(indicator.id) : "";
+  const fcRank = forecast?.rank ?? null;
 
   // Notes (exceptional values) get letters a, b, c in year order.
   const letters = new Map<number, string>();
@@ -181,6 +221,7 @@ function Loaded({
           .join(", ")
       : "";
   const estimated = series.some((p) => p.is_estimated);
+  const obsRankShown = observedRank && ref && observedRank.year === ref.year ? observedRank : null;
   const isRate = unit === "%";
 
   return (
@@ -209,7 +250,7 @@ function Loaded({
       </header>
       {estimated && (
         <p className={s.est}>
-          {levelLabel} créée en 2025 : valeurs estimées depuis l&apos;ancien découpage, au prorata de la surface.
+          <span className="badge-estime">{tc("mention.estimee")}</span> {t("unite.estimee", { niveau: levelLabel })}
         </p>
       )}
 
@@ -240,15 +281,24 @@ function Loaded({
               <div>
                 <span className={s.k}>Sur un an</span>
                 <span className={s.v}>
-                  {delta == null ? "n.d." : `${nfDelta.format(delta)}${isRate ? "\u00a0pt" : unit ? `\u00a0${unit}` : ""}`}
+                  {delta != null ? (
+                    `${nfDelta.format(delta)}${isRate ? "\u00a0pt" : unit ? `\u00a0${unit}` : ""}`
+                  ) : (
+                    <>
+                      n.d.
+                      {deltaNote ? <NoteMark letter={letters.get(deltaNote.year)} /> : null}
+                    </>
+                  )}
                 </span>
+                {deltaNote ? <span className={s.kNote}>{t("unite.variation_note")}</span> : null}
               </div>
               <div>
                 <span className={s.k}>Rang observé</span>
                 <span className={s.v}>
-                  {rank && ref?.year === year ? (
+                  {obsRankShown ? (
                     <>
-                      <Ordinal n={rank.rank} /> <small>sur {rank.n}</small>
+                      <Ordinal n={obsRankShown.rank} /> <small>{t("rang.sur", { n: obsRankShown.n })}</small>
+                      {obsRankShown.tie ? <small className={s.tie}> {t("rang.ex_aequo")}</small> : null}
                     </>
                   ) : (
                     "n.d."
@@ -258,49 +308,42 @@ function Loaded({
             </div>
           </section>
 
-          <section className={s.section} aria-labelledby="fc-title">
-            <h3 id="fc-title" className={s.h3}>
-              Prévision {schoolYear(fcYear)}
-              {(!fc || !fiche) && <span className={s.waitTag}>{WAITING}</span>}
-            </h3>
-            <div className={s.fcGrid}>
-              <ForecastSlot label={`${isRate ? "Taux" : "Valeur"} prévu${isRate ? "" : "e"}`} pending={fc?.value == null}>
-                {fc?.value != null ? (
-                  fmt(fc.value, unit)
-                ) : (
-                  <>
-                    <Blank />
-                    {isRate ? "\u00a0%" : ""}
-                  </>
-                )}
-              </ForecastSlot>
-              <ForecastSlot label="Intervalle de prévision" pending={fc?.lo == null || fc?.hi == null}>
-                {fc?.lo != null && fc?.hi != null ? (
-                  `${fmt1(fc.lo)} à ${fmt(fc.hi, unit)}`
-                ) : (
-                  <>
-                    <Blank small /> à <Blank small />
-                    {isRate ? "\u00a0%" : ""}
-                  </>
-                )}
-              </ForecastSlot>
-              <ForecastSlot label="Rang prévu" pending={fiche?.rank == null}>
-                {fiche?.rank != null ? (
-                  <>
-                    <Ordinal n={fiche.rank} /> <small>sur {fcN ?? "n.d."}</small>
-                  </>
-                ) : (
-                  <>
-                    <Blank small />
-                    <sup>e</sup> <small>sur {fcN ?? "n.d."}</small>
-                  </>
-                )}
-              </ForecastSlot>
-              <ForecastSlot label="Classe de risque" pending={risk < 0}>
-                <RiskScale value={risk} />
-              </ForecastSlot>
-            </div>
-          </section>
+          {showForecast && fc && (
+            <section className={s.section} aria-labelledby="fc-title">
+              <h3 id="fc-title" className={s.h3}>
+                {t(gender === "filles" ? "unite.prevision_filles" : gender === "garcons" ? "unite.prevision_garcons" : "unite.prevision", {
+                  annee: schoolYear(fcYear),
+                })}
+                {instable && <span className={s.instable}>{t("unite.instable")}</span>}
+              </h3>
+              <div className={s.fcGrid}>
+                <ForecastSlot label={t("unite.taux_prevu")}>{fmt(fc.value, unit)}</ForecastSlot>
+                <ForecastSlot label={t("unite.intervalle")}>
+                  {fc.lo != null && fc.hi != null ? t("unite.intervalle_valeur", { lo: fmt1(fc.lo), hi: fmt(fc.hi, unit) }) : "n.d."}
+                </ForecastSlot>
+                <ForecastSlot label={t("unite.rang_prevu")}>
+                  {fcRank ? (
+                    <>
+                      <Ordinal n={fcRank.rank} /> <small>{t("rang.sur", { n: fcRank.n })}</small>
+                      {fcRank.tie ? <small className={s.tie}> {t("rang.ex_aequo")}</small> : null}
+                      {forecast?.range ? (
+                        <small className={s.range}>{t("rang.probable", { lo: forecast.range.lo, hi: forecast.range.hi })}</small>
+                      ) : null}
+                    </>
+                  ) : (
+                    "n.d."
+                  )}
+                </ForecastSlot>
+                <ForecastSlot label={tc("risque.titre")}>
+                  <RiskScale
+                    value={risk}
+                    label={risk >= 0 ? t("unite.risque_aria", { classe: fc.risk_class ?? "" }) : t("unite.risque_aucun")}
+                  />
+                </ForecastSlot>
+              </div>
+              {instable && <p className={s.small}>{t("unite.instable_detail", { n: flaggedYears })}</p>}
+            </section>
+          )}
 
           <section className={s.section}>
             <AudioSummary audio={card.audio} source={source} />
@@ -316,7 +359,6 @@ function Loaded({
               indicator={indicator}
               observed={observed}
               forecasts={forecasts}
-              fcYear={fcYear}
               current={ref?.year ?? null}
               letters={letters}
             />
@@ -329,14 +371,13 @@ function Loaded({
             <ValuesTable
               observed={observed}
               forecasts={forecasts}
-              fcYear={fcYear}
               current={ref?.year ?? null}
               unit={unit}
               letters={letters}
             />
             {estimated && (
               <p className={s.small}>
-                * valeur estimée ({levelLabel.toLowerCase()} créée en 2025), répartie depuis l&apos;ancien découpage.
+                * {t("unite.estimee_table", { niveau: levelLabel.toLowerCase() })}
               </p>
             )}
           </section>
@@ -372,7 +413,6 @@ function Evolution({
   indicator,
   observed,
   forecasts,
-  fcYear,
   current,
   letters,
 }: {
@@ -380,7 +420,6 @@ function Evolution({
   indicator: Indicator;
   observed: SeriesPoint[];
   forecasts: SeriesPoint[];
-  fcYear: number | null;
   current: number | null;
   letters: Map<number, string>;
 }) {
@@ -405,7 +444,7 @@ function Evolution({
 
   const lastObsYear = observed.length ? observed[observed.length - 1].year : null;
   const firstYear = observed[0]?.year ?? forecasts[0]?.year ?? 0;
-  const endYear = Math.max(fcYear ?? firstYear, ...forecasts.map((p) => p.year), lastObsYear ?? firstYear);
+  const endYear = Math.max(firstYear, ...forecasts.map((p) => p.year), lastObsYear ?? firstYear);
   const rows: Row[] = [];
   for (let y = firstYear; y <= endYear; y++) {
     const o = observed.find((p) => p.year === y) ?? null;
@@ -430,7 +469,6 @@ function Evolution({
   const years = rows.map((r) => r.year);
   const ticks = years.filter((_, i) => i % 2 === 0);
   const notes = observed.filter((p) => letters.has(p.year));
-  const pendingSlot = !hasFc && fcYear != null;
   const shownRange = `${schoolYear(firstYear)} à ${schoolYear(lastObsYear)}`;
 
   return (
@@ -438,7 +476,7 @@ function Evolution({
       <div
         className={s.chart}
         role="img"
-        aria-label={`${indicator.label}, ${name}, ${shownRange}${pendingSlot ? `, prévision ${schoolYear(fcYear)} en attente du modèle` : ""}. Valeurs dans le tableau ci-dessous.`}
+        aria-label={`${indicator.label}, ${name}, ${shownRange}. Valeurs dans le tableau ci-dessous.`}
       >
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={rows} margin={{ top: 24, right: 8, bottom: 0, left: 0 }}>
@@ -469,19 +507,6 @@ function Evolution({
               tickLine={false}
               axisLine={false}
             />
-            {pendingSlot && (
-              <ReferenceArea
-                x1={fcYear! - 0.4}
-                x2={fcYear! + 0.4}
-                y1={scale.min}
-                y2={scale.max}
-                fill={`url(#${hatchId})`}
-                fillOpacity={1}
-                stroke={RULE_STRONG}
-                strokeDasharray="3 2"
-                ifOverflow="hidden"
-              />
-            )}
             {current != null && (
               <ReferenceLine x={current} stroke={ACCENT} strokeWidth={1} strokeDasharray="2 2" />
             )}
@@ -544,11 +569,6 @@ function Evolution({
               </span>
             )}
           </>
-        ) : pendingSlot ? (
-          <span>
-            <i className={s.kHatch} aria-hidden="true" />
-            {schoolYear(fcYear)} : prévision et intervalle en attente du modèle.
-          </span>
         ) : null}
         {outliers.size > 0 && <span>Échelle coupée à {fmt(scale.max, unit)}, valeur réelle indiquée.</span>}
         {scale.min > 0 && <span>Échelle à partir de {fmt(scale.min, unit)}.</span>}
@@ -655,22 +675,18 @@ function ChartTooltip({
 function ValuesTable({
   observed,
   forecasts,
-  fcYear,
   current,
   unit,
   letters,
 }: {
   observed: SeriesPoint[];
   forecasts: SeriesPoint[];
-  fcYear: number | null;
   current: number | null;
   unit: string;
   letters: Map<number, string>;
 }) {
   const rows = [...observed, ...forecasts].sort((a, b) => a.year - b.year);
   const hasInterval = rows.some((p) => p.lo != null && p.hi != null);
-  const pending = forecasts.length === 0 && fcYear != null;
-  const cols = hasInterval ? 3 : 2;
   return (
     <table className={s.table}>
       <thead>
@@ -711,16 +727,6 @@ function ValuesTable({
             )}
           </tr>
         ))}
-        {pending && (
-          <tr className={s.pendingRow}>
-            <th scope="row">
-              <span>{schoolYear(fcYear)}</span>
-            </th>
-            <td className={s.r} colSpan={cols - 1}>
-              <span>prévision et intervalle en attente du modèle</span>
-            </td>
-          </tr>
-        )}
       </tbody>
     </table>
   );

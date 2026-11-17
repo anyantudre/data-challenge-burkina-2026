@@ -138,7 +138,7 @@ button.cell:focus-visible {
   color: var(--muted);
 }
 
-/* Forecast: dashed frame; hatched and inert until the model delivers. */
+/* Forecast year: dashed frame. */
 .fc {
   border-style: dashed;
   border-color: var(--rule-strong);
@@ -146,26 +146,6 @@ button.cell:focus-visible {
 .fc[aria-current="true"] {
   border-style: dashed;
 }
-.wait {
-  cursor: default;
-}
-.fcBox {
-  flex: 1;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Cpath d='M-1 1l2-2M0 6l6-6M5 7l2-2' stroke='%23c3c8ce' stroke-width='1'/%3E%3C/svg%3E");
-}
-.fcBox span {
-  padding: 2px 4px;
-  background: #fff;
-  font-size: 11.5px;
-  line-height: 1.2;
-  color: var(--ink-2);
-}
-
 .defs {
   position: absolute;
   width: 0;
@@ -227,4 +207,25 @@ button.cell:focus-visible {
   .mini path {
     transition: none;
   }
+}
+
+/* Flagged values toggle, under the strip: 44 px target. */
+.wrap {
+  min-width: 0;
+}
+.flagToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 4px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.flagToggle input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
 }

@@ -1,12 +1,15 @@
 "use client";
 
-// Year strip under the map (direction B): Play/Pause + one mini-map per school year +
-// the forecast box (empty until the model delivers). Contract owned by Atlas.tsx.
+// Year strip under the map: Play/Pause + one mini-map per school year, the forecast year last
+// (risk classes). Values with a note (clipped to 0, exceptional) are hatched by default, here and
+// on the map during playback, so the 2021/22 peak caused by closed schools does not look real.
+// Contract owned by Atlas.tsx.
 // The strip follows the width of the centre column (container query); when it is too
 // narrow, it scrolls horizontally inside itself, never the page.
 import { memo, useEffect, useId, useMemo, useRef, type KeyboardEvent } from "react";
 import { colorFor, type Classes } from "@/lib/classify";
 import { schoolYear } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { miniMap, type MiniMap } from "@/lib/miniMap";
 import type { GeoLevel, Level, ValueRow } from "@/lib/types";
 import s from "./yearStrip.module.css";
@@ -24,9 +27,13 @@ export interface YearStripProps {
   level: Level;
   /** Values per year, then per pcode, for the current indicator and level. */
   rowsByYear: Map<number, Map<string, ValueRow>>;
-  classes: Classes | null;
-  /** School year after the last observed one (2024 = 2024/25); shown "En attente du modèle" when it has no rows. */
-  forecastYear: number | null;
+  /** Classes of a year: quantiles of the observed values, risk classes for the forecast year. */
+  classesFor: (year: number | null) => Classes | null;
+  /** Values with a note drawn in colour (true) or hatched (false, default). */
+  showFlagged: boolean;
+  /** Some observed value carries a note: the checkbox is shown. */
+  hasFlagged: boolean;
+  onShowFlagged: (show: boolean) => void;
 }
 
 /** Playback step (the brief asks for at least 900 ms). */
@@ -38,15 +45,19 @@ const MiniSvg = memo(function MiniSvg({
   rows,
   classes,
   hatch,
+  showFlagged,
 }: {
   mm: MiniMap;
   rows: Map<string, ValueRow> | undefined;
   classes: Classes | null;
   hatch: string;
+  showFlagged: boolean;
 }) {
   const groups = new Map<string, string[]>();
   for (const u of mm.units) {
-    const fill = colorFor(rows?.get(u.pcode)?.value, classes) ?? `url(#${hatch})`;
+    const row = rows?.get(u.pcode);
+    const flagged = !showFlagged && row?.kind === "observed" && !!row.note && row.value != null;
+    const fill = flagged ? `url(#${hatch}f)` : (colorFor(row?.value, classes) ?? `url(#${hatch})`);
     const g = groups.get(fill);
     if (g) g.push(u.d);
     else groups.set(fill, [u.d]);
@@ -74,18 +85,17 @@ function PlayIcon({ playing }: { playing: boolean }) {
 }
 
 export default function YearStrip(p: YearStripProps) {
-  const { years, forecastYears, year, onChange, playing, onPlayingChange, geo, rowsByYear, classes, forecastYear } = p;
+  const { years, forecastYears, year, onChange, playing, onPlayingChange, geo, rowsByYear, classesFor, showFlagged, hasFlagged, onShowFlagged } = p;
+  const t = useT("atlas");
   const hatch = `mh${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const listRef = useRef<HTMLOListElement | null>(null);
 
   const mm = useMemo(() => (geo ? miniMap(geo) : null), [geo]);
 
-  // Cells: every year with rows (observed, then forecast years once the model delivers),
-  // plus the forecast placeholder when the forecast year has no rows yet.
+  // Cells: every observed year, then the forecast year when the indicator is forecast here.
   const observed = useMemo(() => years.filter((y) => !forecastYears.has(y)), [years, forecastYears]);
   const forecast = useMemo(() => years.filter((y) => forecastYears.has(y)), [years, forecastYears]);
-  const placeholder = forecastYear != null && !years.includes(forecastYear) ? forecastYear : null;
-  const clickable = years; // the placeholder is never clickable
+  const clickable = years;
 
   // ---- playback: one observed year per step, stops at the last one ----
   const live = useRef({ onChange, onPlayingChange });
@@ -152,14 +162,12 @@ export default function YearStrip(p: YearStripProps) {
   }, [year, years.length]);
 
   if (years.length === 0) {
-    return <p className={s.empty}>Aucune année disponible pour cet indicateur à ce niveau.</p>;
+    return <p className={s.empty}>{t("frise.vide")}</p>;
   }
 
   const cols = [
     observed.length ? `repeat(${observed.length}, minmax(var(--cell-min), 1fr))` : "",
-    forecast.length + (placeholder != null ? 1 : 0) > 0
-      ? `repeat(${forecast.length + (placeholder != null ? 1 : 0)}, minmax(96px, 1.3fr))`
-      : "",
+    forecast.length > 0 ? `repeat(${forecast.length}, minmax(96px, 1.3fr))` : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -173,16 +181,17 @@ export default function YearStrip(p: YearStripProps) {
           data-y={y}
           className={`${s.cell} ${isFc ? s.fc : ""}`}
           aria-current={current ? "true" : undefined}
-          aria-label={isFc ? `Prévision ${schoolYear(y)}` : `Année scolaire ${schoolYear(y)}`}
+          aria-label={isFc ? t("frise.prevision_aria", { annee: schoolYear(y) }) : t("frise.annee_aria", { annee: schoolYear(y) })}
           tabIndex={current || (year == null && y === years[0]) ? 0 : -1}
           onClick={() => choose(y)}
         >
-          {mm ? <MiniSvg mm={mm} rows={rowsByYear.get(y)} classes={classes} hatch={hatch} /> : <span className={s.noMap} />}
+          {mm ? <MiniSvg mm={mm} rows={rowsByYear.get(y)} classes={classesFor(y)} hatch={hatch} showFlagged={showFlagged} /> : <span className={s.noMap} />}
           <span className={s.yr}>
             {schoolYear(y)}
             {isFc && (
               <small>
-                <span className={s.dot}> · </span>prévision
+                <span className={s.dot}> · </span>
+                {t("frise.prevision")}
               </small>
             )}
           </span>
@@ -192,42 +201,28 @@ export default function YearStrip(p: YearStripProps) {
   };
 
   return (
-    <div className={s.strip} role="group" aria-label="Années scolaires">
+    <div className={s.wrap}>
+    <div className={s.strip} role="group" aria-label={t("frise.aria")}>
       <button
         type="button"
         className={s.play}
         onClick={togglePlay}
         disabled={!canPlay}
         aria-pressed={playing}
-        aria-label={playing ? "Mettre en pause le défilement des années" : "Faire défiler les années"}
+        aria-label={playing ? t("frise.pause_aria") : t("frise.lecture_aria")}
       >
         <PlayIcon playing={playing} />
-        <span>{playing ? "Pause" : "Lecture"}</span>
+        <span>{playing ? t("frise.pause") : t("frise.lecture")}</span>
       </button>
       <ol
         ref={listRef}
         className={s.cells}
         style={{ ["--cols" as string]: cols }}
         onKeyDown={onKey}
-        aria-label="Choisir une année (flèches gauche et droite)"
+        aria-label={t("frise.choisir")}
       >
         {observed.map((y) => cell(y, false))}
         {forecast.map((y) => cell(y, true))}
-        {placeholder != null && (
-          <li className={s.fcItem}>
-            <div className={`${s.cell} ${s.fc} ${s.wait}`}>
-              <span className={s.fcBox}>
-                <span>En attente du modèle</span>
-              </span>
-              <span className={s.yr}>
-                {schoolYear(placeholder)}
-                <small>
-                  <span className={s.dot}> · </span>prévision
-                </small>
-              </span>
-            </div>
-          </li>
-        )}
       </ol>
       <svg className={s.defs} aria-hidden="true" focusable="false">
         <defs>
@@ -235,8 +230,19 @@ export default function YearStrip(p: YearStripProps) {
             <rect width="24" height="24" fill="#fff" />
             <line x1="0" y1="0" x2="0" y2="24" stroke="#c3c8ce" strokeWidth="8" />
           </pattern>
+          <pattern id={`${hatch}f`} width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+            <rect width="24" height="24" fill="#f4f6f8" />
+            <line x1="0" y1="0" x2="0" y2="24" stroke="#5d646c" strokeWidth="7" />
+          </pattern>
         </defs>
       </svg>
+    </div>
+    {hasFlagged && (
+      <label className={s.flagToggle}>
+        <input type="checkbox" checked={showFlagged} onChange={(e) => onShowFlagged(e.target.checked)} />
+        <span>{t("frise.afficher_signalees")}</span>
+      </label>
+    )}
     </div>
   );
 }

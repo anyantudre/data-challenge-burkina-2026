@@ -143,15 +143,38 @@
   font-weight: 400;
 }
 
-/* ---------- model slots ---------- */
-.waitTag {
-  padding: 1px 6px;
-  border: 1px dashed var(--rule-strong);
-  background: var(--bg);
-  color: var(--ink-2);
+/* ---------- forecast ---------- */
+/* Unstable forecast: plain text badge, ink on white, dashed like the estimated badge. */
+.instable {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 6px;
+  border: 1px dashed var(--ink);
+  color: var(--ink);
+  font-family: var(--font-sans-stack);
   font-size: 12px;
   font-weight: 600;
+  line-height: 18px;
   white-space: nowrap;
+  vertical-align: 0.15em;
+}
+.kNote {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: normal;
+}
+.v small.tie,
+.slotValue small.tie {
+  display: block;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.range {
+  display: block;
+  margin-top: 2px;
+  white-space: normal;
 }
 .fcGrid {
   display: grid;
@@ -164,23 +187,11 @@
   border: 1px solid var(--rule);
   background: var(--bg);
 }
-.slotPending {
-  border: 1px dashed var(--rule-strong);
-  background: var(--bg) var(--hatch);
-}
 .slotLabel {
   display: block;
   color: var(--ink-2);
   font-size: 12.5px;
   font-weight: 600;
-}
-.slotPending .slotLabel,
-.slotPending .slotValue,
-.slotWait {
-  width: fit-content;
-  margin-left: -3px;
-  padding: 0 3px;
-  background: var(--bg);
 }
 .slotValue {
   display: block;
@@ -196,25 +207,6 @@
   color: var(--muted);
   font-size: 13px;
   font-weight: 400;
-}
-.slotPending .slotValue {
-  color: var(--muted);
-  font-weight: 400;
-}
-.slotWait {
-  display: block;
-  color: var(--muted);
-  font-size: 12px;
-}
-.blank {
-  display: inline-block;
-  width: 2.6em;
-  height: 0.9em;
-  border-bottom: 1.5px dashed var(--rule-strong);
-  vertical-align: baseline;
-}
-.blankSm {
-  width: 1.5em;
 }
 .risk {
   display: grid;
@@ -356,15 +348,6 @@
 .table tr.fcRow td {
   color: var(--ink-2);
   font-style: italic;
-}
-.table tr.pendingRow th,
-.table tr.pendingRow td {
-  background: var(--hatch);
-  color: var(--muted);
-}
-.table tr.pendingRow span {
-  padding: 0 3px;
-  background: var(--bg);
 }
 .table td.r:first-of-type {
   white-space: nowrap;

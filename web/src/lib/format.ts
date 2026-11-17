@@ -10,12 +10,14 @@ export function numberFormat(opts: Intl.NumberFormatOptions): { format: (v: numb
 const nf0 = numberFormat({ maximumFractionDigits: 0 });
 const nf1 = numberFormat({ maximumFractionDigits: 1 });
 const nf2 = numberFormat({ maximumFractionDigits: 2 });
+/** Rates always carry one decimal (charter): "13,0 %", never "13 %". */
+const nfRate = numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-/** French number: narrow no-break space for thousands, comma decimals; rates keep one decimal at most. */
+/** French number: no-break space for thousands, comma decimals; rates in % with exactly one decimal. */
 export function fmt(v: number | null | undefined, unit?: string): string {
   if (v == null || Number.isNaN(v)) return "n.d.";
   const a = Math.abs(v);
-  const s = a >= 1000 ? nf0.format(v) : unit === "%" || a >= 100 ? nf1.format(v) : nf2.format(v);
+  const s = unit === "%" ? nfRate.format(v) : a >= 1000 ? nf0.format(v) : a >= 100 ? nf1.format(v) : nf2.format(v);
   if (!unit) return s;
   return unit === "%" ? `${s}\u00a0%` : `${s} ${unit}`;
 }

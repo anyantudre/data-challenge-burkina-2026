@@ -97,6 +97,27 @@ legend.label + * {
   line-height: 1.45;
   color: var(--ink-2);
 }
+.state p {
+  margin: 0;
+}
+/* explicit choice of a published indicator (never a silent swap) */
+.choice {
+  display: block;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.choice:hover {
+  background: var(--bg);
+  text-decoration: underline;
+}
 
 /* ---- level: four stacked 44 px rows, label left, official count right ---- */
 .levels {

@@ -1,9 +1,11 @@
 "use client";
 
-// Left column settings (direction C): indicator list grouped by theme, with its definition,
-// then the four levels as 44 px rows with their official unit counts.
+// Left column settings: indicator list grouped by theme, with its definition, then the four
+// levels as 44 px rows with their official unit counts. An indicator that is not published at
+// the chosen level is never swapped silently: the reader sees a message and picks another one.
 // Contract owned by Atlas.tsx; styling in controls.module.css.
-import { LEVEL_COUNT, LEVEL_LABEL_PLURAL, LEVEL_OPTION_LABEL } from "@/lib/format";
+import { LEVEL_COUNT } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import type { Indicator, Level } from "@/lib/types";
 import s from "./controls.module.css";
 
@@ -12,9 +14,12 @@ export interface ControlsProps {
   indicators: Indicator[] | null;
   /** Indicators available at the current level. */
   levelIndicators: Indicator[];
+  /** Indicator shown, null when the requested one is not published at this level. */
   indicator: Indicator | null;
-  /** Indicator the URL asked for when it does not exist at this level (closest one shown). */
-  swapped: Indicator | null;
+  /** Indicator the URL asked for when it is not published at this level. */
+  unpublished: Indicator | null;
+  /** Closest indicator published at this level, offered as an explicit choice. */
+  suggestion: Indicator | null;
   level: Level;
   levelOptions: Level[];
   /** false when the API does not serve the 13 former regions. */
@@ -24,25 +29,25 @@ export interface ControlsProps {
   onLevel: (level: Level) => void;
 }
 
-/** Themes of the indicator list, matched on the id prefix; anything else lands in "Autres indicateurs". */
-const THEMES: { label: string; test: RegExp }[] = [
-  { label: "Parcours des élèves", test: /^(abandon|redoublement|taux_achevement|taux_reussite)/ },
-  { label: "Accès et scolarisation", test: /^(tba|tbs|ips_|nouveaux_inscrits|effectif|part_filles)/ },
-  { label: "Offre scolaire", test: /^(ecoles|eleves_par_maitre)/ },
-  { label: "Population et contexte", test: /^(wp_|density|pop_|share_girls|pdi|incidence)/ },
+/** Themes of the indicator list, matched on the id prefix; anything else lands in "autres". */
+const THEMES: { key: string; test: RegExp }[] = [
+  { key: "parcours", test: /^(abandon|redoublement|taux_achevement|taux_reussite)/ },
+  { key: "acces", test: /^(tba|tbs|ips_|nouveaux_inscrits|effectif|part_filles)/ },
+  { key: "offre", test: /^(ecoles|eleves_par_maitre)/ },
+  { key: "contexte", test: /^(wp_|density|pop_|share_girls|pdi|incidence)/ },
 ];
-const OTHER = "Autres indicateurs";
+const OTHER = "autres";
 
-function groupByTheme(list: Indicator[]): { label: string; items: Indicator[] }[] {
-  const groups = new Map<string, Indicator[]>([...THEMES.map((t) => [t.label, []] as [string, Indicator[]]), [OTHER, []]]);
+function groupByTheme(list: Indicator[]): { key: string; items: Indicator[] }[] {
+  const groups = new Map<string, Indicator[]>([...THEMES.map((t) => [t.key, []] as [string, Indicator[]]), [OTHER, []]]);
   for (const i of list) {
-    const theme = THEMES.find((t) => t.test.test(i.id))?.label ?? OTHER;
+    const theme = THEMES.find((t) => t.test.test(i.id))?.key ?? OTHER;
     groups.get(theme)!.push(i);
   }
-  return [...groups].filter(([, items]) => items.length > 0).map(([label, items]) => ({ label, items }));
+  return [...groups].filter(([, items]) => items.length > 0).map(([key, items]) => ({ key, items }));
 }
 
-/** Ends with a full stop; a narrow no-break space keeps « ; » and « : » on the line of the word before. */
+/** Ends with a full stop; a no-break space keeps « ; » and « : » on the line of the word before. */
 function sentence(t: string): string {
   const x = t.trim().replace(/\s+([;:!?])/g, "\u00a0$1");
   return /[.!?]$/.test(x) ? x : `${x}.`;
@@ -52,7 +57,8 @@ export default function Controls({
   indicators,
   levelIndicators,
   indicator,
-  swapped,
+  unpublished,
+  suggestion,
   level,
   levelOptions,
   region13Available,
@@ -60,18 +66,20 @@ export default function Controls({
   onIndicator,
   onLevel,
 }: ControlsProps) {
+  const t = useT("atlas");
   const groups = groupByTheme(levelIndicators);
   const option = (i: Indicator) => (
     <option key={i.id} value={i.id}>
       {i.label}
     </option>
   );
+  const levelsWord = t(`niveaux.${level}`).toLowerCase();
 
   return (
     <>
       <div className={s.block}>
         <label className={s.label} htmlFor="indicator">
-          Indicateur
+          {t("reglages.indicateur")}
         </label>
         <div className={s.selectWrap}>
           <select
@@ -79,26 +87,31 @@ export default function Controls({
             className={s.select}
             value={indicator?.id ?? ""}
             title={indicator?.label}
-            aria-describedby={indicator ? "indicator-def" : undefined}
+            aria-describedby={indicator ? "indicator-def" : unpublished ? "indicator-state" : undefined}
             disabled={!indicators || levelIndicators.length === 0}
-            onChange={(e) => onIndicator(e.target.value)}
+            onChange={(e) => e.target.value && onIndicator(e.target.value)}
           >
-            {!indicators && <option value="">Chargement...</option>}
-            {indicators && levelIndicators.length === 0 && <option value="">Aucun indicateur à ce niveau</option>}
+            {!indicators && <option value="">{t("reglages.chargement")}</option>}
+            {indicators && levelIndicators.length === 0 && <option value="">{t("reglages.aucun_indicateur")}</option>}
+            {unpublished && <option value="">{t("reglages.choisir")}</option>}
             {groups.length > 1
               ? groups.map((g) => (
-                  <optgroup key={g.label} label={g.label}>
+                  <optgroup key={g.key} label={t(`theme.${g.key}`)}>
                     {g.items.map(option)}
                   </optgroup>
                 ))
               : levelIndicators.map(option)}
           </select>
         </div>
-        {swapped && indicator && (
-          <p className={s.state} role="status">
-            « {swapped.label} » n&apos;existe pas pour les {LEVEL_LABEL_PLURAL[level].toLowerCase()} : indicateur le
-            plus proche affiché.
-          </p>
+        {unpublished && (
+          <div id="indicator-state" className={s.state} role="status">
+            <p>{t("indicateur.non_publie", { indicateur: unpublished.label, niveau: levelsWord })}</p>
+            {suggestion && (
+              <button type="button" className={s.choice} onClick={() => onIndicator(suggestion.id)}>
+                {t("indicateur.afficher", { indicateur: suggestion.label })}
+              </button>
+            )}
+          </div>
         )}
         {indicator && (
           <p id="indicator-def" className={s.def}>
@@ -109,31 +122,23 @@ export default function Controls({
       </div>
 
       <fieldset className={s.block}>
-        <legend className={s.label}>Niveau</legend>
+        <legend className={s.label}>{t("reglages.niveau")}</legend>
         <div className={s.levels}>
           {levelOptions.map((l) => (
             <label key={l} className={s.level}>
               <input type="radio" name="level" value={l} checked={level === l} onChange={() => onLevel(l)} />
-              <span className={s.levelName}>{LEVEL_OPTION_LABEL[l]}</span>
+              <span className={s.levelName}>{t(`niveau_option.${l}`)}</span>
               <span className={s.count}>{LEVEL_COUNT[l]}</span>
             </label>
           ))}
         </div>
-        {level === "region13" && (
-          <p className={s.def}>
-            Découpage en vigueur avant la réforme de 2025, celui du fichier statistique officiel de la DGESS.
-          </p>
-        )}
+        {level === "region13" && <p className={s.def}>{t("reglages.region13_def")}</p>}
         {region13Available === false && (
           <p className={s.state} role="status">
-            {level13Unavailable
-              ? "Les régions d'avant 2025 ne sont pas encore servies par l'API : affichage des régions 2025."
-              : "Les régions d'avant 2025 (13) ne sont pas encore servies par l'API."}
+            {level13Unavailable ? t("reglages.region13_absent_bascule") : t("reglages.region13_absent")}
           </p>
         )}
-        {indicators && !indicator && (
-          <p className={s.state}>Aucun indicateur n&apos;est disponible à ce niveau : contours seuls.</p>
-        )}
+        {indicators && levelIndicators.length === 0 && <p className={s.state}>{t("reglages.contours_seuls")}</p>}
       </fieldset>
     </>
   );
