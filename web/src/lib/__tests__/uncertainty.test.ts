@@ -34,6 +34,21 @@ describe("uncertainty", () => {
     expect(quantileAt([0.1, 0.9], [-1, 1], 0)).toBe(-1);
   });
 
+  it("ranks the forecast itself on the displayed value", () => {
+    const r = rankRanges(
+      [
+        { pcode: "A", value: 27.3 },
+        { pcode: "B", value: 27.25 },
+        { pcode: "C", value: 9.5 },
+      ],
+      RES,
+      200,
+      3,
+    );
+    expect([r.A.rank, r.B.rank, r.C.rank]).toEqual([1, 1, 3]);
+    expect(r.B.p10).toBeLessThanOrEqual(1);
+  });
+
   it("same seed, same ranges", () => {
     expect(rankRanges(items, RES, 1000, 7)).toEqual(rankRanges(items, RES, 1000, 7));
   });

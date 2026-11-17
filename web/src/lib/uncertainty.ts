@@ -7,6 +7,7 @@
 // Provinces split in 2025 carry the same estimated forecast as their former province: they form
 // one group, drawn once, and share their rank. The draws assume independent errors between
 // groups; the uncertainty is the model's average error applied to every province.
+import { round1 } from "./classify";
 
 export interface ResidualQuantiles {
   /** Ascending probabilities in [0, 1]. */
@@ -26,7 +27,7 @@ export interface RankItem {
 
 export interface RankRangeResult {
   pcode: string;
-  /** Rank of the forecast itself (1 = highest rate; ties share the rank). */
+  /** Rank of the forecast itself (1 = highest displayed rate; ties on the rounded value share the rank). */
   rank: number;
   /** 10th and 90th percentiles of the drawn ranks, widened to contain the rank: p10 <= rank <= p90. */
   p10: number;
@@ -128,7 +129,8 @@ export function rankRanges(
     shared || it.lo == null || it.hi == null ? null : fallbackQuantiles(it.value, it.lo, it.hi),
   );
 
-  const point = competitionRanks(valid.map((it) => it.value));
+  // Rank of the forecast itself on the displayed value (round1), as the ranking list shows it.
+  const point = competitionRanks(valid.map((it) => round1(it.value)));
   const drawn: number[][] = valid.map(() => []);
   const rand = mulberry32(seed);
   const draws = Math.max(1, Math.floor(n));
