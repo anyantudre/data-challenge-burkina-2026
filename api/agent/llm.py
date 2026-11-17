@@ -1,7 +1,7 @@
 """One OpenAI compatible adapter (httpx, streamed) and the ordered chain of providers.
 
 Providers, in the order of AGENT_PROVIDERS (comma separated, default "groq"):
-- free: FREE_LLM_BASE_URL (default http://localhost:3001/v1), key FREE_LLM_API, model
+- free: FREE_LLM_BASE_URL (default http://127.0.0.1:3001/v1), key FREE_LLM_API, model
   FREE_LLM_MODEL (default "auto"). A local relay to free third-party services: local tests only,
   never in production;
 - groq: GROQ_BASE_URL, key GROQ_API_KEY, model GROQ_MODEL;
@@ -31,7 +31,7 @@ log = logging.getLogger("api.agent.llm")
 ROOT = Path(__file__).resolve().parents[2]
 KNOWN = ("free", "groq", "gemini")
 DEFAULTS: dict[str, dict[str, str]] = {
-    "free": {"base": "http://localhost:3001/v1", "model": "auto", "key": "FREE_LLM_API",
+    "free": {"base": "http://127.0.0.1:3001/v1", "model": "auto", "key": "FREE_LLM_API",
              "base_var": "FREE_LLM_BASE_URL", "model_var": "FREE_LLM_MODEL"},
     "groq": {"base": "https://api.groq.com/openai/v1", "model": "openai/gpt-oss-120b",
              "key": "GROQ_API_KEY", "base_var": "GROQ_BASE_URL", "model_var": "GROQ_MODEL"},

@@ -64,6 +64,45 @@ def _with_session(frame: str, session_id: str) -> str:
     return frame
 
 
+TIMEOUT_PREFIX = "Le service de langage a mis trop de temps\u00a0: réponse en mode guidé. "
+
+
+async def _timed_out(req: S.ChatRequest, queue: asyncio.Queue, sent: list[str]) -> AsyncIterator[str]:
+    """Past the deadline: the frames already produced, then, when no text reached the reader yet,
+    the guided answer (figures from the warehouse, under a second) with its notice, then the
+    timeout error. The reader never leaves with tools run and no answer."""
+    while not queue.empty():
+        f = queue.get_nowait()
+        if f is None or f.startswith(("event: done", "event: error")):
+            continue
+        sent.append(f)
+        yield f
+    meta = any(f.startswith("event: meta") for f in sent)
+    texted = any(f.startswith("event: delta") for f in sent)
+    answered = False
+    if not texted:
+        from api.agent import guided
+
+        if meta:
+            yield S.sse(S.EvDelta(text=TIMEOUT_PREFIX))
+        try:
+            async for ev in guided.answer(req):
+                if ev.event == "meta":  # one meta per answer, the notice right after it
+                    if not meta:
+                        meta = True
+                        yield S.sse(ev)
+                        yield S.sse(S.EvDelta(text=TIMEOUT_PREFIX))
+                    continue
+                yield S.sse(ev)
+            answered = True
+        except Exception:  # noqa: BLE001 - the timeout error is still sent
+            log.exception("mode guidé en échec après le délai")
+    if not meta:
+        yield S.sse(S.EvMeta(session_id=req.session_id, mode="guide", lang=req.lang))
+    yield S.sse(S.EvError(code="timeout", message=S.ERROR_MESSAGES_FR["timeout"]))
+    yield S.sse(S.EvDone(reason="end" if answered else "timeout"))
+
+
 async def _frames(req: S.ChatRequest, chain: LLMChain) -> AsyncIterator[str]:
     ping, total = _seconds("AGENT_PING_S", 15), _seconds("AGENT_TIMEOUT_S", 45)
     key = _cache_key(req)
@@ -107,11 +146,8 @@ async def _frames(req: S.ChatRequest, chain: LLMChain) -> AsyncIterator[str]:
             left = deadline - loop.time()
             if left <= 0:
                 task.cancel()
-                if not state["meta"]:
-                    yield S.sse(S.EvMeta(session_id=req.session_id, mode="llm", provider=chain.provider,
-                                         model=chain.model, lang=req.lang))
-                yield S.sse(S.EvError(code="timeout", message=S.ERROR_MESSAGES_FR["timeout"]))
-                yield S.sse(S.EvDone(reason="timeout"))
+                async for f in _timed_out(req, queue, sent):
+                    yield f
                 return
             try:
                 frame = await asyncio.wait_for(queue.get(), timeout=min(ping, left))

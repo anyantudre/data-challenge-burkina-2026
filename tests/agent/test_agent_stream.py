@@ -161,8 +161,39 @@ def test_total_deadline(client, monkeypatch):
     use_chain(FakeChain([{"text": "Trop tard."}], delay=2))
     _, evs = chat(client, "Lent")
     evs = [e for e in evs if e["event"] != "ping"]
-    assert [e["event"] for e in evs] == ["meta", "error", "done"]
-    assert evs[1]["code"] == "timeout" and evs[2]["reason"] == "timeout"
+    _check_order(evs)
+    # No text before the deadline: the guided answer, with its notice, then the timeout error.
+    assert evs[0]["event"] == "meta" and evs[0]["mode"] == "guide"
+    assert evs[1]["event"] == "delta" and evs[1]["text"].startswith("Le service de langage a mis trop de temps")
+    assert [e["event"] for e in evs][-2:] == ["error", "done"]
+    assert evs[-2]["code"] == "timeout" and evs[-1]["reason"] == "end"
+
+
+class SlowAfterTools(FakeChain):
+    """Answers the first call at once (tools), then never in time."""
+
+    async def complete(self, messages, tools, max_tokens):
+        import asyncio
+
+        if self.calls:
+            await asyncio.sleep(2)
+        return await super().complete(messages, tools, max_tokens)
+
+
+def test_deadline_after_tools_gives_the_guided_answer_not_nothing(client, monkeypatch):
+    monkeypatch.setenv("AGENT_TIMEOUT_S", "0.5")
+    monkeypatch.setenv("AGENT_PING_S", "0.05")
+    use_chain(SlowAfterTools([{"tools": [("rank_units", {"ind": "abandon_primaire", "n": 2})]},
+                              {"text": "Trop tard."}]))
+    _, evs = chat(client, "Quelles provinces ont le plus fort abandon ?")
+    evs = [e for e in evs if e["event"] != "ping"]
+    _check_order(evs)
+    assert evs[0]["mode"] == "llm" and [e["event"] for e in evs].count("meta") == 1
+    names = [e["event"] for e in evs]
+    assert names.index("tool_end") < names.index("delta")  # the model's tools, then the guided answer
+    text = "".join(e["text"] for e in evs if e["event"] == "delta")
+    assert text.startswith("Le service de langage a mis trop de temps") and "Soubri" in text
+    assert evs[-2]["code"] == "timeout" and evs[-1] == {"event": "done", "reason": "end"}
 
 
 def test_provider_failure_before_any_answer_falls_back_to_guided_mode(client):
