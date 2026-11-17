@@ -7,7 +7,7 @@
 // <section id> of this file and resolves its catalogue keys in French: keep sections not
 // nested, keys written literally, and the ids unchanged (deep links of the atlas, the navigation
 // and the citations).
-import { useT } from "@/lib/i18n";
+import { useLang, useT } from "@/lib/i18n";
 import AgentEval from "./AgentEval";
 import BackToMap from "./BackToMap";
 import { ClipSchema, Layers, LevelsAndClasses, SourceCoverage, SplitSchema, StarSchema } from "./Figures";
@@ -22,6 +22,7 @@ const SOURCES = ["abandon", "effectifs", "insd", "contours", "population", "depl
 
 export default function MethodeContent() {
   const t = useT("methode");
+  const { lang } = useLang();
   return (
     <ModelProvider>
       <article className={m.doc}>
@@ -33,7 +34,7 @@ export default function MethodeContent() {
             {t("tete.p2")}
           </p>
           <p className={m.meta}>
-            <span className={m.chip}>{t("tete.span1")}</span>
+            {lang === "fr" ? <span className={m.chip}>{t("tete.span1")}</span> : null}
             <span className={m.chip}>{t("tete.span2")}</span>
           </p>
           <TocFolded />

@@ -23,7 +23,7 @@
     "*.audio_detail",
     "traduction.mention",
     "source.*",
-    "*.unite",
+    "niveau.unite", "niveaux.unite", "ecoles.unite", "personnes.unite", "eleves.unite",
     "*.sigle",
     "legende.de_a",
     "unite.intervalle_valeur"
