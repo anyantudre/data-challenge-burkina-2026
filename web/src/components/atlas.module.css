@@ -508,11 +508,6 @@
     right: 60px;
   }
 }
-.attribution {
-  margin: 8px 0 0;
-  color: var(--muted);
-  font-size: 13px;
-}
 .mapStatus {
   position: absolute;
   z-index: 560;
@@ -844,7 +839,7 @@
   background: var(--map-bg);
 }
 .inShell .map > :global(.leaflet-container) {
-  min-height: clamp(300px, 38vh, 600px);
+  min-height: clamp(280px, 34vh, 600px);
 }
 .inShell .legendOverlay {
   position: static;

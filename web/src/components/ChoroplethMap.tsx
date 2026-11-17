@@ -68,6 +68,8 @@ export interface ChoroplethMapProps {
   basket?: readonly string[];
   /** Zoom factor against the automatic framing (1 while the map keeps it), after each zoom. */
   onZoom?: (factor: number) => void;
+  /** Sources of the drawing, set on the plate beside the scale bar. */
+  attribution?: string;
 }
 
 type UnitFeature = Feature<Geometry, UnitProperties>;
@@ -359,7 +361,7 @@ interface Tick {
  * them (a graduation covered by a panel laid over the map is left out), scale bar that follows the
  * zoom, and the three rounded tools (zoom in, zoom out, fit). Redrawn on the map's own events.
  */
-function Frame({ forecast, onFit }: { forecast: boolean; onFit: () => void }) {
+function Frame({ forecast, onFit, attribution }: { forecast: boolean; onFit: () => void; attribution?: string }) {
   const t = useT("atlas");
   const map = useMap();
   const toolsRef = useRef<HTMLDivElement | null>(null);
@@ -407,7 +409,7 @@ function Frame({ forecast, onFit }: { forecast: boolean; onFit: () => void }) {
   const nw = map.containerPointToLatLng([0, 0]);
   const se = map.containerPointToLatLng([W, H]);
   const pxPerDeg = W / Math.max(1e-6, se.lng - nw.lng);
-  const step = GRAT_STEPS.find((g) => g * pxPerDeg >= 64) ?? GRAT_STEPS[GRAT_STEPS.length - 1];
+  const step = GRAT_STEPS.find((g) => g * pxPerDeg >= 48) ?? GRAT_STEPS[GRAT_STEPS.length - 1];
   const mid = map.containerPointToLatLng([W / 2, H / 2]);
   const ew = [t("carte.est"), t("carte.ouest")];
   const ns = [t("carte.nord"), t("carte.sud")];
@@ -471,20 +473,23 @@ function Frame({ forecast, onFit }: { forecast: boolean; onFit: () => void }) {
           ))}
         </g>
       </svg>
-      {km != null && (
-        <div className={s.scale} role="img" aria-label={t("carte.echelle", { km })}>
-          <span className={s.scaleBar} style={{ width: Math.round((km * 1000) / mPerPx) }}>
-            <i />
-            <i />
-            <i />
-            <i />
-          </span>
-          <span className={s.scaleLab} aria-hidden="true">
-            <span>0</span>
-            <span>{`${km} km`}</span>
-          </span>
-        </div>
-      )}
+      <div className={s.plateFoot}>
+        {km != null && (
+          <div className={s.scale} role="img" aria-label={t("carte.echelle", { km })}>
+            <span className={s.scaleBar} style={{ width: Math.round((km * 1000) / mPerPx) }}>
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+            <span className={s.scaleLab} aria-hidden="true">
+              <span>0</span>
+              <span>{`${km} km`}</span>
+            </span>
+          </div>
+        )}
+        {attribution && <p className={s.attribution}>{attribution}</p>}
+      </div>
       <div className={s.tools} ref={toolsRef} data-map-tools="">
         <button
           type="button"
@@ -1269,7 +1274,11 @@ function Layer(props: ChoroplethMapProps) {
         )}
         {hovFeature && <Overlay key={`hov:${hovered}`} data={hovFeature} style={{ color: INK, weight: 2.6, fill: false }} />}
       </Pane>
-      <Frame forecast={props.forecastYear != null && props.year === props.forecastYear} onFit={() => refit.current()} />
+      <Frame
+        forecast={props.forecastYear != null && props.year === props.forecastYear}
+        onFit={() => refit.current()}
+        attribution={props.attribution}
+      />
     </>
   );
 }

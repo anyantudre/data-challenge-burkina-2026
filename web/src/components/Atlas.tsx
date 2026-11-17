@@ -1125,6 +1125,7 @@ export default function Atlas({
           pending={pending}
           basket={mapState.basket}
           onZoom={setZoom}
+          attribution={t("attribution")}
         />
         {(highlightedHere.length > 0 || mapState.basket.length > 0 || !!mapState.filter) && (
           <div className={s.chips}>
@@ -1225,7 +1226,6 @@ export default function Atlas({
           onShowFlagged={(v) => set({ signalees: v ? "1" : null })}
           loading={pending}
         />
-        <p className={s.attribution}>{t("attribution")}</p>
       </div>
   );
   // Centre column: title, toggle, top 3, map, year strip. Inside the shell the masthead joins it in <main>.
@@ -1414,7 +1414,7 @@ export default function Atlas({
             </span>
           </IconButton>
           <IconButton icon="download" label={t("action.csv")} onClick={downloadCsv} disabled={!indicator || years.length === 0}>
-            <span className={s.tip} aria-hidden="true">
+            <span className={`${s.tip} ${s.tipEnd}`} aria-hidden="true">
               {t("action.csv")}
             </span>
           </IconButton>
