@@ -45,6 +45,15 @@ export interface FitInput {
   /** Avoided when it costs at most `softLoss` of zoom (zoom buttons). */
   soft: Rect[];
   softLoss: number;
+  /**
+   * Space wanted on the left and on the right of the country: when an obstacle pushes it against
+   * one edge, up to `sideLoss` of zoom is given up for it (the first zoom from the top that leaves
+   * `side` pixels on both sides). None by default.
+   */
+  side?: number;
+  sideLoss?: number;
+  /** Left and right margin when larger than `margin` (set by the fit itself, see balance). */
+  marginX?: number;
   minZoom: number;
   maxZoom: number;
   /** Zoom snap: candidate zooms are multiples of it. */
@@ -151,8 +160,9 @@ function placeAt(input: FitInput, z: number, obstacles: Rect[], cache: Map<numbe
   const k = 2 ** (z - shape.z0);
   const w = (shape.maxX - shape.minX) * k;
   const h = (shape.maxY - shape.minY) * k;
-  const xLo = m;
-  const xHi = W - m - w;
+  const mx = Math.max(m, input.marginX ?? 0);
+  const xLo = mx;
+  const xHi = W - mx - w;
   const yLo = m;
   const yHi = H - m - h;
   if (xHi < xLo - 0.5 || yHi < yLo - 0.5) return null;
@@ -226,8 +236,33 @@ export function fitCountry(input: FitInput): FitResult {
   const plain = placeAt(input, zTop, [], cache) ?? { zoom: zTop, x: (W - cw * 2 ** (zTop - shape.z0)) / 2, y: m, clear: true };
   const withHard = hard.length ? highest(zMin, zTop, step, (z) => placeAt(input, z, hard, cache)) : plain;
   if (!withHard) return { ...plain, clear: false };
-  if (!soft.length) return withHard;
+  if (!soft.length) return balance(input, withHard, hard, hard, zMin, cache);
   const lo = Math.max(zMin, withHard.zoom - input.softLoss);
   const withSoft = highest(lo, withHard.zoom, step, (z) => placeAt(input, z, [...hard, ...soft], cache));
-  return withSoft ?? withHard;
+  return withSoft
+    ? balance(input, withSoft, [...hard, ...soft], hard, zMin, cache)
+    : balance(input, withHard, hard, hard, zMin, cache);
+}
+
+/**
+ * The fit with `side` pixels left and right of the country: the first zoom within `sideLoss` of the
+ * best one that leaves them, else the largest zoom with `side` as the lateral margin. The country is
+ * never left against one edge because the legend sits near the other one.
+ */
+function balance(input: FitInput, res: FitResult, obstacles: Rect[], hard: Rect[], zMin: number, cache: Map<number, Placed>): FitResult {
+  const { shape, width: W, step } = input;
+  const side = input.side ?? 0;
+  const loss = input.sideLoss ?? 0;
+  const cw = shape.maxX - shape.minX;
+  const room = (r: FitResult) => Math.min(r.x, W - r.x - cw * 2 ** (r.zoom - shape.z0));
+  if (side <= 0 || loss <= 0 || room(res) >= side - 0.5) return res;
+  const n = Math.round(loss / step);
+  for (let i = 1; i <= n; i++) {
+    const z = snap(res.zoom - i * step, step);
+    if (z < zMin - 1e-9) break;
+    const r = placeAt(input, z, obstacles, cache);
+    if (r && room(r) >= side - 0.5) return r;
+  }
+  const wide = { ...input, marginX: side };
+  return highest(zMin, res.zoom, step, (z) => placeAt(wide, z, hard, cache)) ?? res;
 }

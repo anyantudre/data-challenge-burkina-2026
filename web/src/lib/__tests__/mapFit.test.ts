@@ -91,6 +91,33 @@ describe("fitCountry", () => {
     expect(inside(r, r.zoom, 400, 200, 0)).toBe(true);
   });
 
+  it("gives up a little zoom rather than leave the country against one edge", () => {
+    // A tall obstacle on the left: at the largest clear zoom the country is pushed to the right
+    // edge. With `side`, a slightly smaller zoom leaves 24 px on each side.
+    const W = 300;
+    const H = 160;
+    const hard: Rect[] = [{ x0: 0, y0: 0, x1: 40, y1: 160 }];
+    const tight = fitCountry(base({ width: W, height: H, hard, margin: 6 }));
+    const right = (r: { x: number; zoom: number }) => W - r.x - size(r.zoom).w;
+    expect(Math.min(tight.x, right(tight))).toBeLessThan(24);
+    const r = fitCountry(base({ width: W, height: H, hard, margin: 6, side: 24, sideLoss: 0.3 }));
+    expect(r.zoom).toBeLessThan(tight.zoom);
+    expect(r.zoom).toBeGreaterThanOrEqual(tight.zoom - 0.3 - 1e-6);
+    expect(Math.min(r.x, right(r))).toBeGreaterThanOrEqual(23.5);
+    expect(r.clear).toBe(true);
+  });
+
+  it("takes the side room as a lateral margin when a little zoom is not enough", () => {
+    const W = 300;
+    const H = 160;
+    const hard: Rect[] = [{ x0: 0, y0: 0, x1: 40, y1: 160 }];
+    const tight = fitCountry(base({ width: W, height: H, hard, margin: 6 }));
+    const r = fitCountry(base({ width: W, height: H, hard, margin: 6, side: 60, sideLoss: 0.1 }));
+    expect(r.zoom).toBeLessThan(tight.zoom - 0.1);
+    expect(Math.min(r.x, W - r.x - size(r.zoom).w)).toBeGreaterThanOrEqual(59.5);
+    expect(r.clear).toBe(true);
+  });
+
   it("ignores obstacles outside the box", () => {
     const hard: Rect[] = [{ x0: 0, y0: 220, x1: 400, y1: 400 }];
     expect(fitCountry(base({ hard })).zoom).toBeCloseTo(fitCountry(base()).zoom, 6);

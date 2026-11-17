@@ -501,6 +501,13 @@ function Layer(props: ChoroplethMapProps) {
     // little zoom). Outside the box (legend under the map on narrow screens), they are ignored.
     const avoidEls = () => [...(el.parentElement?.querySelectorAll("[data-map-avoid]") ?? [])];
     const fit = () => {
+      // The bounds held on the map are released during a fit: on a size change, Leaflet would pan
+      // back inside them with an animation that outlives the new view and shifts the country
+      // sideways (47 px at 1024 px with the panel folded). They are set again at the end.
+      if (autoFit.current && bounds && shape && el.clientWidth > 0 && el.clientHeight > 0) {
+        map.stop();
+        map.setMaxBounds(L.latLngBounds([]));
+      }
       map.invalidateSize({ pan: false });
       const W = el.clientWidth;
       const H = el.clientHeight;
@@ -541,6 +548,9 @@ function Layer(props: ChoroplethMapProps) {
           hard,
           soft,
           softLoss: 0.2,
+          // Never against one edge with the legend on the other side: up to 0.3 of zoom for 24 px.
+          side: 24,
+          sideLoss: 0.3,
           minZoom: map.getMinZoom(),
           maxZoom: map.getMaxZoom(),
           step: map.options.zoomSnap || 0.1,
