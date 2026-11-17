@@ -40,9 +40,23 @@ def test_profile(client):
 def test_top_n_in_a_region(client):
     _, evs = chat(client, "Top 2 des provinces de la région Sudia")
     assert _tools(evs)[:1] == ["rank_units"]
-    hl = _ui(evs)[0]
+    view, hl = _ui(evs)[:2]
+    # the map shows the year of the ranking before the units are highlighted
+    assert view["type"] == "set_view" and view["ind"] == "abandon_primaire" and view["year"] == 2024
     assert hl["type"] == "highlight" and hl["pcodes"] == ["BF9202", "BF9201"]
+    assert "2024/25 (pr\u00e9vision)" in hl["label"]
     assert "Kiemdo (9,8\u00a0%)" in _text(evs)
+
+
+def test_school_year_is_not_the_length_of_the_list(client):
+    _, evs = chat(client, "Quelles provinces risquent le plus en 2024/25 ?")
+    assert next(e for e in evs if e["event"] == "tool_start")["args"].get("n") == 5
+
+
+def test_reliability_gives_test_and_backtest_errors(client):
+    _, evs = chat(client, "Quelle est la fiabilit\u00e9 de la pr\u00e9vision 2024/25 ?")
+    assert _tools(evs)[0] == "forecast"
+    assert "intervalle de pr\u00e9vision \u00e0 80" in _text(evs)
 
 
 def test_threshold_with_former_region(client):
@@ -51,7 +65,8 @@ def test_threshold_with_former_region(client):
     acts = _ui(evs)
     assert acts[0]["type"] == "set_filter"
     assert acts[0]["filtre"]["criteres"] == [{"indicateur": "abandon_primaire", "op": ">=", "seuil": 10.0, "annee": 2024}]
-    assert acts[1]["pcodes"] == ["BF9101", "BF9102"]
+    assert acts[1] == {"type": "set_view", "ind": "abandon_primaire", "level": "province", "year": 2024, "unit": None}
+    assert acts[2]["pcodes"] == ["BF9101", "BF9102"]
     assert "2 province(s) de l'ancienne région Vieille Nordia" in _text(evs)
 
 
