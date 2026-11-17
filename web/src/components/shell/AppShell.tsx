@@ -266,7 +266,7 @@ export default function AppShell({
 
   return (
     <div className={`${s.shell} ${className ?? ""}`} data-has-aside={aside ? "true" : undefined}>
-      <a className="skip-link" href={`#${skipId}`}>
+      <a className="skip-link" href={`#${skipId}`} inert={hidden}>
         {skipLabel ?? tc("evitement.contenu")}
       </a>
       {moreSkips?.map((k) => (
@@ -274,6 +274,7 @@ export default function AppShell({
           key={k.href}
           className="skip-link"
           href={k.href}
+          inert={hidden}
           onClick={(e) => {
             if (!k.onActivate) return;
             e.preventDefault();
