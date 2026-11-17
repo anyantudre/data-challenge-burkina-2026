@@ -23,6 +23,7 @@ import { mapBus, useMapState } from "@/lib/mapBus";
 import { genderOf } from "@/lib/indicators";
 import { chartScale } from "@/lib/series";
 import type { Indicator, Kind, Level, SeriesPoint, UnitCard } from "@/lib/types";
+import { Icon } from "@/components/shell/icons";
 import AudioSummary from "./AudioSummary";
 import { RiskScale } from "./ForecastSlot";
 import s from "./unitPanel.module.css";
@@ -99,11 +100,11 @@ const CONTEXT_ROWS: { key: string; ids: string[]; pct?: boolean }[] = [
 ];
 const nf0 = numberFormat({ maximumFractionDigits: 0 });
 
-const ACCENT = "#2c5a85";
-const INK = "#16191d";
-const MUTED = "#5d646c";
-const RULE = "#d6d9dd";
-const RULE_STRONG = "#9aa1a8";
+const ACCENT = "var(--obs-4)";
+const INK = "var(--ink)";
+const MUTED = "var(--muted)";
+const RULE = "var(--rule)";
+const RULE_STRONG = "var(--rule-strong)";
 
 /** "1er" / "12e" with the suffix raised. */
 function Ordinal({ n }: { n: number }) {
@@ -588,9 +589,7 @@ function Loaded({
           </p>
         </div>
         <Link className={s.button} href={`/fiche/${encodeURIComponent(card.pcode)}`} target="_blank" rel="noopener">
-          <svg viewBox="0 0 24 24" aria-hidden="true" className={s.icon}>
-            <path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2M7 14h10v6H7z" />
-          </svg>
+          <Icon name="print" size="sm" className={s.icon} />
           {t("unite.fiche_imprimable")}
           <span className="visually-hidden"> {t("unite.nouvel_onglet")}</span>
         </Link>
@@ -767,7 +766,7 @@ function Evolution({
           <ComposedChart data={rows} margin={{ top: 24, right: 8, bottom: 0, left: 0 }}>
             <defs>
               <pattern id={hatchId} width="6" height="6" patternUnits="userSpaceOnUse">
-                <path d="M-1 1l2-2M0 6l6-6M5 7l2-2" stroke="#c3c8ce" strokeWidth="1" />
+                <path d="M-1 1l2-2M0 6l6-6M5 7l2-2" stroke="var(--nodata-line)" strokeWidth="1" />
               </pattern>
             </defs>
             <CartesianGrid stroke={RULE} vertical={false} />
@@ -811,7 +810,7 @@ function Evolution({
               isAnimationActive={false}
               connectNulls={false}
               dot={(props: DotProps) => <Dot key={`d${props.index}`} {...props} current={current} letters={letters} unit={unit} />}
-              activeDot={{ r: 4, fill: ACCENT, stroke: "#fff", strokeWidth: 1.5 }}
+              activeDot={{ r: 4, fill: ACCENT, stroke: "var(--surface)", strokeWidth: 1.5 }}
             />
             {hasFc && (
               <Line
@@ -819,7 +818,7 @@ function Evolution({
                 stroke={ACCENT}
                 strokeWidth={2}
                 strokeDasharray="5 4"
-                dot={{ r: 3, fill: "#fff", stroke: ACCENT, strokeWidth: 1.5 }}
+                dot={{ r: 3, fill: "var(--surface)", stroke: ACCENT, strokeWidth: 1.5 }}
                 isAnimationActive={false}
                 connectNulls={false}
               />
@@ -888,7 +887,7 @@ function Dot({
       fontSize={11.5}
       fontWeight={600}
       fill={INK}
-      stroke="#fff"
+      stroke="var(--surface)"
       strokeWidth={3}
       paintOrder="stroke"
       strokeLinejoin="round"
@@ -912,8 +911,8 @@ function Dot({
         cx={cx}
         cy={cy}
         r={isCur ? 3.8 : 2.8}
-        fill={isCur ? "#fff" : ACCENT}
-        stroke={isCur ? ACCENT : "#fff"}
+        fill={isCur ? "var(--surface)" : ACCENT}
+        stroke={isCur ? ACCENT : "var(--surface)"}
         strokeWidth={isCur ? 2 : 1.5}
       />
       {letter && label(cx, cy - 7, letter)}

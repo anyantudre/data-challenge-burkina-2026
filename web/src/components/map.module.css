@@ -1,6 +1,6 @@
 /* Choropleth map (direction B): no basemap, white ground. Leaflet's own controls are styled in globals.css. */
 .map {
-  background: #fff;
+  background: var(--map-bg);
 }
 
 /* Tooltip: own element inside the map box, placed next to the pointer and flipped at the edges. */
@@ -12,7 +12,7 @@
   width: 260px;
   max-width: calc(100% - 12px);
   padding: 10px 12px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--ink);
   color: var(--ink);
   font-size: 13.5px;
@@ -23,7 +23,7 @@
   display: none;
 }
 .tipName {
-  font-family: var(--font-serif-stack);
+  font-family: var(--font-text);
   font-weight: 600;
   font-size: 16px;
   line-height: 1.25;
@@ -81,13 +81,13 @@
   top: 0;
   transform: translate(-50%, -50%);
   color: var(--ink);
-  font-family: var(--font-sans-stack);
+  font-family: var(--font-text);
   font-size: 13px;
   font-weight: 600;
   line-height: 1.25;
   white-space: nowrap;
   padding: 1px 4px;
-  background: rgba(255, 255, 255, 0.88);
+  background: color-mix(in srgb, var(--map-bg) 88%, transparent);
 }
 .labelSel {
   font-size: 14px;

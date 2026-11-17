@@ -1,7 +1,7 @@
 "use client";
 
 // Map legend, laid over the map (top left): title with the unit, then either the four classes
-// of the dropout rates (observed and forecast years alike) or the five quantile classes of the
+// of the dropout rates (blue in observed years, orange-red in the forecast year) or the five quantile classes of the
 // other indicators, then only the marks present on the map shown (no data, flagged value, filter
 // cannot evaluate, estimated units, dimmed units).
 import { PALETTE, RISK_KEYS, RISK_PALETTE, type Classes } from "@/lib/classify";
@@ -120,12 +120,12 @@ export default function Legend({
   const phrase = indicator && !risk ? unitPhrase(indicator.unit, indicator.label, t) : null;
   const rows: { color: string; label: string; range?: string }[] | null = classes
     ? risk
-      ? RISK_KEYS.map((k, i) => ({ color: RISK_PALETTE[i], label: tc(`risque.${k}`), range: t(`legende.risque_${k}`) }))
+      ? RISK_KEYS.map((k, i) => ({ color: (classes.palette ?? RISK_PALETTE)[i], label: tc(`risque.${k}`), range: t(`legende.risque_${k}`) }))
       : quantileRows(classes, t)
     : null;
 
   return (
-    <div className={s.legend}>
+    <div className={`${s.legend} ${forecastView ? s.forecast : ""}`}>
       <p className={s.title}>
         {title}
         {phrase ? `, ${phrase}` : null}

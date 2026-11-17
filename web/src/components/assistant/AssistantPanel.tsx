@@ -8,6 +8,7 @@
 // than the map shows (the forecast 2024/25 over the observed 2023/24), the view is set to that
 // indicator and year before the highlight, unless the answer already set the view itself. Annuler
 // gives the previous view back with the highlight.
+import { Icon } from "@/components/shell/icons";
 import Honest from "@/components/Honest";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -522,9 +523,7 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
         </div>
         {messages.length > 0 && (
           <button type="button" className={s.headBtn} onClick={reset} title={t("nouvelle")}>
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M3 3.5v3.5h3.5M3.4 7A5 5 0 1 1 4 10.8" />
-            </svg>
+            <Icon name="reset" size="sm" />
             <span>{t("nouvelle_court")}</span>
             <span className="visually-hidden"> {t("nouvelle_suite")}</span>
           </button>

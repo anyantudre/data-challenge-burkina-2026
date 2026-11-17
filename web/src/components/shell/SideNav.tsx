@@ -313,7 +313,7 @@ export default function SideNav({
                     <span className={s.sectionLabel} {...attrs}>
                       {label}
                     </span>
-                    <Icon name="chevron" size={16} className={s.chevron} />
+                    <Icon name="chevron" size="sm" className={s.chevron} />
                   </button>
                   <ul id={panelId} className={s.leaves} hidden={!open}>
                     {sec.children.map((leaf) => {
@@ -327,9 +327,9 @@ export default function SideNav({
                             data-nav-item=""
                             data-nav-leaf=""
                             aria-current={current ? (leaf.target.hash ? "location" : "page") : undefined}
-                            {...t.attrs(leaf.labelKey)}
                           >
-                            {t(leaf.labelKey)}
+                            <Icon name={leaf.icon} size="sm" className={s.leafIcon} />
+                            <span {...t.attrs(leaf.labelKey)}>{t(leaf.labelKey)}</span>
                           </Link>
                         </li>
                       );

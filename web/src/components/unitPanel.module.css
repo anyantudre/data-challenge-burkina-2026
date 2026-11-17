@@ -62,13 +62,7 @@
   background: var(--tint);
 }
 .icon {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  flex: none;
 }
 .est {
   margin: 10px 0 0;
@@ -93,7 +87,7 @@
   align-items: baseline;
   gap: 8px;
   margin: 0 0 6px;
-  font-family: var(--font-sans-stack);
+  font-family: var(--font-text);
   font-size: 14px;
   font-weight: 600;
 }
@@ -213,10 +207,11 @@
   text-align: center;
   white-space: nowrap;
 }
+/* The forecast class, in the forecast ramp (P3: orange-red for the forecast and its risk). */
 .risk .riskOn {
-  border-color: var(--ink);
-  background: var(--accent-ink);
-  color: #fff;
+  border-color: var(--fc-4);
+  background: var(--fc-4);
+  color: var(--on-fc);
   font-weight: 600;
 }
 .slotValue:has(> .risk) {
@@ -234,9 +229,9 @@
 }
 .fcClass {
   margin: 0;
-  font-family: var(--font-serif-stack);
+  font-family: var(--font-display);
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.25;
 }
 /* classes the interval spans: tinted, so the filled class reads as one of several possible */
@@ -411,7 +406,7 @@
 .kBand {
   width: 16px;
   height: 10px;
-  background: rgba(44, 90, 133, 0.16);
+  background: color-mix(in srgb, var(--obs-3) 16%, transparent);
 }
 .kHatch {
   width: 16px;
@@ -495,7 +490,7 @@ abbr.noteMark {
   background: var(--warn-bg);
 }
 .errorTitle {
-  font-family: var(--font-sans-stack);
+  font-family: var(--font-text);
   font-size: 15px;
 }
 .errorBox p {

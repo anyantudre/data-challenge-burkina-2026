@@ -4,15 +4,12 @@
 // durations. A failed tool is said outside the fold by the answer itself.
 import { plural, type ToolStep } from "@/lib/agent";
 import { useT } from "@/lib/i18n";
+import { Icon } from "@/components/shell/icons";
 import s from "./assistant.module.css";
 
 function StepMark({ status }: { status: ToolStep["status"] }) {
   if (status === "running") return <span className={`${s.mark} ${s.markRun}`} aria-hidden="true" />;
-  return (
-    <svg className={`${s.mark} ${status === "ok" ? s.markOk : s.markErr}`} viewBox="0 0 16 16" aria-hidden="true">
-      {status === "ok" ? <path d="M3.5 8.5l3 3 6-7" /> : <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />}
-    </svg>
-  );
+  return <Icon name={status === "ok" ? "check" : "close"} size="sm" className={`${s.mark} ${status === "ok" ? s.markOk : s.markErr}`} />;
 }
 
 export default function ToolTrace({ tools }: { tools: ToolStep[] }) {
@@ -21,9 +18,7 @@ export default function ToolTrace({ tools }: { tools: ToolStep[] }) {
   return (
     <details className={s.trace}>
       <summary className={s.traceHead}>
-        <svg className={s.chev} viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M6 3.5l4.5 4.5L6 12.5" />
-        </svg>
+        <Icon name="chevron" size="sm" className={s.chev} />
         <span className={s.traceTitle}>{t("trace.comment")}</span>
         <span className={s.traceMeta}>{t("trace.titre", { count: tools.length })}</span>
       </summary>

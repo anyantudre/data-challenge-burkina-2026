@@ -16,6 +16,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import ThemeToggle from "@/components/ui/ThemeToggle";
 import type { Outil } from "@/lib/agentTypes";
 import { translate, useLang, useT } from "@/lib/i18n";
 import { mapBus as defaultBus, useMapState, useMapUrlSync, type MapBus } from "@/lib/mapBus";
@@ -383,6 +384,7 @@ export default function AppShell({
               )}
             </SearchAware>
             <LangSwitch />
+            <ThemeToggle />
           </section>
           <ApiWakeNotice />
           {children}

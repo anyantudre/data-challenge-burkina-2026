@@ -4,6 +4,8 @@
 // line (never while an input method is composing). While an answer streams, the send button
 // becomes a stop button. Under the field, always visible: the assistant can be wrong.
 import Honest from "@/components/Honest";
+import { Icon } from "@/components/shell/icons";
+import { IconButton } from "@/components/ui/Button";
 import { forwardRef, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { LIMITS } from "@/lib/agentTypes";
 import { useT } from "@/lib/i18n";
@@ -77,9 +79,7 @@ const Composer = forwardRef<ComposerHandle, Props>(function Composer({ chip, onR
             <span className={s.chipKind}>{chip.kind}</span>
             <span className={s.chipLabel}>{chip.label}</span>
             <button type="button" className={s.chipRemove} onClick={onRemoveChip} aria-label={t("contexte.retirer", { nom: chip.label })}>
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
-              </svg>
+              <Icon name="close" size="sm" />
             </button>
           </span>
         </div>
@@ -101,18 +101,11 @@ const Composer = forwardRef<ComposerHandle, Props>(function Composer({ chip, onR
           onKeyDown={onKeyDown}
           enterKeyHint="send"
         />
+        {/* While the answer streams: Stop, with a ring turning around it. */}
         {streaming ? (
-          <button type="button" className={`${s.sendBtn} ${s.stopBtn}`} onClick={onStop} aria-label={t("arreter")}>
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <rect x="4" y="4" width="8" height="8" />
-            </svg>
-          </button>
+          <IconButton icon="stop" label={t("arreter")} variant="primary" loading className={s.sendBtn} onClick={onStop} />
         ) : (
-          <button type="submit" className={s.sendBtn} disabled={!text.trim()} aria-label={t("envoyer")}>
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M8 13V3.5M3.5 8L8 3.5 12.5 8" />
-            </svg>
-          </button>
+          <IconButton type="submit" icon="send" label={t("envoyer")} variant="primary" className={s.sendBtn} disabled={!text.trim()} />
         )}
       </div>
       <p id={mentionId} className={s.mention}>

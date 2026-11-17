@@ -18,6 +18,7 @@ import { chartScale } from "@/lib/series";
 import { rankRanges, type RankRangeResult } from "@/lib/uncertainty";
 import { fmtRate, rankItems, useModelInfo, useProvinceTable, yearLabel } from "@/lib/useProvinceTable";
 import type { UnitCard } from "@/lib/types";
+import { Icon } from "@/components/shell/icons";
 import AllPupilsNote from "./AllPupilsNote";
 import RankRange from "./RankRange";
 import s from "./decision.module.css";
@@ -37,7 +38,7 @@ const OTHER_INDICATORS = [
 ] as const;
 
 /** Series colours and markers: blue ramp and ink, told apart by the marker shape too. */
-const COLORS = [PALETTE[4], PALETTE[2], "#3b4148", PALETTE[3]];
+const COLORS = [PALETTE[4], PALETTE[2], "var(--ink-2)", PALETTE[3]];
 const SHAPES = ["circle", "square", "triangle", "diamond"] as const;
 type Shape = (typeof SHAPES)[number];
 
@@ -49,9 +50,9 @@ const RISK_KEY: Record<string, string> = {
 };
 
 const nf0 = numberFormat({ maximumFractionDigits: 0 });
-const MUTED = "#5d646c";
-const RULE = "#d6d9dd";
-const RULE_STRONG = "#9aa1a8";
+const MUTED = "var(--muted)";
+const RULE = "var(--rule)";
+const RULE_STRONG = "var(--rule-strong)";
 
 // ---------- unit cards, cached for the session ----------
 
@@ -88,7 +89,7 @@ function useCards(pcodes: readonly string[]): Record<string, CardState> {
 // ---------- markers ----------
 
 function Marker({ shape, x, y, r, color, hollow }: { shape: Shape; x: number; y: number; r: number; color: string; hollow: boolean }) {
-  const fill = hollow ? "#fff" : color;
+  const fill = hollow ? "var(--surface)" : color;
   const common = { fill, stroke: color, strokeWidth: 1.5 };
   if (shape === "square") return <rect x={x - r} y={y - r} width={2 * r} height={2 * r} {...common} />;
   if (shape === "triangle") return <path d={`M${x} ${y - r * 1.2}L${x + r * 1.1} ${y + r * 0.8}L${x - r * 1.1} ${y + r * 0.8}Z`} {...common} />;
@@ -342,9 +343,7 @@ export default function Comparator({ bus = mapBus, hideTitle, suggestions = [] }
                   aria-label={t("panier.retirer", { nom: name(p) })}
                   onClick={() => bus.apply({ type: "remove_from_basket", pcode: p })}
                 >
-                  <svg className={s.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <path d="M6 6l12 12M18 6L6 18" />
-                  </svg>
+                  <Icon name="close" size="sm" className={s.icon} />
                 </button>
               </li>
             );

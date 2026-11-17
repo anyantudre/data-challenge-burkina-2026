@@ -245,7 +245,7 @@ export default function RightTabs({
           aria-label={t("onglets.ouvrir")}
           title={t("onglets.ouvrir")}
         >
-          <Icon name="chevron" size={18} className={s.flip} />
+          <Icon name="chevron" size="sm" className={s.flip} />
         </button>
         {tabs.map((tab) => (
           <button
@@ -327,7 +327,7 @@ export default function RightTabs({
             title={t("onglets.replier")}
             hidden={mobile}
           >
-            <Icon name="panneau" size={20} />
+            <Icon name="panneau" size="md" />
           </button>
         </div>
 

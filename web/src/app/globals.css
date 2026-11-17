@@ -1,32 +1,161 @@
+/* Design tokens. Light by default; dark only from the theme button, the stored choice or
+   ?theme=dark (data-theme on <html>, set before paint by the script of layout.tsx), never from the
+   system preference. Each theme has its own values (not an inversion). Print is always light. */
 :root {
-  --bg: #ffffff;
-  --ink: #16191d;
-  --ink-2: #3b4148;
-  --muted: #5d646c;
-  --rule: #d6d9dd;
-  --rule-strong: #9aa1a8;
-  --accent: #2c5a85;
-  --accent-ink: #1f4466;
-  --tint: #f4f6f8;
-  /* Accent tint (selected row, current item): the one accent, lightened. */
-  --tint-accent: #eaf0f6;
+  /* Surfaces and inks */
+  --canvas: #f4f6f8; /* page ground, behind the surfaces */
+  --surface: #ffffff; /* panels, cards, fields */
+  --surface-2: #eef1f4; /* hover, quiet fills */
+  --surface-3: #e3e8ed;
+  --ink: #0f161e;
+  --ink-2: #3f4a56;
+  --muted: #58636f;
+  --rule: #dde2e8; /* decorative separators */
+  --rule-strong: #87929e; /* field borders, 3:1 on the surface */
+  --on-ink: #ffffff;
+
+  /* One accent */
+  --accent: #0b7364;
+  --accent-ink: #095f53; /* accent as text and links */
+  --accent-soft: #e2f2ef;
+  --on-accent: #ffffff;
+  --focus: var(--accent);
+  --danger: #b42318;
+  --danger-soft: #fdecea;
+  --warn-ink: #8a5300;
+  --warn-bg: #fbf1df;
+  --ok: #17703f;
+  --scrim: rgb(15 22 30 / 0.32);
+
+  /* Legacy names kept by the pages until their own redesign */
+  --bg: var(--surface);
+  --tint: var(--surface-2);
+  /* Accent tint (selected row, current item). */
+  --tint-accent: var(--accent-soft);
   /* One treatment for every selected state (segments, radios as buttons, tool switches). */
-  --selected-bg: var(--accent-ink);
-  --selected-ink: #ffffff;
-  --warn-ink: #7a4a00;
-  --warn-bg: #fff6e0;
-  --focus: #2c5a85;
-  --font-serif-stack: var(--font-serif), "Source Serif 4", Georgia, "Times New Roman", serif;
-  --font-sans-stack: var(--font-sans), "Source Sans 3", "Segoe UI", Arial, sans-serif;
+  --selected-bg: var(--accent);
+  --selected-ink: var(--on-accent);
+
+  /* Map, palette P3: the hue says the nature of the figure (blue observed, orange-red forecast and
+     risk), the lightness says the class (4 classes, thresholds 5, 10 and 20 %). */
+  --obs-1: #dce8f4;
+  --obs-2: #93b9dd;
+  --obs-3: #4b84c0;
+  --obs-4: #1f4f8a;
+  /* Midpoint of obs-2 and obs-3: fifth step of the quantile classes of the other indicators. */
+  --obs-mid: #6f9ece;
+  --fc-1: #fde4c9;
+  --fc-2: #f6a96a;
+  --fc-3: #e0622f;
+  --fc-4: #a8271b;
+  --on-fc: #ffffff; /* text on --fc-4 */
+  --map-bg: #ffffff;
+  --map-stroke: #6b6f76; /* unit outline, 1 px, at least 3:1 on the ground and the lightest class */
+  --map-select: #1c1d20; /* selection and hover edge, over a halo of --map-bg */
+  --nodata-bg: #ecebe8;
+  --nodata-line: #7f7a73;
+  --flag-bg: #f4f2ee;
+  --flag-line: #4a4540;
+  --dim-bg: #faf8f5;
+  --dim-dot: #9c958a;
+  /* "No data" hatch, same pattern as the map (grey line at 45 degrees, 6 px). */
+  --hatch: repeating-linear-gradient(-45deg, var(--nodata-line) 0 1px, var(--nodata-bg) 1px 6px);
+
+  /* Type: Unbounded for titles of 20 px and more, Onest for everything else (tabular figures). */
+  --font-display: var(--font-unbounded), "Segoe UI", Arial, sans-serif;
+  --font-text: var(--font-onest), "Segoe UI", Arial, sans-serif;
+
+  /* Spacing (4 px base) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+
+  /* One radius scale: controls, panels, sheets, pills. */
+  --r-1: 6px;
+  --r-2: 10px;
+  --r-3: 16px;
+  --r-pill: 999px;
+
+  /* Shadows tinted with the ink */
+  --shadow-1: 0 1px 2px rgb(15 22 30 / 0.06);
+  --shadow-2: 0 10px 30px -12px rgb(15 22 30 / 0.22), 0 2px 6px -2px rgb(15 22 30 / 0.08);
+  --shadow-3: 0 24px 64px -20px rgb(15 22 30 / 0.35);
+
+  /* Motion: 120 to 260 ms for states, 400 to 900 ms for story moments. */
+  --d-1: 120ms;
+  --d-2: 200ms;
+  --d-3: 260ms;
+  --d-4: 520ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --spring: linear(0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%, 0.849 31.5%, 0.937 38.1%, 0.968 41.8%, 0.991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%, 1.001 85.9%, 1);
+
+  /* Icon sizes (Phosphor, duotone) */
+  --icon-sm: 16px;
+  --icon-md: 20px;
+  --icon-lg: 24px;
 
   /* Layout of the shell: icon rail, unfolded navigation, right panel. */
   --rail-w: 56px;
   --nav-w: 288px;
   --aside-w: 400px;
-  /* "No data" hatch, same pattern as the map (white ground, grey line at 45 degrees, 6 px). */
-  --hatch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Crect width='6' height='6' fill='%23ffffff'/%3E%3Cpath d='M-1 1l2-2M0 6l6-6M5 7l2-2' stroke='%23c3c8ce' stroke-width='1.4'/%3E%3C/svg%3E");
   /* Overlays above the map (Leaflet panes and controls stop at 1000). */
   --z-overlay: 1100;
+  color-scheme: light;
+}
+
+@media screen {
+  :root[data-theme="dark"] {
+    --canvas: #0b0f14;
+    --surface: #121820;
+    --surface-2: #19212b;
+    --surface-3: #222c38;
+    --ink: #e7ecf2;
+    --ink-2: #b3bdc8;
+    --muted: #949fab;
+    --rule: #253040;
+    --rule-strong: #6b7885;
+    --on-ink: #0b0f14;
+
+    --accent: #3ccbb2;
+    --accent-ink: #6dd9c6;
+    --accent-soft: #0f2a27;
+    --on-accent: #03201b;
+    --danger: #ff8a7a;
+    --danger-soft: #341612;
+    --warn-ink: #f2b65a;
+    --warn-bg: #2c210f;
+    --ok: #5fcb8f;
+    --scrim: rgb(0 0 0 / 0.55);
+
+    --obs-1: #1f3249;
+    --obs-2: #2f6198;
+    --obs-3: #5a97d2;
+    --obs-4: #a6d0f5;
+    --obs-mid: #447cb5;
+    --fc-1: #4a2416;
+    --fc-2: #93401d;
+    --fc-3: #e8693a;
+    --fc-4: #ffb08a;
+    --on-fc: #2a1208;
+    --map-bg: #17181b;
+    --map-stroke: #9a9ea6;
+    --map-select: #f2f2f3;
+    --nodata-bg: #26272b;
+    --nodata-line: #85827c;
+    --flag-bg: #222326;
+    --flag-line: #c9c4bd;
+    --dim-bg: #1d1e21;
+    --dim-dot: #6f6b65;
+
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-2: 0 14px 34px -12px rgb(0 0 0 / 0.7), 0 2px 6px -2px rgb(0 0 0 / 0.4);
+    --shadow-3: 0 24px 64px -16px rgb(0 0 0 / 0.7);
+    color-scheme: dark;
+  }
 }
 
 *,
@@ -42,22 +171,30 @@ body {
   height: 100%;
   background: var(--bg);
   color: var(--ink);
-  font-family: var(--font-sans-stack);
+  font-family: var(--font-text);
   font-size: 15px;
   line-height: 1.4;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
 
 h1,
 h2,
 h3 {
-  font-family: var(--font-serif-stack);
+  font-family: var(--font-text);
   font-weight: 600;
   margin: 0;
   color: var(--ink);
   /* Never cut a word with an automatic hyphen (long Mooré words were cut mid-syllable). */
   hyphens: manual;
   overflow-wrap: break-word;
+}
+/* Titles of 20 px and more only (Onest below, where Unbounded's width hurts reading). */
+h1,
+.display {
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.015em;
 }
 
 button,
@@ -123,8 +260,9 @@ input[type="range"]::-moz-range-thumb {
   align-items: center;
   min-height: 44px;
   padding: 0 16px;
-  background: var(--accent-ink);
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: var(--r-1);
   font-weight: 600;
   text-decoration: none;
   transform: translateY(-200%);
@@ -143,7 +281,7 @@ input[type="range"]::-moz-range-thumb {
   display: inline-block;
   padding: 0 5px;
   border: 1px solid var(--rule-strong);
-  font-family: var(--font-sans-stack);
+  font-family: var(--font-text);
   font-size: 12px;
   font-weight: 600;
   line-height: 18px;
@@ -155,12 +293,12 @@ input[type="range"]::-moz-range-thumb {
   border-style: dashed;
   border-color: var(--ink);
   color: var(--ink);
-  background: #fff;
+  background: var(--surface);
 }
 /* Forecast resting on a series with flagged years: said wherever the forecast is ranked. */
 .badge-instable {
   color: var(--warn-ink);
-  background: #fff;
+  background: var(--surface);
   border-color: currentColor;
 }
 .badge-mt {
@@ -171,8 +309,8 @@ input[type="range"]::-moz-range-thumb {
 
 /* Leaflet overrides: no basemap, white ground, square 44 px zoom buttons */
 .leaflet-container {
-  font-family: var(--font-sans-stack);
-  background: #fff;
+  font-family: var(--font-text);
+  background: var(--map-bg);
 }
 .leaflet-container:focus-visible {
   outline: 2px solid var(--focus);
@@ -188,14 +326,14 @@ input[type="range"]::-moz-range-thumb {
 }
 .leaflet-bar a,
 .leaflet-touch .leaflet-bar a {
-  font-family: var(--font-sans-stack);
+  font-family: var(--font-text);
   width: 44px;
   height: 44px;
   line-height: 42px;
   font-size: 20px;
   font-weight: 400;
   color: var(--ink);
-  background: #fff;
+  background: var(--surface);
 }
 .leaflet-bar a:hover,
 .leaflet-bar a:focus-visible {
@@ -208,7 +346,7 @@ input[type="range"]::-moz-range-thumb {
 }
 .leaflet-bar a.leaflet-disabled {
   color: var(--rule-strong);
-  background: #fff;
+  background: var(--surface);
 }
 .leaflet-bottom.leaflet-right .leaflet-control {
   margin: 0 8px 8px 0;

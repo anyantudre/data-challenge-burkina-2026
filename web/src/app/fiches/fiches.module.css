@@ -110,6 +110,8 @@
   border-top: 1px solid var(--ink);
 }
 .block h2 {
+  font-family: var(--font-display);
+  font-weight: 500;
   font-size: 22px;
 }
 .block[hidden] {
@@ -125,7 +127,7 @@
 .group h3 {
   padding-bottom: 6px;
   border-bottom: 1px solid var(--rule);
-  font-family: var(--font-sans-stack);
+  font-family: var(--font-text);
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.04em;

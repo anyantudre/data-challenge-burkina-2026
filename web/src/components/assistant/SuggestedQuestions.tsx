@@ -3,6 +3,7 @@
 // zone clicked on the map while the Assistant tab is open. A click sends the question at once.
 import type { AgentLevel } from "@/lib/agentTypes";
 import { useT } from "@/lib/i18n";
+import { Icon } from "@/components/shell/icons";
 import s from "./assistant.module.css";
 
 export interface QuestionTarget {
@@ -59,9 +60,7 @@ export default function SuggestedQuestions({
                 onAsk(fr(key, vars), r.lang === "mos" ? { text: r.text, lang: "mos" } : { text: r.text });
               }} disabled={disabled} {...t.attrs(key, vars)}>
               <span>{t(key, vars)}</span>
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M3 8h9.5M8.5 4l4 4-4 4" />
-              </svg>
+              <Icon name="next" size="sm" />
             </button>
           </li>
         ))}

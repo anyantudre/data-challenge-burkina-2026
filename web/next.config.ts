@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // The dev badge would sit over the mobile bottom bar.
   devIndicators: false,
+  // Icons are imported by name from the package root: only those used are compiled.
+  experimental: { optimizePackageImports: ["@phosphor-icons/react"] },
   ...(STATIC_EXPORT
     ? {
         output: "export",

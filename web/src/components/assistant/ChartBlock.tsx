@@ -13,10 +13,10 @@ import { chartScale } from "@/lib/series";
 import { useT } from "@/lib/i18n";
 import s from "./assistant.module.css";
 
-const INK = "#16191d";
-const MUTED = "#5d646c";
-const RULE = "#d6d9dd";
-const RULE_STRONG = "#9aa1a8";
+const INK = "var(--ink)";
+const MUTED = "var(--muted)";
+const RULE = "var(--rule)";
+const RULE_STRONG = "var(--rule-strong)";
 // Darkest steps of the ramp first (the light ones are too pale for a line on white); the fourth
 // curve reuses the darkest blue with a dotted stroke.
 const SERIES_COLORS = [PALETTE[4], PALETTE[3], PALETTE[2], PALETTE[4]];
@@ -137,7 +137,7 @@ function Lines({ series, unit, title, names }: { series: ChartSeries[]; unit: st
                 connectNulls={false}
                 isAnimationActive={false}
                 dot={(props: DotProps) => <SeriesDot key={`d${i}-${props.index}`} {...props} serie={x} color={SERIES_COLORS[i]} cap={cap} unit={unit} />}
-                activeDot={{ r: 4, fill: SERIES_COLORS[i], stroke: "#fff", strokeWidth: 1.5 }}
+                activeDot={{ r: 4, fill: SERIES_COLORS[i], stroke: "var(--surface)", strokeWidth: 1.5 }}
               />
             ))}
             {hasFc &&
@@ -150,7 +150,7 @@ function Lines({ series, unit, title, names }: { series: ChartSeries[]; unit: st
                   strokeDasharray="5 4"
                   connectNulls={false}
                   isAnimationActive={false}
-                  dot={{ r: 3, fill: "#fff", stroke: SERIES_COLORS[i], strokeWidth: 1.5 }}
+                  dot={{ r: 3, fill: "var(--surface)", stroke: SERIES_COLORS[i], strokeWidth: 1.5 }}
                   activeDot={false}
                 />
               ))}
@@ -184,7 +184,7 @@ function Lines({ series, unit, title, names }: { series: ChartSeries[]; unit: st
         {hasFlag && (
           <li>
             <svg className={s.keyLine} viewBox="0 0 24 8" aria-hidden="true">
-              <circle cx="12" cy="4" r="3" fill="#fff" stroke={INK} strokeWidth="1.5" />
+              <circle cx="12" cy="4" r="3" fill="var(--surface)" stroke={INK} strokeWidth="1.5" />
             </svg>
             {t("graphique.signalee")}
           </li>
@@ -209,14 +209,14 @@ function SeriesDot({ cx, cy, payload, serie, color, cap, unit }: DotProps & { se
   if (cap != null && p.value > cap) {
     return (
       <g>
-        <path d={`M${cx - 5},${cy + 4}L${cx},${cy - 4}L${cx + 5},${cy + 4}Z`} fill={p.signale ? "#fff" : color} stroke={color} strokeWidth={1.5} />
-        <text x={cx + 8} y={cy + 4} fontSize={11} fontWeight={600} fill={INK} stroke="#fff" strokeWidth={3} paintOrder="stroke">
+        <path d={`M${cx - 5},${cy + 4}L${cx},${cy - 4}L${cx + 5},${cy + 4}Z`} fill={p.signale ? "var(--surface)" : color} stroke={color} strokeWidth={1.5} />
+        <text x={cx + 8} y={cy + 4} fontSize={11} fontWeight={600} fill={INK} stroke="var(--surface)" strokeWidth={3} paintOrder="stroke">
           {fmt(p.value, unitSuffix(unit))}
         </text>
       </g>
     );
   }
-  return p.signale ? <circle cx={cx} cy={cy} r={3.5} fill="#fff" stroke={color} strokeWidth={1.75} /> : <circle cx={cx} cy={cy} r={2.6} fill={color} stroke="#fff" strokeWidth={1.2} />;
+  return p.signale ? <circle cx={cx} cy={cy} r={3.5} fill="var(--surface)" stroke={color} strokeWidth={1.75} /> : <circle cx={cx} cy={cy} r={2.6} fill={color} stroke="var(--surface)" strokeWidth={1.2} />;
 }
 
 function LineTip({ active, label, series, unit }: { active?: boolean; label?: number; series: ChartSeries[]; unit: string }) {

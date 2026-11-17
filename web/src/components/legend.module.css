@@ -27,28 +27,31 @@
   width: 22px;
   height: 15px;
   margin-top: 1px;
-  border: 1px solid rgba(22, 25, 29, 0.14);
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
 }
 /* Same hatch as the map's "pas de donnée" pattern. */
 .noData {
-  background: repeating-linear-gradient(135deg, #9a9a9a 0 1.2px, #f3f3f3 1.2px 5px);
+  background: repeating-linear-gradient(135deg, var(--nodata-line) 0 1.2px, var(--nodata-bg) 1.2px 5px);
 }
-/* Estimated province: dark dashed outline, as on the map. */
+/* Estimated province: dark dashed outline, as on the map, over a colour of the ramp shown. */
 .estimated {
-  background: #a9c0d8;
+  background: var(--obs-2);
   border: 1.5px dashed var(--ink);
+}
+.forecast .estimated {
+  background: var(--fc-2);
 }
 /* Value with a note (clipped to 0, exceptional), as on the map: dark cross-hatch. */
 .flagged {
   background:
-    repeating-linear-gradient(45deg, var(--muted) 0 1.2px, transparent 1.2px 5px),
-    repeating-linear-gradient(135deg, var(--muted) 0 1.2px, var(--tint) 1.2px 5px);
+    repeating-linear-gradient(45deg, var(--flag-line) 0 1.2px, transparent 1.2px 5px),
+    repeating-linear-gradient(135deg, var(--flag-line) 0 1.2px, var(--flag-bg) 1.2px 5px);
 }
 /* Value with a note shown in colour at the reader's request: ink and white diagonals over the colour, as on the map. */
 .flaggedShown {
   background:
-    repeating-linear-gradient(45deg, var(--ink) 0 1.2px, #fff 1.2px 2.4px, transparent 2.4px 6px),
-    #6f94ba;
+    repeating-linear-gradient(45deg, var(--ink) 0 1.2px, var(--map-bg) 1.2px 2.4px, transparent 2.4px 6px),
+    var(--obs-mid);
 }
 /* Unit the filter cannot evaluate: flat tint, dotted ink outline (no hatch). */
 .uneval {
@@ -57,7 +60,7 @@
 }
 /* Unit outside the selection or the filter: warm grey dots, as on the map (never a blue). */
 .dimmed {
-  background: radial-gradient(circle, #9c958a 0 0.9px, transparent 1.1px) 0 0 / 6px 6px, #faf8f5;
+  background: radial-gradient(circle, var(--dim-dot) 0 0.9px, transparent 1.1px) 0 0 / 6px 6px, var(--dim-bg);
 }
 .extreme {
   margin: 4px 0 0;

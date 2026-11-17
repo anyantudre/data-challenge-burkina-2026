@@ -19,7 +19,7 @@
   gap: 4px;
   padding: 0 8px;
   border: 1px solid var(--rule-strong);
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
   font-size: 13px;
   font-weight: 600;
@@ -38,13 +38,7 @@
   cursor: default;
 }
 .icon {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-  stroke-linecap: round;
+  flex: none;
 }
 
 /* Grid while it fits; below the minimum cell widths the list scrolls inside itself. */
@@ -79,7 +73,7 @@
   gap: 4px;
   padding: 4px 4px 0;
   border: 1px solid var(--rule);
-  background: #fff;
+  background: var(--surface);
   color: inherit;
   text-align: center;
   cursor: pointer;
@@ -107,7 +101,7 @@ button.cell:focus-visible {
   max-height: 80px;
 }
 .mini path {
-  stroke: #fff;
+  stroke: var(--surface);
   stroke-width: 0.5;
   vector-effect: non-scaling-stroke;
   transition: fill 320ms ease-out;

@@ -4,6 +4,7 @@
 import { isInternalHref } from "@/lib/agent";
 import type { ReportSpec } from "@/lib/agentTypes";
 import { useT } from "@/lib/i18n";
+import { Icon } from "@/components/shell/icons";
 import s from "./assistant.module.css";
 
 export default function ReportCard({ report }: { report: ReportSpec }) {
@@ -11,10 +12,7 @@ export default function ReportCard({ report }: { report: ReportSpec }) {
   if (!isInternalHref(report.href) || !report.href.startsWith("/rapport?")) return null;
   return (
     <section className={s.report} aria-label={t("rapport.aria", { titre: report.title })}>
-      <svg className={s.reportIcon} viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M6 3h8l4 4v14H6z" />
-        <path d="M14 3v4h4M9 12h6M9 15.5h6M9 19h3" />
-      </svg>
+      <Icon name="report" size="lg" className={s.reportIcon} />
       <div className={s.reportBody}>
         <h3 className={s.reportTitle}>{report.title}</h3>
         <p className={s.reportMeta}>
@@ -24,9 +22,7 @@ export default function ReportCard({ report }: { report: ReportSpec }) {
       <a className={s.reportLink} href={report.href} target="_blank" rel="noopener">
         {t("rapport.ouvrir")}
         <span className="visually-hidden"> {t("rapport.nouvel_onglet")}</span>
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M6 3.5h6.5V10M12.5 3.5L4 12" />
-        </svg>
+        <Icon name="external" size="sm" />
       </a>
     </section>
   );

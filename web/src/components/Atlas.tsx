@@ -10,7 +10,7 @@ import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, type ModelSummary, type Source } from "@/lib/api";
-import { isRiskIndicator, quantileClasses, RISK_LABELS, RISK_THRESHOLDS, riskClasses, riskOfRow, type Classes } from "@/lib/classify";
+import { FORECAST_PALETTE, isRiskIndicator, quantileClasses, RISK_LABELS, RISK_THRESHOLDS, riskClasses, riskOfRow, type Classes } from "@/lib/classify";
 import { fmt, schoolYear, yearLabel } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { closestAtLevel, indicatorAtLevel, isForecastable } from "@/lib/indicators";
@@ -366,9 +366,12 @@ export default function Atlas({
     const rows = riskScale ? (currentValues?.rows ?? []) : [...(forecastValues?.values() ?? [])];
     return riskClasses(rows.filter((r) => r.value != null && !(r.kind === "observed" && r.note)).map((r) => r.value as number));
   }, [riskScale, currentValues, forecastValues]);
+  // Same thresholds, other ramp: the forecast year is drawn in orange-red, observed years in blue.
+  const forecastCls = useMemo(() => (riskCls ? { ...riskCls, palette: FORECAST_PALETTE } : null), [riskCls]);
   const classesFor = useCallback(
-    (y: number | null): Classes | null => (riskScale || (y != null && y === forecastYear) ? riskCls : observedClasses),
-    [riskScale, forecastYear, riskCls, observedClasses],
+    (y: number | null): Classes | null =>
+      y != null && y === forecastYear ? forecastCls : riskScale ? riskCls : observedClasses,
+    [riskScale, forecastYear, riskCls, forecastCls, observedClasses],
   );
   const classes = classesFor(year);
   const showFlagged = params.flagged === "1";

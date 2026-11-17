@@ -15,6 +15,7 @@ import { nfAxis } from "@/lib/series";
 import type { GeoLevel, Indicator, IndicatorValues, Level, SeriesPoint, UnitCard } from "@/lib/types";
 import { rankRanges } from "@/lib/uncertainty";
 import { rankItems, useModelInfo, useProvinceTable } from "@/lib/useProvinceTable";
+import { Icon } from "@/components/shell/icons";
 import { observedRank } from "./ficheRank";
 import f from "./fiche.module.css";
 
@@ -373,8 +374,8 @@ function MiniChart({
       <svg className={f.chart} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
         <defs>
           <pattern id={`h${uid}`} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="5" height="5" fill="#ffffff" />
-            <line x1="0" y1="0" x2="0" y2="5" stroke="#c3c8ce" strokeWidth="1.4" />
+            <rect width="5" height="5" fill="var(--nodata-bg)" />
+            <line x1="0" y1="0" x2="0" y2="5" stroke="var(--nodata-line)" strokeWidth="1.4" />
           </pattern>
         </defs>
         {out}
@@ -694,9 +695,7 @@ export default function Fiche({ pcode }: { pcode: string }) {
     <div className={f.page}>
       <header className={f.toolbar}>
         <Link href={backHref} className={f.back} {...tc.attrs("action.retour_carte")}>
-          <svg viewBox="0 0 24 24" aria-hidden="true" className={f.ico}>
-            <path d="M5 12h14M5 12l6 6M5 12l6-6" />
-          </svg>
+          <Icon name="back" size="sm" className={f.ico} />
           {tc("action.retour_carte")}
         </Link>
         <span className={f.spacer} />
@@ -706,9 +705,7 @@ export default function Fiche({ pcode }: { pcode: string }) {
           </span>
         )}
         <button type="button" className={f.print} onClick={() => window.print()} disabled={!card}>
-          <svg viewBox="0 0 24 24" aria-hidden="true" className={f.ico}>
-            <path d="M17 17h2a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h2M17 9V5a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2v4M7 13h10v8H7z" />
-          </svg>
+          <Icon name="print" size="sm" className={f.ico} />
           Imprimer ou enregistrer en PDF
         </button>
       </header>

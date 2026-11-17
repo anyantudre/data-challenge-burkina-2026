@@ -5,7 +5,7 @@
 .label {
   display: block;
   margin: 0 0 8px;
-  font-family: var(--font-sans-stack);
+  font-family: var(--font-text);
   font-size: 14px;
   font-weight: 600;
   color: var(--ink);
@@ -19,7 +19,7 @@
   padding: 8px 44px 8px 10px;
   border: 1px solid var(--rule-strong);
   border-radius: 0;
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
   font: inherit;
   font-size: 15px;
@@ -60,7 +60,7 @@
   max-height: 352px;
   overflow-y: auto;
   border: 1px solid var(--ink);
-  background: #fff;
+  background: var(--surface);
 }
 .list[hidden] {
   display: none;

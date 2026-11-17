@@ -12,6 +12,7 @@ import { schoolYear } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { miniMap, type MiniMap } from "@/lib/miniMap";
 import type { GeoLevel, Level, ValueRow } from "@/lib/types";
+import { Icon } from "@/components/shell/icons";
 import s from "./yearStrip.module.css";
 
 export interface YearStripProps {
@@ -76,16 +77,7 @@ const MiniSvg = memo(function MiniSvg({
 });
 
 function PlayIcon({ playing }: { playing: boolean }) {
-  // Tabler Icons (MIT): player-play / player-pause, stroke 1.5
-  return (
-    <svg className={s.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      {playing ? (
-        <path d="M6 5h4v14H6zM14 5h4v14h-4z" />
-      ) : (
-        <path d="M7 4v16l13-8z" />
-      )}
-    </svg>
-  );
+  return <Icon name={playing ? "pause" : "play"} size="sm" className={s.icon} />;
 }
 
 export default function YearStrip(p: YearStripProps) {
@@ -242,12 +234,12 @@ export default function YearStrip(p: YearStripProps) {
       <svg className={s.defs} aria-hidden="true" focusable="false">
         <defs>
           <pattern id={hatch} width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="24" height="24" fill="#fff" />
-            <line x1="0" y1="0" x2="0" y2="24" stroke="#c3c8ce" strokeWidth="8" />
+            <rect width="24" height="24" fill="var(--nodata-bg)" />
+            <line x1="0" y1="0" x2="0" y2="24" stroke="var(--nodata-line)" strokeWidth="8" />
           </pattern>
           <pattern id={`${hatch}f`} width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
-            <rect width="24" height="24" fill="#f4f6f8" />
-            <line x1="0" y1="0" x2="0" y2="24" stroke="#5d646c" strokeWidth="7" />
+            <rect width="24" height="24" fill="var(--flag-bg)" />
+            <line x1="0" y1="0" x2="0" y2="24" stroke="var(--flag-line)" strokeWidth="7" />
           </pattern>
         </defs>
       </svg>

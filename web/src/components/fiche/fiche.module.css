@@ -18,7 +18,7 @@
   flex-wrap: wrap;
   gap: 8px 14px;
   padding: 6px 20px;
-  background: #fff;
+  background: var(--surface);
   border-bottom: 1px solid var(--rule);
   font-size: 14px;
 }
@@ -26,14 +26,7 @@
   flex: 1;
 }
 .ico {
-  width: 18px;
-  height: 18px;
   flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 .back {
   display: inline-flex;
@@ -62,7 +55,7 @@
   min-height: 44px;
   border: 1px solid var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   border-radius: 0;
   padding: 0 16px;
   cursor: pointer;
@@ -73,7 +66,7 @@
   border-color: var(--accent-ink);
 }
 .print:disabled {
-  background: #fff;
+  background: var(--surface);
   color: var(--muted);
   border-color: var(--rule);
   cursor: default;
@@ -87,7 +80,7 @@
   min-height: 297mm;
   margin: 24px auto 0;
   padding: 14mm;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--rule-strong);
   color: var(--ink);
   font-size: 12.5px;
@@ -155,13 +148,13 @@
 }
 .locUnit {
   /* medium grey country, the unit in the darkest blue of the ramp (5.9:1 between them) */
-  fill: #c3c8ce;
-  stroke: #fff;
+  fill: var(--surface-3);
+  stroke: var(--surface);
   stroke-width: 0.6;
 }
 .locOn {
-  fill: #1f4466;
-  stroke: #fff;
+  fill: var(--obs-4);
+  stroke: var(--surface);
   stroke-width: 0.8;
 }
 .loc figcaption {
@@ -273,7 +266,7 @@
 .slotWait {
   border-style: dashed;
   border-color: var(--rule-strong);
-  background: repeating-linear-gradient(135deg, #ffffff 0 5px, #eef1f4 5px 6px);
+  background: repeating-linear-gradient(135deg, var(--surface) 0 5px, var(--surface-2) 5px 6px);
 }
 .slotK {
   font-size: 11px;
@@ -400,7 +393,7 @@
   height: 10px;
   vertical-align: -1px;
   border: 1px solid var(--rule-strong);
-  background: repeating-linear-gradient(135deg, #ffffff 0 2px, #c3c8ce 2px 3px);
+  background: repeating-linear-gradient(135deg, var(--nodata-bg) 0 2px, var(--nodata-line) 2px 3px);
 }
 .chart {
   display: block;
@@ -449,11 +442,11 @@
   fill: var(--accent);
 }
 .dot2 {
-  fill: #fff;
+  fill: var(--surface);
   stroke-width: 1.2;
 }
 .dotFc {
-  fill: #fff;
+  fill: var(--surface);
   stroke: var(--accent);
   stroke-width: 1.6;
 }
@@ -477,7 +470,7 @@
   fill: var(--ink);
 }
 .bar {
-  fill: #6f94ba;
+  fill: var(--obs-mid);
 }
 .barLast {
   fill: var(--accent-ink);
@@ -605,7 +598,7 @@
   .page {
     min-height: 0;
     padding: 0;
-    background: #fff;
+    background: var(--surface);
   }
   .toolbar {
     display: none;

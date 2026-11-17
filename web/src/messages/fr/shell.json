@@ -66,5 +66,8 @@
   "nav.menu": "Menu",
   "tete.titre": "Méthode et langue",
   "bandeau.titre": "Avertissement sur la traduction",
-  "bandeau.mt": "Traduction automatique, non relue. Certains textes restent en français."
+  "bandeau.mt": "Traduction automatique, non relue. Certains textes restent en français.",
+  "theme.titre": "Thème",
+  "theme.clair": "Clair",
+  "theme.sombre": "Sombre"
 }

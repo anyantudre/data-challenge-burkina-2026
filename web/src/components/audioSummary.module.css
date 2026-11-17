@@ -10,7 +10,7 @@
   gap: 8px;
 }
 .title {
-  font-family: var(--font-sans-stack);
+  font-family: var(--font-text);
   font-size: 14px;
   font-weight: 600;
 }
@@ -62,11 +62,6 @@
 }
 .play:hover {
   background: var(--tint);
-}
-.play svg {
-  width: 18px;
-  height: 18px;
-  fill: currentColor;
 }
 .seek {
   flex: 1;

@@ -8,6 +8,8 @@
   margin-bottom: 10px;
 }
 .title {
+  font-family: var(--font-display);
+  font-weight: 500;
   font-size: 20px;
   line-height: 1.2;
 }
@@ -228,7 +230,7 @@
 /* Flagged values listed after the ranking, without a rank. */
 .groupTitle {
   margin: 16px 0 4px;
-  font-family: var(--font-sans-stack);
+  font-family: var(--font-text);
   font-size: 14px;
   font-weight: 600;
   color: var(--ink-2);

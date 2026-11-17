@@ -18,7 +18,7 @@
   flex-wrap: wrap;
   gap: 8px 14px;
   padding: 6px 20px;
-  background: #fff;
+  background: var(--surface);
   border-bottom: 1px solid var(--rule);
   font-size: 14px;
 }
@@ -26,14 +26,7 @@
   flex: 1;
 }
 .ico {
-  width: 18px;
-  height: 18px;
   flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 .back {
   display: inline-flex;
@@ -64,7 +57,7 @@
   border: 1px solid var(--accent);
   border-radius: 0;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
   cursor: pointer;
 }
@@ -73,7 +66,7 @@
   border-color: var(--accent-ink);
 }
 .print:disabled {
-  background: #fff;
+  background: var(--surface);
   color: var(--muted);
   border-color: var(--rule);
   cursor: default;
@@ -86,7 +79,7 @@
   min-height: 297mm;
   margin: 24px auto 0;
   padding: 14mm;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--rule);
 }
 .head {
@@ -94,6 +87,8 @@
   border-bottom: 2px solid var(--ink);
 }
 .title {
+  font-family: var(--font-display);
+  font-weight: 500;
   font-size: 26px;
   line-height: 1.15;
   letter-spacing: -0.01em;
@@ -146,7 +141,7 @@
   border: 1px solid var(--rule);
 }
 .unitName {
-  font-family: var(--font-serif-stack);
+  font-family: var(--font-text);
   font-size: 16px;
   font-weight: 600;
 }
@@ -326,7 +321,7 @@
   .page {
     min-height: 0;
     padding: 0;
-    background: #fff;
+    background: var(--surface);
   }
   .toolbar {
     display: none;

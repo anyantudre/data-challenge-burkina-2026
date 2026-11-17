@@ -6,6 +6,7 @@
 // words, and the « Traduire en mooré » button.
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
+import { Icon } from "@/components/shell/icons";
 import AudioSummary from "@/components/AudioSummary";
 import { describeUi, isInternalHref, isThinAnswer, parseBlocks, publicCitations, type ClientErrorCode, type Inline, type TurnState } from "@/lib/agent";
 import { useT, translate as translateI18n } from "@/lib/i18n";
@@ -177,9 +178,7 @@ export function AnswerView({
 
       {changed.length > 0 && (
         <div className={s.uiLine}>
-          <svg className={s.uiIcon} viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M2 4l4-1.5 4 1.5 4-1.5v9.5L10 13.5 6 12 2 13.5zM6 2.5V12M10 4v9.5" />
-          </svg>
+          <Icon name="carte" size="sm" className={s.uiIcon} />
           <span>
             {t("ui.prefixe")}&nbsp;:{" "}
             {changed

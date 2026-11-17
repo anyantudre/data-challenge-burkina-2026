@@ -65,8 +65,11 @@ export interface ChoroplethMapProps {
 
 type UnitFeature = Feature<Geometry, UnitProperties>;
 
-const INK = "#16191d";
-const INK_2 = "#3b4148";
+// Colours are tokens of globals.css (palette P3), so the map follows the theme.
+const INK = "var(--map-select)";
+const INK_2 = "var(--ink-2)";
+const GROUND = "var(--map-bg)";
+const OUTLINE = "var(--map-stroke)";
 
 /** Parent boundaries drawn over a level: regions over provinces, provinces over communes. */
 const PARENT: Partial<Record<Level, { level: Level; weight: number }>> = {
@@ -152,7 +155,8 @@ let labelCtx: CanvasRenderingContext2D | null | undefined;
 function labelWidth(text: string, sel: boolean): number {
   if (labelCtx === undefined) labelCtx = typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : null;
   if (labelCtx) {
-    labelCtx.font = `${sel ? 700 : 600} ${sel ? 14 : 13}px "Source Sans 3", Arial, sans-serif`;
+    const family = getComputedStyle(document.documentElement).getPropertyValue("--font-text") || "Arial, sans-serif";
+    labelCtx.font = `${sel ? 700 : 600} ${sel ? 14 : 13}px ${family}`;
     return labelCtx.measureText(text).width + 10;
   }
   return text.length * 7.5 + 10;
@@ -169,8 +173,8 @@ function esc(v: string): string {
 const DIMMED_ID = "dimmed-dots";
 const DIMMED_FILL = `url(#${DIMMED_ID})`;
 const PATTERNS: { id: string; stroke: string; bg: string; angle: number; cross?: boolean }[] = [
-  { id: "nodata-hatch", stroke: "#c3c8ce", bg: "#ffffff", angle: 45 },
-  { id: "flagged-hatch", stroke: "#5d646c", bg: "#f4f6f8", angle: 45, cross: true },
+  { id: "nodata-hatch", stroke: "var(--nodata-line)", bg: "var(--nodata-bg)", angle: 45 },
+  { id: "flagged-hatch", stroke: "var(--flag-line)", bg: "var(--flag-bg)", angle: 45, cross: true },
 ];
 
 function ensurePatterns(map: L.Map) {
@@ -220,12 +224,12 @@ function ensurePatterns(map: L.Map) {
     const bg = document.createElementNS(ns, "rect");
     bg.setAttribute("width", "6");
     bg.setAttribute("height", "6");
-    bg.setAttribute("fill", "#faf8f5");
+    bg.setAttribute("fill", "var(--dim-bg)");
     const dot = document.createElementNS(ns, "circle");
     dot.setAttribute("cx", "3");
     dot.setAttribute("cy", "3");
     dot.setAttribute("r", "0.9");
-    dot.setAttribute("fill", "#9c958a");
+    dot.setAttribute("fill", "var(--dim-dot)");
     pattern.append(bg, dot);
     defs.appendChild(pattern);
   }
@@ -238,7 +242,7 @@ function ensurePatterns(map: L.Map) {
     pattern.setAttribute("width", "8");
     pattern.setAttribute("height", "8");
     pattern.setAttribute("patternTransform", "rotate(-45)");
-    for (const [x, stroke, w] of [["0", INK, "1.4"], ["2", "#ffffff", "1"]] as const) {
+    for (const [x, stroke, w] of [["0", INK, "1.4"], ["2", GROUND, "1"]] as const) {
       const line = document.createElementNS(ns, "line");
       line.setAttribute("x1", x);
       line.setAttribute("y1", "0");
@@ -344,7 +348,7 @@ function Layer(props: ChoroplethMapProps) {
     const p = live.current.props;
     const row = p.valueByPcode.get(pcode);
     const thin = p.level === "commune" ? 0.4 : 0.7;
-    if (p.pending) return { fillColor: PENDING_FILL, fillOpacity: 1, color: "#ffffff", weight: thin, opacity: 1, dashArray: undefined };
+    if (p.pending) return { fillColor: PENDING_FILL, fillOpacity: 1, color: OUTLINE, weight: thin, opacity: 1, dashArray: undefined };
     const fill = colorFor(row?.value, p.classes);
     const flagged = !p.showFlagged && row?.kind === "observed" && !!row.note && fill != null;
     const uneval = !!p.unevaluable?.has(pcode);
@@ -353,7 +357,7 @@ function Layer(props: ChoroplethMapProps) {
     return {
       fillColor,
       fillOpacity: 1,
-      color: uneval ? INK : fill && !flagged && !dim ? "#ffffff" : "#c3c8ce",
+      color: uneval ? INK : OUTLINE,
       weight: uneval ? 1.2 : thin,
       dashArray: uneval ? "1 3" : undefined,
       opacity: 1,
@@ -928,13 +932,13 @@ function Layer(props: ChoroplethMapProps) {
       <Pane name="highlight" style={{ zIndex: 420, pointerEvents: "none" }}>
         {hlData && (
           <>
-            <Overlay key={`hl-halo:${hlKey}`} data={hlData} style={{ color: "#ffffff", weight: 4.5, fill: false }} />
+            <Overlay key={`hl-halo:${hlKey}`} data={hlData} style={{ color: GROUND, weight: 4.5, fill: false }} />
             <Overlay key={`hl:${hlKey}`} data={hlData} style={{ color: INK, weight: 2.5, fill: false }} />
           </>
         )}
         {selFeature && (
           <>
-            <Overlay key={`sel-halo:${selected}`} data={selFeature} style={{ color: "#ffffff", weight: 5, fill: false }} />
+            <Overlay key={`sel-halo:${selected}`} data={selFeature} style={{ color: GROUND, weight: 5, fill: false }} />
             <Overlay key={`sel:${selected}`} data={selFeature} style={{ color: INK, weight: 2.4, fill: false }} />
           </>
         )}

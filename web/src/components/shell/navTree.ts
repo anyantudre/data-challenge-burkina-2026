@@ -4,7 +4,23 @@
 import type { Onglet, Outil } from "@/lib/agentTypes";
 
 export type SectionId = "atlas" | "decider" | "assistant" | "fiches" | "methode";
-export type IconName = SectionId | "menu" | "plus" | "carte" | "langue";
+/** Icon of every entry (components/shell/icons.tsx): sections, their entries, the mobile bar. */
+export type IconName =
+  | SectionId
+  | "menu"
+  | "plus"
+  | "carte"
+  | "langue"
+  | "decider.filtre"
+  | "decider.comparer"
+  | "decider.matrice"
+  | "decider.simuler"
+  | "fiches.provinces"
+  | "fiches.regions"
+  | "methode.modele"
+  | "methode.sources"
+  | "methode.limites"
+  | "methode.ia";
 
 /**
  * Where an entry leads. `params` are merged into the current query when the entry is followed
@@ -20,6 +36,7 @@ export interface NavTarget {
 export interface NavLeaf {
   id: string;
   labelKey: string;
+  icon: IconName;
   target: NavTarget;
   /** Marked "coupable" in the plan: shown only when the page says the tool exists. */
   optional?: boolean;
@@ -53,20 +70,23 @@ export const NAV_TREE: readonly NavSection[] = [
     icon: "decider",
     target: { path: "/", bus: { outil: "filtre" } },
     children: [
-      { id: "decider.filtre", labelKey: "nav.decider.filtre", target: { path: "/", bus: { outil: "filtre" } } },
+      { id: "decider.filtre", labelKey: "nav.decider.filtre", icon: "decider.filtre", target: { path: "/", bus: { outil: "filtre" } } },
       {
         id: "decider.comparer",
         labelKey: "nav.decider.comparer",
+        icon: "decider.comparer",
         target: { path: "/", bus: { outil: "comparer", onglet: "selection" } },
       },
       {
         id: "decider.matrice",
         labelKey: "nav.decider.matrice",
+        icon: "decider.matrice",
         target: { path: "/", bus: { outil: "matrice", onglet: "selection" } },
       },
       {
         id: "decider.simuler",
         labelKey: "nav.decider.simuler",
+        icon: "decider.simuler",
         target: { path: "/", bus: { outil: "simuler" } },
         optional: true,
       },
@@ -85,8 +105,8 @@ export const NAV_TREE: readonly NavSection[] = [
     icon: "fiches",
     target: { path: "/fiches" },
     children: [
-      { id: "fiches.provinces", labelKey: "nav.fiches.provinces", target: { path: "/fiches", hash: "provinces" } },
-      { id: "fiches.regions", labelKey: "nav.fiches.regions", target: { path: "/fiches", hash: "regions" } },
+      { id: "fiches.provinces", labelKey: "nav.fiches.provinces", icon: "fiches.provinces", target: { path: "/fiches", hash: "provinces" } },
+      { id: "fiches.regions", labelKey: "nav.fiches.regions", icon: "fiches.regions", target: { path: "/fiches", hash: "regions" } },
     ],
   },
   {
@@ -95,14 +115,15 @@ export const NAV_TREE: readonly NavSection[] = [
     icon: "methode",
     target: { path: "/methode" },
     children: [
-      { id: "methode.modele", labelKey: "nav.methode.modele", target: { path: "/methode", hash: "modele-fiabilite" } },
+      { id: "methode.modele", labelKey: "nav.methode.modele", icon: "methode.modele", target: { path: "/methode", hash: "modele-fiabilite" } },
       {
         id: "methode.sources",
         labelKey: "nav.methode.sources",
+        icon: "methode.sources",
         target: { path: "/methode", hash: "sources-licences" },
       },
-      { id: "methode.limites", labelKey: "nav.methode.limites", target: { path: "/methode", hash: "limites" } },
-      { id: "methode.ia", labelKey: "nav.methode.ia", target: { path: "/methode", hash: "usage-ia" } },
+      { id: "methode.limites", labelKey: "nav.methode.limites", icon: "methode.limites", target: { path: "/methode", hash: "limites" } },
+      { id: "methode.ia", labelKey: "nav.methode.ia", icon: "methode.ia", target: { path: "/methode", hash: "usage-ia" } },
     ],
   },
 ];

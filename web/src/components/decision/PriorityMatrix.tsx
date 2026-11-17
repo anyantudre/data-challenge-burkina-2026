@@ -28,12 +28,12 @@ const QUADRANTS: Quadrant[] = ["urgence", "poche", "masse", "veille"];
 const QUADRANT_KEY: Record<Quadrant, string> = { urgence: "urgence", poche: "poche", masse: "masse", veille: "veille" };
 const nf0 = numberFormat({ maximumFractionDigits: 0 });
 const nfAxis = numberFormat({ notation: "compact", maximumFractionDigits: 1 });
-const MUTED = "#5d646c";
-const RULE = "#d6d9dd";
-const RULE_STRONG = "#9aa1a8";
-const INK = "#16191d";
+const MUTED = "var(--muted)";
+const RULE = "var(--rule)";
+const RULE_STRONG = "var(--rule-strong)";
+const INK = "var(--ink)";
 /* Same value as --tint-accent (SVG fills of Recharts take a colour, not a CSS variable). */
-const TINT_ACCENT = "#eaf0f6";
+const TINT_ACCENT = "var(--tint-accent)";
 
 export interface PriorityMatrixProps {
   bus?: MapBus;
@@ -98,7 +98,7 @@ export default function PriorityMatrix({ bus = mapBus, hideTitle }: PriorityMatr
           cx={props.cx}
           cy={props.cy}
           r={on ? 7 : 5}
-          fill={fill ? PALETTE[3] : "#fff"}
+          fill={fill ? PALETTE[3] : "var(--surface)"}
           stroke={on ? INK : PALETTE[4]}
           strokeWidth={on ? 2.5 : 1.5}
           style={{ cursor: "pointer" }}
