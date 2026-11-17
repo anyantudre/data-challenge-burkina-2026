@@ -80,6 +80,12 @@ export default function AtlasDashboard() {
     return new Map(Object.values(out).map((r) => [r.pcode, { lo: r.p10, hi: r.p90 }]));
   }, [table, model]);
 
+  // A shared link that names a unit (unit= without onglet=) opens on the Unité tab.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("unit") && !q.get("onglet")) mapBus.apply({ type: "set_onglet", onglet: "unite" });
+  }, []);
+
   // A decision tool chosen from the navigation opens the Sélection tab.
   const lastOutil = useRef(map.outil);
   useEffect(() => {
