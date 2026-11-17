@@ -742,7 +742,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
+  gap: 8px;
 }
 .mode {
   order: 1;
@@ -770,8 +770,8 @@
 }
 .viewSettings div:has(> [id="indicator"]) {
   order: 2;
-  flex: 0 1 214px;
-  min-width: 150px;
+  flex: 0 1 180px;
+  min-width: 140px;
 }
 .viewSettings [id="indicator"],
 .levelSelect {
@@ -803,14 +803,14 @@
 .levelWrap {
   position: relative;
   order: 4;
-  flex: 0 1 168px;
-  min-width: 140px;
+  flex: 0 1 158px;
+  min-width: 150px;
 }
 .levelWrap::after {
   content: "";
   position: absolute;
   top: 50%;
-  right: 16px;
+  right: 14px;
   width: 7px;
   height: 7px;
   margin-top: -6px;
@@ -822,7 +822,7 @@
 .levelSelect {
   display: block;
   width: 100%;
-  padding: 0 40px 0 12px;
+  padding: 0 32px 0 12px;
   border: 1px solid var(--rule-strong);
   background: var(--surface);
   color: var(--ink);
