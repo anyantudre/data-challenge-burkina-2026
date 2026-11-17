@@ -70,9 +70,48 @@ def test_units_of_a_list_are_highlighted_when_the_model_forgets(client):
     use_chain(chain)
     _, evs = chat(client, "Top 2")
     _check_order(evs)
-    ui = [e for e in evs if e["event"] == "ui"]
-    assert ui[0]["action"]["pcodes"] == ["BF9101", "BF9302"]
-    assert ui[0]["action"]["label"] == "Classement de l'assistant"
+    ui = [e["action"] for e in evs if e["event"] == "ui"]
+    hl = [a for a in ui if a["type"] == "highlight"]
+    assert hl[0]["pcodes"] == ["BF9101", "BF9302"]
+    assert hl[0]["label"] == "Classement de l'assistant"
+    # the map is first put on the indicator and the year of the ranking
+    assert ui[0]["type"] == "set_view" and ui[0]["ind"] == "abandon_primaire" and ui[0]["year"]
+
+
+def test_map_follows_the_year_of_the_figures_before_a_highlight(client):
+    chain = FakeChain([{"tools": [("forecast", {"pcodes": [], "level": "province"})]},
+                       {"tools": [("ui_highlight", {"pcodes": ["BF9101"], "label": "En tête"})]},
+                       {"text": "Nabri est en tête."}])
+    use_chain(chain)
+    _, evs = chat(client, "Quelle province est en tête ?",
+                  context={"ind": "abandon_primaire_filles", "level": "province"})
+    _check_order(evs)
+    ui = [e["action"] for e in evs if e["event"] == "ui"]
+    assert [a["type"] for a in ui] == ["set_view", "highlight"]
+    assert ui[0]["ind"] == "abandon_primaire" and ui[0]["level"] == "province" and ui[0]["year"]
+
+
+def test_no_view_change_when_the_map_already_shows_the_figures(client):
+    from api.agent.tools_data import forecast_year
+
+    fy = forecast_year("abandon_primaire")
+    chain = FakeChain([{"tools": [("forecast", {"pcodes": [], "level": "province"})]},
+                       {"tools": [("ui_highlight", {"pcodes": ["BF9101"], "label": "En tête"})]},
+                       {"text": "Nabri est en tête."}])
+    use_chain(chain)
+    _, evs = chat(client, "Quelle province est en tête ?",
+                  context={"ind": "abandon_primaire", "level": "province", "year": fy})
+    ui = [e["action"]["type"] for e in evs if e["event"] == "ui"]
+    assert ui == ["highlight"]
+
+
+def test_reliability_question_gets_the_guided_answer_even_with_a_model(client):
+    chain = FakeChain([{"text": "ne doit pas servir"}])
+    use_chain(chain)
+    _, evs = chat(client, "Quelle est la fiabilité de la prévision 2024/25 ?")
+    _check_order(evs)
+    assert evs[0]["mode"] == "guide" and not chain.calls
+    assert not [e for e in evs if e["event"] == "error"]
 
 
 def test_sse_is_never_gzipped(client):

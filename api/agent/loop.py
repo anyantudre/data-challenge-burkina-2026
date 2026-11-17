@@ -60,6 +60,7 @@ class ToolRun:
     result: dict  # what the model reads
     full: dict = field(default_factory=dict)  # complete output, for the number check
     sources: list[str] = field(default_factory=list)
+    args: dict = field(default_factory=dict)  # validated arguments
 
 
 def _summary(name: str, out: dict) -> str:
@@ -126,7 +127,30 @@ def run_tool(name: str, raw: Any, call_id: str) -> ToolRun:
             ok, result, summary = False, {"ok": False, "erreur": "erreur interne de l'outil"}, "Erreur interne"
     end = S.EvToolEnd(id=call_id, name=name, ok=ok, duration_ms=int((time.perf_counter() - t0) * 1000),
                       summary_fr=(summary or "")[:200] or None)
-    return ToolRun(name=name, ok=ok, events=[start, *events, end], result=result, full=full, sources=sources)
+    return ToolRun(name=name, ok=ok, events=[start, *events, end], result=result, full=full, sources=sources,
+                   args=shown)
+
+
+def data_view(run: ToolRun) -> dict | None:
+    """Indicator, level and year of the figures a data tool returned: the view the map must show
+    before the units of the answer are highlighted (same rule as the guided answers)."""
+    if not run.ok:
+        return None
+    if run.name == "rank_units":
+        ind = (run.full.get("indicateur") or {}).get("id")
+        return {"ind": ind, "level": run.full.get("niveau"), "year": run.full.get("annee")} if ind else None
+    if run.name == "forecast":
+        return {"ind": run.full.get("indicateur"), "level": run.full.get("niveau"), "year": run.full.get("annee")}
+    if run.name == "screen_units":
+        filtre = run.args.get("filtre") or {}
+        crit = filtre.get("criteres") or []
+        if filtre.get("preset") or any(c.get("annee") for c in crit):
+            from api.agent.tools_data import forecast_year
+
+            return {"ind": "abandon_primaire", "level": "province", "year": forecast_year("abandon_primaire")}
+        if crit:  # observed criteria: the latest observed year of the first indicator
+            return {"ind": crit[0]["indicateur"], "level": "province"}
+    return None
 
 
 def tool_message(result: dict) -> str:
@@ -168,6 +192,9 @@ class Turn:
         self.calls = 0
         self.ui = False  # a map action was emitted
         self.listed: tuple[list[str], str] | None = None  # units of the last list tool
+        self.view: dict | None = None  # view of the figures of the last data tool
+        # View the map shows now: the context, then every ui_set_view of the turn.
+        self.shown: dict = {"ind": ctx.ind, "level": ctx.level, "year": ctx.year}
 
     def add(self, run: ToolRun) -> None:
         self.calls += 1
@@ -179,6 +206,14 @@ class Turn:
             self.listed = ([u["pcode"] for u in run.full["unites"]], "Classement de l'assistant")
         if not run.ok:
             return
+        if (v := data_view(run)) is not None:
+            self.view = v
+        if run.name == "ui_set_view":
+            # An indicator or a level alone sends the map back to the latest observed year.
+            new = {k: v for k, v in run.args.items() if k in ("ind", "level", "year")}
+            if "year" not in new and ("ind" in new or "level" in new):
+                new["year"] = None
+            self.shown.update(new)
         if run.name == "screen_units" and "n_retenues" in run.full:
             self.screen = (run.full["n_retenues"], run.full.get("n_non_evaluables", 0),
                            run.full.get("lecture", ""))
@@ -197,6 +232,20 @@ class Turn:
         labels = {k: clean(v["label"]) or k for k, v in indicators().items()} if any(
             s.startswith("fct_indicator:") for s in self.sources) else {}
         return S.EvCitations(citations=citations(self.sources, self.docs, labels, self.flagged))
+
+
+def view_runs(turn: Turn) -> list[ToolRun]:
+    """Before a highlight: put the map on the indicator and year of the figures quoted, when the
+    model did not. Returns the ui_set_view run (already added to the turn), or nothing."""
+    v = turn.view
+    if not v:
+        return []
+    want = {k: x for k, x in v.items() if x is not None}
+    if all(turn.shown.get(k) == x for k, x in want.items()) and ("year" in want or turn.shown.get("year") is None):
+        return []
+    run = run_tool("ui_set_view", want, "auto_view")
+    turn.add(run)
+    return [run]
 
 
 def check(text: str, turn: Turn) -> list[str]:
@@ -263,6 +312,10 @@ async def run_llm(req: S.ChatRequest, chain: LLMChain) -> AsyncIterator[BaseMode
                     raw = json.loads(call["function"].get("arguments") or "{}")
                 except json.JSONDecodeError:
                     raw = None
+                if name == "ui_highlight":
+                    for vr in view_runs(turn):
+                        for ev in vr.events:
+                            yield ev
                 run = run_tool(name, raw, cid)
                 for ev in run.events:
                     yield ev
@@ -300,6 +353,9 @@ async def run_llm(req: S.ChatRequest, chain: LLMChain) -> AsyncIterator[BaseMode
         bad = check(text, turn)
     if not turn.ui and turn.listed:  # the units of the answer are shown on the map, always
         pcodes, label = turn.listed
+        for vr in view_runs(turn):
+            for ev in vr.events:
+                yield ev
         run = run_tool("ui_highlight", {"pcodes": pcodes[: S.LIMITS["sel"]], "label": label}, "auto_highlight")
         for ev in run.events:
             yield ev
@@ -322,6 +378,11 @@ async def run_chat(req: S.ChatRequest, chain: LLMChain) -> AsyncIterator[BaseMod
         async for ev in guided.answer(req):
             yield ev
         yield _error(code, None if code == "no_key" else seconds_to_tomorrow())
+        yield S.EvDone(reason="end")
+        return
+    if guided.is_reliability(req):  # fixed answer from the model quality, never past the delay
+        async for ev in guided.answer(req):
+            yield ev
         yield S.EvDone(reason="end")
         return
     started = False  # meta sent

@@ -452,6 +452,18 @@ def intent_view(run: Runner, q: str) -> str:
     return f"Carte au niveau {LEVEL_FR[level]}{NB}: {label}{when}."
 
 
+def is_reliability(req: S.ChatRequest) -> bool:
+    """A question on the reliability of the forecast, about no unit: the guided answer reads every
+    figure from the model quality output, so it is used even when a language model is available."""
+    q = fold(req.messages[-1].content)
+    if not (RELIABILITY_RE.search(q) and re.search(r"\b(prevision|modele|prevu)\b", q)):
+        return False
+    try:
+        return not detect_units(q, units(), req.messages[-1].content)
+    except Exception:  # noqa: BLE001 - routing falls back to the normal path
+        return False
+
+
 async def answer(req: S.ChatRequest) -> AsyncIterator[BaseModel]:
     """Events of a guided answer: meta (mode guide), tools, text, citations, check. No `done`."""
     from api.agent.guard import unverified
