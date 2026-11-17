@@ -262,5 +262,24 @@
   "resume.observe": "{niveau} à 20\u00a0% et plus en {annee}\u00a0: {k} sur {n}\u00a0; médiane {mediane}",
   "resume.prevision": "{niveau} en risque très élevé prévu en {annee}\u00a0: {k} sur {n}\u00a0; médiane {mediane}",
   "titre_court": "Atlas du décrochage scolaire",
-  "carte.groupe": "Carte, {n} {niveau}"
+  "carte.groupe": "Carte, {n} {niveau}",
+
+  "carte.est": "E",
+  "carte.ouest": "O",
+  "carte.nord": "N",
+  "carte.sud": "S",
+  "carte.echelle": "Échelle\u00a0: {km}\u00a0km",
+  "carte.recadrer": "Recadrer la carte",
+  "legende.observe": "Observé",
+  "legende.prevu": "Prévu",
+  "legende.classes": "Classes",
+  "legende.motifs": "Motifs",
+  "legende.vue_observee": "observé {annee}",
+  "legende.vue_prevue": "prévu {annee}",
+  "legende.top_touchees": "Les plus touchées",
+  "legende.top_prevision": "Prévision la plus haute",
+  "legende.top_neutre": "Valeurs les plus élevées",
+  "frise.precedente": "Année précédente",
+  "frise.suivante": "Année suivante",
+  "legende.titre_prevu": "Taux d'abandon prévu"
 }
