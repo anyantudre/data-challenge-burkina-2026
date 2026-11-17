@@ -424,12 +424,13 @@
   height: auto !important;
   min-height: clamp(320px, 52vh, 620px);
 }
-/* Selection chips over the map (top left): highlighted units, comparison basket. */
+/* Selection chips over the map (top, right of the legend laid over the map): highlighted units,
+   comparison basket. */
 .chips {
   position: absolute;
   z-index: 600;
   top: 10px;
-  left: 10px;
+  left: 260px;
   right: 64px;
   display: flex;
   flex-wrap: wrap;
@@ -471,13 +472,14 @@
   color: var(--ink);
   background: var(--tint);
 }
-/* Legend over the map, bottom left (stays visible when the side columns fold): classes and
-   patterns only, the notes fold in a details element. */
+/* Legend over the map, top left, where the country leaves the most room (its north west edge
+   runs along a diagonal): stays visible when the side columns fold; classes and patterns only, the
+   notes fold in a details element. The map keeps the country clear of it (data-map-avoid). */
 .legendOverlay {
   position: absolute;
   z-index: 550;
   left: 10px;
-  bottom: 10px;
+  top: 10px;
   width: min(240px, calc(100% - 80px));
   max-height: calc(100% - 70px);
   overflow-y: auto;
@@ -502,6 +504,7 @@
     column-gap: 16px;
   }
   .chips {
+    left: 10px;
     right: 60px;
   }
 }
@@ -593,6 +596,7 @@
     background: #fff;
   }
   .chips {
+    left: 10px;
     right: 10px;
   }
   /* the ranking follows the map on narrow screens */
