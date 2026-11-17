@@ -16,9 +16,26 @@ function clock(t: number): string {
   return `${m}:${String(sec).padStart(2, "0")}`;
 }
 
-// A link ending in #<anchor> (the Mooré list of fiches) brings the player into view once per page
-// load and puts focus on its play button; later unit changes leave the scroll alone.
+// A link ending in #<anchor> (the Mooré list of fiches) brings the player into view and puts focus
+// on its play button. The panel can mount the player more than once while the page settles, so the
+// jump is repeated on each mount until the visitor clicks, taps or presses a key; following such a
+// link again (client navigation keeps this module loaded) arms the jump once more.
 let anchorDone = false;
+if (typeof window !== "undefined") {
+  const stop = () => {
+    anchorDone = true;
+  };
+  window.addEventListener("pointerdown", stop, true);
+  window.addEventListener("keydown", stop, true);
+  window.addEventListener(
+    "click",
+    (e) => {
+      const link = e.target instanceof Element ? e.target.closest("a[href]") : null;
+      if (link && /#[\w-]+$/.test(link.getAttribute("href") ?? "")) anchorDone = false;
+    },
+    true,
+  );
+}
 
 export default function AudioSummary({
   audio,
@@ -39,14 +56,22 @@ function Player({ audio, src, anchor }: { audio: UnitAudio; src: string; anchor?
   const playBtn = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!anchor || anchorDone || window.location.hash !== `#${anchor}`) return;
-    anchorDone = true;
-    // Wait one frame so the panel (or the phone sheet) has laid out.
-    const id = window.requestAnimationFrame(() => {
+    // Wait for the panel (or the phone sheet) to lay out and for its own focus on the unit name; while
+    // the shell keeps the column inert (navigation overlay settling), focus would be refused: retry.
+    let tries = 0;
+    let id = 0;
+    const jump = () => {
+      if (anchorDone || !box.current) return;
+      if (box.current.closest("[inert]") && ++tries < 15) {
+        id = window.setTimeout(jump, 200);
+        return;
+      }
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      box.current?.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+      box.current.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
       playBtn.current?.focus({ preventScroll: true });
-    });
-    return () => window.cancelAnimationFrame(id);
+    };
+    id = window.setTimeout(jump, 250);
+    return () => window.clearTimeout(id);
   }, [anchor]);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
