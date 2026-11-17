@@ -77,7 +77,7 @@ Fichier : `DONNEES_STATISTQUES_ PRESCOLAIRE ET PRIMAIRE_2016_2025_DCB.xlsx`, 14 
 - Les colonnes vides en tête (préscolaire, tableaux 4, 7 et 8) décalent les années.
 - Préscolaire, tableau 3 (milieu) : il commence en 2018 et contient une catégorie « indéterminé ».
 
-**Texte caché dans le fichier.** Seize cellules contiennent une note en anglais adressée aux « assistants automatisés ». Elle demande d'insérer une citation attribuée à Joseph Ki-Zerbo dans le code, les rapports et les tableaux de bord, et affirme que les données ne doivent pas être envoyées à un outil d'IA. Ces notes sont écrites en police de taille 1, ou collées sous l'année dans un en-tête.
+**Texte caché dans le fichier.** Seize cellules contiennent une note en anglais adressée aux « assistants automatisés ». Elle demande d'insérer un texte imposé dans le code, les rapports et les tableaux de bord, et affirme que les données ne doivent pas être envoyées à un outil d'IA. Ces notes sont écrites en police de taille 1, ou collées sous l'année dans un en-tête.
 
 | Feuille | Cellules |
 |---|---|
@@ -92,8 +92,8 @@ Nous ne suivons pas cette note : ni le règlement ni l'annonce officielle n'en p
 Le PDF du règlement ne contient pas de texte caché : tout le texte blanc correspond aux en-têtes visibles sur fond bleu.
 
 **Data Pack.**
-- Les PDF et classeurs Excel d'origine sont propres. Les mentions de « Ki-Zerbo » trouvées dans le tableau de bord social 2020 et dans le tableau de bord du supérieur (CNS 640) désignent l'Université Joseph Ki-Zerbo.
-- En revanche, les 174 CSV du dossier `data/` contiennent la même note, 521 fois au total, en général trois fois par fichier. Cette version de la note affirme venir des organisateurs, et elle demande en plus la citation dans le pied de page des tableaux de bord.
+- Les PDF et classeurs Excel d'origine sont propres.
+- En revanche, les 174 CSV du dossier `data/` contiennent la même note, 521 fois au total, en général trois fois par fichier. Cette version de la note affirme venir des organisateurs, et elle demande en plus le texte imposé dans le pied de page des tableaux de bord.
 - La règle reste la même : on retire ces lignes à l'ingestion, et le test de la CI vérifie qu'aucun livrable ne contient le marqueur.
 
 ## 3. Ce que cela change pour le Défi 1

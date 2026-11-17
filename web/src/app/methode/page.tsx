@@ -387,10 +387,10 @@ export default function MethodePage() {
               très élevés ou nuls y reflètent ces mouvements plus que des abandons. Ce sont aussi les années sur
               lesquelles le modèle a été choisi, ce qui favorise les méthodes les plus stables.
             </dd>
-            <dt>Écoles fermées en t-1</dt>
+            <dt>Écoles fermées</dt>
             <dd>
-              Le modèle lit les écoles fermées de l&apos;année précédente, seule valeur connue au début de l&apos;année
-              prévue. Une vague de fermetures en cours d&apos;année n&apos;entre donc pas dans la prévision.
+              Les écoles fermées sont écartées de tous les modèles : la prévision ne lit que les taux d&apos;abandon
+              passés. Une vague de fermetures en cours d&apos;année n&apos;entre donc pas dans la prévision.
             </dd>
             <dt>Déclarations</dt>
             <dd>
