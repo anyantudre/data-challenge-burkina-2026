@@ -33,6 +33,25 @@ describe("volume", () => {
     expect(r2.volume).toBeCloseTo(0.1 * 3000 * (4000 / 90000));
   });
 
+  it("treats an enrolment more than a year older than the latest observed year as absent", () => {
+    // Like Yagha: enrolment of 2020/21 only, forecast 2024/25 (latest observed 2023/24).
+    const old: ScreenTable = {
+      ...t,
+      BF0005: {
+        abandon_primaire: { "2023": { v: 30 }, "2024": { v: 37.5, kind: "forecast" } },
+        effectif_primaire: { "2019": { v: 5935 }, "2020": { v: 2373 } },
+        pop_5_14: { "2024": { v: 54124 } },
+      },
+    };
+    const r = expectedDropouts(old, 2024).find((x) => x.pcode === "BF0005")!;
+    expect(r).toMatchObject({ base: "pop_5_14", estime: true, effectifAncien: 2020, baseValue: 54124 });
+    expect(r.ratio).toBeCloseTo(4000 / 90000); // the old enrolment does not enter the ratio either
+    expect(r.volume).toBeCloseTo(0.375 * 54124 * (4000 / 90000));
+    // An enrolment of 2022/23 (one year before 2023/24) is still a base.
+    const r1 = expectedDropouts({ BF0001: { ...t.BF0001, effectif_primaire: { "2022": { v: 5000 } } } }, 2024)[0];
+    expect(r1).toMatchObject({ base: "effectif", baseYear: 2022, estime: false });
+  });
+
   it("leaves out provinces without forecast", () => {
     expect(expectedDropouts(t, 2024).map((r) => r.pcode)).toEqual(["BF0001", "BF0002", "BF0003"]);
   });

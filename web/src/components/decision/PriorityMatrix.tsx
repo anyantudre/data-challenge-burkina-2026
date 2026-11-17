@@ -112,7 +112,13 @@ export default function PriorityMatrix({ bus = mapBus, hideTitle }: PriorityMatr
   const base = (p: Point) =>
     p.base === "effectif"
       ? t("matrice.base_effectif", { n: nf0.format(p.baseValue), annee: yearLabel("effectif_primaire", p.baseYear) })
-      : t("matrice.base_pop", { n: nf0.format(p.baseValue), annee: yearLabel("pop_5_14", p.baseYear) });
+      : p.effectifAncien !== undefined
+        ? t("matrice.base_pop_ancien", {
+            n: nf0.format(p.baseValue),
+            annee: yearLabel("pop_5_14", p.baseYear),
+            ancien: yearLabel("effectif_primaire", p.effectifAncien),
+          })
+        : t("matrice.base_pop", { n: nf0.format(p.baseValue), annee: yearLabel("pop_5_14", p.baseYear) });
 
   const hovered = state.hover ? points.find((p) => p.pcode === state.hover) : null;
 

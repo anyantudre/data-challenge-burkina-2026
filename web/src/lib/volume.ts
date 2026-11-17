@@ -2,10 +2,14 @@
 // Expected dropouts of a province = forecast rate x primary enrolment of the latest observed year
 // (year returned). Without enrolment, the 5 to 14 population is converted into an expected
 // enrolment with the median enrolment / population ratio of the provinces that have both (about
-// 0.47), so the two bases stay comparable; the volume is then marked estimated.
+// 0.47), so the two bases stay comparable; the volume is then marked estimated. An enrolment more
+// than ENROLMENT_MAX_GAP years older than the latest observed school year (y - 1) is not a base:
+// the province is treated as without enrolment (Yagha, 2020/21 only, would else drop out of the top).
 import { cellValue, DROPOUT, latestObservedYear, POP, type ScreenTable } from "./screen";
 
 export const ENROLMENT = "effectif_primaire";
+/** Largest gap, in years, between the enrolment used and the latest observed year (y - 1). */
+export const ENROLMENT_MAX_GAP = 1;
 
 export interface VolumeRow {
   pcode: string;
@@ -22,6 +26,8 @@ export interface VolumeRow {
   ratio?: number;
   /** The forecast itself is an estimate (province created in 2025). */
   tauxEstime: boolean;
+  /** Year of an enrolment left aside because too old (the base is then the population). */
+  effectifAncien?: number;
 }
 
 function latest(table: ScreenTable, pcode: string, ind: string): { v: number; y: number } | null {
@@ -31,16 +37,23 @@ function latest(table: ScreenTable, pcode: string, ind: string): { v: number; y:
   return v === null ? null : { v, y };
 }
 
+/** Enrolment recent enough for the forecast year `y`, else null (`old`: the year left aside). */
+function recentEnrolment(table: ScreenTable, pcode: string, y: number): { eff: { v: number; y: number } | null; old?: number } {
+  const eff = latest(table, pcode, ENROLMENT);
+  if (eff && y - 1 - eff.y > ENROLMENT_MAX_GAP) return { eff: null, old: eff.y };
+  return { eff };
+}
+
 /** One row per province with a forecast and a base; others are left out. */
 export function expectedDropouts(table: ScreenTable, y: number, pcodes?: readonly string[]): VolumeRow[] {
   const out: VolumeRow[] = [];
   const all = [...(pcodes ?? Object.keys(table))].sort();
-  const ratio = enrolmentRatio(table, all);
+  const ratio = enrolmentRatio(table, all, y);
   for (const pcode of all) {
     const taux = cellValue(table, pcode, DROPOUT, y);
     if (taux === null) continue;
     const tauxEstime = !!table[pcode]?.[DROPOUT]?.[String(y)]?.est;
-    const eff = latest(table, pcode, ENROLMENT);
+    const { eff, old } = recentEnrolment(table, pcode, y);
     if (eff) {
       out.push({ pcode, taux, volume: (taux / 100) * eff.v, base: "effectif", baseValue: eff.v, baseYear: eff.y, estime: false, tauxEstime });
       continue;
@@ -57,17 +70,19 @@ export function expectedDropouts(table: ScreenTable, y: number, pcodes?: readonl
         estime: true,
         ratio,
         tauxEstime,
+        ...(old !== undefined ? { effectifAncien: old } : {}),
       });
     }
   }
   return out;
 }
 
-/** Median enrolment / population 5 to 14 ratio of the provinces that have both, else null. */
-export function enrolmentRatio(table: ScreenTable, pcodes: readonly string[]): number | null {
+/** Median enrolment / population 5 to 14 ratio of the provinces that have both (a recent enrolment
+ * when the forecast year `y` is given), else null. */
+export function enrolmentRatio(table: ScreenTable, pcodes: readonly string[], y?: number): number | null {
   const rs: number[] = [];
   for (const p of pcodes) {
-    const eff = latest(table, p, ENROLMENT);
+    const eff = y === undefined ? latest(table, p, ENROLMENT) : recentEnrolment(table, p, y).eff;
     const pop = latest(table, p, POP);
     if (eff && pop && pop.v > 0) rs.push(eff.v / pop.v);
   }

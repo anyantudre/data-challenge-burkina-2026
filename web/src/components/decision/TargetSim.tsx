@@ -73,7 +73,14 @@ export default function TargetSim({ bus = mapBus, hideTitle }: TargetSimProps) {
               {r?.estime ? (
                 <>
                   {" "}
-                  <span className="badge-estime" title={t("sim.base_estimee")}>
+                  <span
+                    className="badge-estime"
+                    title={
+                      r.effectifAncien !== undefined
+                        ? t("sim.base_ancienne", { annee: schoolYear(r.effectifAncien) })
+                        : t("sim.base_estimee")
+                    }
+                  >
                     {t("badge.volume_approche")}
                   </span>
                 </>
