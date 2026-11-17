@@ -328,3 +328,100 @@
     padding: 0;
   }
 }
+
+/* ---------- model and reliability (data from GET /model) ---------- */
+.tblwrap {
+  overflow-x: auto;
+}
+.tblwrap:focus-visible {
+  outline-offset: 2px;
+}
+.caption {
+  caption-side: top;
+  padding-bottom: 6px;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.num th[scope="col"]:first-child {
+  min-width: 150px;
+}
+.num td {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.num tbody th {
+  text-align: left;
+  font-size: 15px;
+  color: var(--ink);
+  font-weight: 400;
+  padding: 7px 12px 7px 0;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: top;
+}
+.num tr[data-retenu] th,
+.num tr[data-retenu] td {
+  font-weight: 600;
+  background: var(--tint);
+}
+.kept {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 5px;
+  border: 1px solid var(--accent);
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.small {
+  font-size: 14px;
+  color: var(--muted);
+}
+.notice {
+  padding: 10px 0;
+  color: var(--muted);
+}
+.h3 {
+  margin: 20px 0 6px;
+  font-size: 18px;
+}
+
+.figure {
+  margin: 16px 0 12px;
+}
+.figure figcaption {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.scatter {
+  display: block;
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+}
+.grid {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+.diag {
+  stroke: var(--ink-2);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+.dot {
+  fill: var(--accent);
+  fill-opacity: 0.75;
+  stroke: #fff;
+  stroke-width: 1;
+}
+.tick {
+  font-size: 12px;
+  fill: var(--muted);
+}
+.axis {
+  font-size: 13px;
+  fill: var(--ink-2);
+}

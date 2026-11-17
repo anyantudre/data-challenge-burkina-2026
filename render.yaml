@@ -1,0 +1,47 @@
+# Render blueprint: a static site (the front, built from git, holds no data) and one web service
+# (API and assistant) started from an image in a PRIVATE registry. Names stay neutral.
+# Procedure: web/README.md, section "Hébergement".
+services:
+  - type: web
+    name: atlas-api
+    runtime: image
+    plan: free
+    image:
+      # Private registry only; the registry credential is created in the Render dashboard.
+      url: REGISTRE_PRIVE/atlas-api:latest
+      creds:
+        fromRegistryCreds:
+          name: registre-prive
+    healthCheckPath: /health
+    envVars:
+      - key: CORS_ORIGINS
+        value: https://atlas-decrochage.onrender.com
+      - key: AGENT_PROVIDERS
+        value: groq
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: MOORE_MT_URL
+        value: ""
+
+  - type: web
+    name: atlas-decrochage
+    runtime: static
+    rootDir: web
+    buildCommand: npm ci && npm run build
+    staticPublishPath: out
+    envVars:
+      - key: STATIC_EXPORT
+        value: "1"
+      - key: NEXT_PUBLIC_API_URL
+        value: https://atlas-api.onrender.com
+      - key: NEXT_PUBLIC_DEMO_FALLBACK
+        value: "0"
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin

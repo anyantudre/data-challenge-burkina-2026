@@ -1,0 +1,9 @@
+# Build context of Dockerfile.api: the API code and the serving package, nothing else.
+*
+!api/
+!requirements-serve.txt
+!data/serving/
+**/__pycache__
+**/*.pyc
+.env
+.env.*
