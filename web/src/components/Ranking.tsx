@@ -272,7 +272,7 @@ export default function Ranking({
           {shared.length > 0 ? (
             <p className={s.note}>
               <span className="badge-estime">{tc("mention.estimee")}</span>{" "}
-              {t("classement.note_estimee", { noms: shared.map((g) => joinNames(g.names)).join(" ; ") })}
+              {t("classement.note_estimee", { noms: shared.map((g) => joinNames(g.names)).join("\u00a0; ") })}
             </p>
           ) : null}
           {[...notes].map(([note, names]) => (

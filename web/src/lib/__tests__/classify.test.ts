@@ -30,7 +30,7 @@ describe("riskClasses", () => {
   });
 
   it("gives the class of the rate printed by fmt", () => {
-    const shown = (v: number) => Number(fmt(v, "%").replace(/ %$/, "").replace(",", "."));
+    const shown = (v: number) => Number(fmt(v, "%").replace(/\u00a0%$/, "").replace(",", "."));
     for (let k = 0; k <= 3000; k++) {
       const v = k / 100 + 0.005 * (k % 3);
       expect(riskIndexOf(v)).toBe(riskIndexOf(shown(v)));

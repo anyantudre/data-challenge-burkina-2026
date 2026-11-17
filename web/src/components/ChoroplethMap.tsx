@@ -296,7 +296,7 @@ function Layer(props: ChoroplethMapProps) {
       main = tt("carte.nom_observe", { v: fmt(row.value, unit), annee: schoolYear(p.year) });
       const fc = p.forecastYear != null ? p.forecastRows?.get(pcode) : undefined;
       if (fc?.value != null) {
-        main += ` ; ${tt("carte.nom_prevu", { v: fmt(fc.value, unit), annee: schoolYear(p.forecastYear) })}${riskOf(fc)}`;
+        main += `\u00a0; ${tt("carte.nom_prevu", { v: fmt(fc.value, unit), annee: schoolYear(p.forecastYear) })}${riskOf(fc)}`;
       }
     }
     const marks = [
@@ -307,7 +307,7 @@ function Layer(props: ChoroplethMapProps) {
       p.dimmed?.has(pcode) ? tt("legende.estompee") : null,
       p.basket?.includes(pcode) ? tt("carte.dans_selection") : null,
     ].filter(Boolean);
-    return [`${name} : ${main}`, ...marks].join(", ");
+    return [`${name}\u00a0: ${main}`, ...marks].join(", ");
   };
   // Roving focus: one unit in the Tab order (the selected one, else the first by name); the
   // arrows move to the nearest unit in that direction, Home and End to the first and last.
