@@ -12,10 +12,10 @@ Convention : `annee` = année de début de l'année scolaire (2024 = 2024/25). C
 | gold (entrepôt) | `dim_indicator` | 42 | 6 | 1 ligne = 1 indicateur |
 | gold (entrepôt) | `dim_province` | 45 | 7 | 1 ligne = 1 ancienne province (45) |
 | gold (entrepôt) | `dim_unit` | 428 | 9 | 1 ligne = 1 unité administrative |
-| gold (entrepôt) | `fct_contexte` | 909 | 7 | 1 ligne = ancienne province × année scolaire × indicateur |
+| gold (entrepôt) | `fct_contexte` | 547 | 8 | 1 ligne = ancienne province × année scolaire × indicateur |
 | gold (entrepôt) | `fct_effectifs` | 8484 | 11 | 1 ligne = ancienne province × année scolaire × classe (CP1 à CM2, ENSEMBLE) × sexe |
 | gold (entrepôt) | `fct_flux_scolaire` | 6480 | 12 | 1 ligne = ancienne province × année scolaire × classe × sexe |
-| gold (entrepôt) | `fct_indicator` | 29665 | 9 | 1 ligne = unité administrative × année × indicateur × type de valeur |
+| gold (entrepôt) | `fct_indicator` | 29514 | 9 | 1 ligne = unité administrative × année × indicateur × type de valeur |
 | gold (entrepôt) | `fct_region_dgess` | 3870 | 9 | 1 ligne = ancienne région (13) ou national × année × indicateur × sexe × statut × milieu × classe |
 | gold (entrepôt) | `feat_alphaearth_commune` | 3159 | 66 | 1 ligne = commune × année |
 | gold (entrepôt) | `feat_province_annee` | 1215 | 38 | 1 ligne = ancienne province × année scolaire (2016 à 2024) × sexe |
@@ -33,6 +33,7 @@ Convention : `annee` = année de début de l'année scolaire (2024 = 2024/25). C
 | silver | `dgess_flux_recalcule` | 6435 | 9 | 1 ligne = ancienne province × transition (annee_depart → annee) × classe × sexe |
 | silver | `dgess_region` | 3870 | 9 | 1 ligne = région (13) ou national × année × indicateur × sexe × statut × milieu × classe |
 | silver | `esu_fermetures` | 5519 | 15 | 1 ligne = rapport × niveau × unité × ordre d'enseignement × indicateur |
+| silver | `forecast_province` | 135 | 8 | 1 ligne = ancienne province × année prévue × sexe × indicateur |
 | silver | `insd_education_commune` | 70962 | 13 | 1 ligne = commune × année × indicateur × sexe |
 | silver | `insd_education_province` | 17093 | 11 | 1 ligne = ancienne province × année × indicateur × sexe |
 | silver | `insd_education_raw` | 112900 | 13 | 1 ligne = entité lue × indicateur × année × sexe |
@@ -99,7 +100,7 @@ Unités administratives : découpage 2025 (17 régions, 47 provinces, 351 commun
 
 | Colonne | Type | Unité | Description |
 |---|---|---|---|
-| `level` | VARCHAR |  | Niveau administratif : region, province ou commune |
+| `level` | VARCHAR |  | Niveau administratif : region, province, commune ou region13 (ancienne région) |
 | `pcode` | VARCHAR |  | P-code HDX de l'unité administrative |
 | `name` | VARCHAR |  | Nom de l'unité administrative |
 | `region_pcode` | VARCHAR |  | P-code de la région 2025 parente (vide pour une région) |
@@ -115,7 +116,7 @@ Contexte connu à la rentrée : écoles primaires fermées, déplacés internes,
 
 - Grain : 1 ligne = ancienne province × année scolaire × indicateur
 - Source : INSD, annuaires statistiques régionaux 2024 (chapitre éducation) ; CONASUR / OCHA HDX, situation des personnes déplacées internes par commune (2019 à 2023, Data Pack) ; INSD, profils régionaux de pauvreté
-- Lignes : 909
+- Lignes : 547
 
 | Colonne | Type | Unité | Description |
 |---|---|---|---|
@@ -124,8 +125,9 @@ Contexte connu à la rentrée : écoles primaires fermées, déplacés internes,
 | `indicator_id` | VARCHAR |  | ecoles_fermees_primaire, pdi_total, pdi_enfants ou incidence_pauvrete |
 | `value` | DOUBLE | selon l'indicateur | Valeur de l'indicateur |
 | `n_communes` | BIGINT | communes | Nombre de communes agrégées |
-| `depuis_region` | BOOLEAN | booléen | Vrai si la valeur provinciale manque et que la valeur régionale est utilisée |
+| `depuis_region` | BOOLEAN | booléen | Vrai si la valeur vient de la région et non de la province ; toujours faux aujourd'hui (pauvreté : valeurs des provinces seulement) |
 | `date_situation` | TIMESTAMP | date | Date de la situation PDI retenue |
+| `annee_reference` | BIGINT | année | Année de la mesure : annee pour les séries annuelles, 2019 pour la pauvreté |
 
 ## `fct_effectifs` (gold (entrepôt))
 
@@ -174,15 +176,15 @@ Taux de promotion, de redoublement et d'abandon publiés par la DGESS, par ancie
 
 ## `fct_indicator` (gold (entrepôt))
 
-Valeurs des indicateurs par unité administrative 2025 et par année ; lue par l'API et la carte. Les prévisions y seront ajoutées (kind = forecast).
+Valeurs des indicateurs par unité administrative 2025 et par année ; lue par l'API et la carte. Les prévisions du modèle y figurent (kind = forecast), par province, région et ancienne région.
 
 - Grain : 1 ligne = unité administrative × année × indicateur × type de valeur
 - Source : OCHA/HDX, COD-PS population 2023-2024, CC BY-IGO ; WorldPop R2025A, structures par âge et sexe 100 m, CC BY 4.0 ; INSD, annuaires statistiques régionaux 2024 (chapitre éducation) ; DGESS/MEBAPLN, annuaires statistiques du primaire 2017/18 à 2024/25 (CNS 521-526, 529, 530), tableau des taux de promotion, redoublement et abandon
-- Lignes : 29665
+- Lignes : 29514
 
 | Colonne | Type | Unité | Description |
 |---|---|---|---|
-| `level` | VARCHAR |  | Niveau administratif 2025 : region, province ou commune |
+| `level` | VARCHAR |  | Niveau administratif : region, province, commune (découpage 2025) ou region13 (ancienne région) |
 | `pcode` | VARCHAR |  | P-code HDX de l'unité (découpage 2025), voir dim_unit |
 | `year` | BIGINT | année | Année de début de l'année scolaire (indicateurs scolaires) ou année civile (population) |
 | `indicator_id` | VARCHAR |  | Identifiant de l'indicateur (voir dim_indicator) |
@@ -307,7 +309,7 @@ Limites des 351 communes 2025.
 
 | Colonne | Type | Unité | Description |
 |---|---|---|---|
-| `level` | VARCHAR |  | Niveau administratif : region, province ou commune |
+| `level` | VARCHAR |  | Niveau administratif : region, province, commune ou region13 (ancienne région) |
 | `pcode` | VARCHAR |  | P-code HDX de l'unité administrative |
 | `name` | VARCHAR |  | Nom de l'unité administrative |
 | `adm1_pcode` | VARCHAR |  | P-code de la région 2025 |
@@ -331,7 +333,7 @@ Limites des 47 provinces 2025.
 
 | Colonne | Type | Unité | Description |
 |---|---|---|---|
-| `level` | VARCHAR |  | Niveau administratif : region, province ou commune |
+| `level` | VARCHAR |  | Niveau administratif : region, province, commune ou region13 (ancienne région) |
 | `pcode` | VARCHAR |  | P-code HDX de l'unité administrative |
 | `name` | VARCHAR |  | Nom de l'unité administrative |
 | `adm1_pcode` | VARCHAR |  | P-code de la région 2025 |
@@ -353,7 +355,7 @@ Limites des 17 régions 2025.
 
 | Colonne | Type | Unité | Description |
 |---|---|---|---|
-| `level` | VARCHAR |  | Niveau administratif : region, province ou commune |
+| `level` | VARCHAR |  | Niveau administratif : region, province, commune ou region13 (ancienne région) |
 | `pcode` | VARCHAR |  | P-code HDX de l'unité administrative |
 | `name` | VARCHAR |  | Nom de l'unité administrative |
 | `pcode_old` | VARCHAR |  | P-code de l'unité dans l'ancien découpage |
@@ -569,6 +571,25 @@ Fichier principal DGESS en format long, notes cachées retirées.
 | `origine` | VARCHAR |  | tableau ou phrase du rapport |
 | `controle_ok` | BOOLEAN | booléen | Vrai si les sommes (provinces, régions, national, F+G=T) concordent ; vide si rien à comparer |
 | `nom_lu` | VARCHAR |  | Libellé tel qu'imprimé |
+
+## `forecast_province` (silver)
+
+Copie en silver de la prévision du modèle (data/gold/forecast_province.parquet), lue par dbt pour fct_indicator.
+
+- Grain : 1 ligne = ancienne province × année prévue × sexe × indicateur
+- Source : Modèle de prévision du projet (pipeline/model/entrainement.py)
+- Lignes : 135
+
+| Colonne | Type | Unité | Description |
+|---|---|---|---|
+| `province_pcode_old` | VARCHAR |  | P-code HDX de l'ancienne province (45 provinces, découpage avant 2025) ; clé de jointure des séries DGESS |
+| `annee` | BIGINT | année | Année de début de l'année scolaire (2024 = 2024/25) ; une session du CEP de l'année Y est rangée en Y-1 |
+| `sexe` | VARCHAR |  | Sexe : G (garçons), F (filles), T (total) |
+| `indicator_id` | VARCHAR |  | Identifiant de l'indicateur (voir dim_indicator) |
+| `value` | DOUBLE | % | Taux d'abandon prévu |
+| `lo` | DOUBLE | % | Borne basse de l'intervalle de prévision à 80 % |
+| `hi` | DOUBLE | % | Borne haute de l'intervalle de prévision à 80 % |
+| `model` | VARCHAR |  | Nom du modèle retenu |
 
 ## `insd_education_commune` (silver)
 

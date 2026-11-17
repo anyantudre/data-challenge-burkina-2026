@@ -54,7 +54,7 @@ TABLES: dict[str, tuple[str, str, str]] = {
         "Fichier principal DGESS remis en format long : effectifs, nouveaux inscrits, TBA, TBS, TAP, CEP, indices de parité et écoles.",
         "1 ligne = ancienne région (13) ou national × année × indicateur × sexe × statut × milieu × classe", SRC_DGESS_XLSX),
     "fct_indicator": (
-        "Valeurs des indicateurs par unité administrative 2025 et par année ; lue par l'API et la carte. Les prévisions y seront ajoutées (kind = forecast).",
+        "Valeurs des indicateurs par unité administrative 2025 et par année ; lue par l'API et la carte. Les prévisions du modèle y figurent (kind = forecast), par province, région et ancienne région.",
         "1 ligne = unité administrative × année × indicateur × type de valeur",
         f"{SRC_CODPS} ; {SRC_WORLDPOP} ; {SRC_INSD} ; {SRC_DGESS_FLUX}"),
     "mart_abandon_province": (
@@ -131,7 +131,7 @@ COMMON: dict[str, tuple[str, str]] = {
     "commune_pcode": ("P-code HDX de la commune (découpage 2025)", ""),
     "pcode": ("P-code HDX de l'unité administrative", ""),
     "pcode_old": ("P-code de l'unité dans l'ancien découpage", ""),
-    "level": ("Niveau administratif : region, province ou commune", ""),
+    "level": ("Niveau administratif : region, province, commune ou region13 (ancienne région)", ""),
     "name": ("Nom de l'unité administrative", ""),
     "name_old": ("Ancien nom de l'unité", ""),
     "area_sqkm": ("Surface officielle", "km²"),
@@ -207,7 +207,7 @@ COLUMNS: dict[str, dict[str, tuple[str, str]]] = {
         "source": ("Feuille et cellule du fichier principal (ex. Feuil1!D36)", ""),
     },
     "fct_indicator": {
-        "level": ("Niveau administratif 2025 : region, province ou commune", ""),
+        "level": ("Niveau administratif : region, province, commune (découpage 2025) ou region13 (ancienne région)", ""),
         "pcode": ("P-code HDX de l'unité (découpage 2025), voir dim_unit", ""),
         "year": ("Année de début de l'année scolaire (indicateurs scolaires) ou année civile (population)", "année"),
         "value": ("Valeur de l'indicateur, dans l'unité donnée par dim_indicator.unit", "voir dim_indicator"),
@@ -236,12 +236,12 @@ COLUMNS: dict[str, dict[str, tuple[str, str]]] = {
         "part_ecretees_lag1": ("Part des classes écrêtées de l'année t-1", "proportion 0-1"),
         "promotion_cm1_lag1": ("Taux de promotion du CM1 de l'année t-1", "%"),
         "pop_5_14": ("Population de 5 à 14 ans de la province pour le sexe de la ligne (COD-PS)", "habitants"),
-        "eleves_par_maitre": ("Élèves par enseignant (vide en v0, à compléter)", "élèves/enseignant"),
-        "eleves_par_salle": ("Élèves par salle de classe (vide en v0, à compléter)", "élèves/salle"),
-        "ecoles_fermees": ("Écoles fermées pour insécurité au dernier relevé avant la rentrée (vide en v0)", "écoles"),
-        "pdi": ("Personnes déplacées internes (vide en v0)", "personnes"),
-        "pauvrete": ("Incidence de la pauvreté (vide en v0)", "%"),
-        "split": ("Jeu de données : train (années ≤ 2023), test (2024), predict (2025)", ""),
+        "eleves_par_maitre": ("Élèves par enseignant", "élèves/enseignant"),
+        "eleves_par_salle": ("Élèves par salle de classe", "élèves/salle"),
+        "ecoles_fermees": ("Écoles primaires fermées pour insécurité, année civile t-1", "écoles"),
+        "pdi": ("Personnes déplacées internes, dernière situation connue à la rentrée", "personnes"),
+        "pauvrete": ("Incidence de la pauvreté (2019, la même toutes les années)", "%"),
+        "split": ("Jeu de données : train (annee ≤ 2022), test (2023, soit 2023/24), predict (2024, soit 2024/25)", ""),
         "label_disponible": ("Vrai si la cible y_abandon est connue", "booléen"),
         "version_table": ("Version du contrat de la table (v0, v1...)", ""),
     },
@@ -299,6 +299,15 @@ TABLES.update({
     "pdi_commune": ("Personnes déplacées internes et enfants déplacés par commune d'accueil et date de situation.",
                     "1 ligne = commune 2025 × date de situation", SRC_PDI),
 })
+TABLES["forecast_province"] = ("Copie en silver de la prévision du modèle (data/gold/forecast_province.parquet), lue par dbt pour fct_indicator.",
+                               "1 ligne = ancienne province × année prévue × sexe × indicateur",
+                               "Modèle de prévision du projet (pipeline/model/entrainement.py)")
+COLUMNS["forecast_province"] = {
+    "value": ("Taux d'abandon prévu", "%"),
+    "lo": ("Borne basse de l'intervalle de prévision à 80 %", "%"),
+    "hi": ("Borne haute de l'intervalle de prévision à 80 %", "%"),
+    "model": ("Nom du modèle retenu", ""),
+}
 TABLES["dim_unit"] = ("Unités administratives : découpage 2025 (17 régions, 47 provinces, 351 communes) et 13 anciennes régions (niveau region13, codes préfixés R13_).",
                       "1 ligne = 1 unité administrative", SRC_CODAB)
 TABLES["feat_province_annee"] = ("Table de travail du data scientist : cible de l'année t, historique t-1 et t-2, offre scolaire, population, contexte et satellite.",
@@ -341,6 +350,7 @@ COLUMNS["fct_contexte"] = {
     "n_communes": ("Nombre de communes agrégées", "communes"),
     "depuis_region": ("Vrai si la valeur vient de la région et non de la province ; toujours faux aujourd'hui (pauvreté : valeurs des provinces seulement)", "booléen"),
     "date_situation": ("Date de la situation PDI retenue", "date"),
+    "annee_reference": ("Année de la mesure : annee pour les séries annuelles, 2019 pour la pauvreté", "année"),
 }
 COLUMNS["bridge_province_2025"] = {"poids": ("Part de la population 5-14 ans de l'ancienne province vivant dans la province 2025", "part (0-1)")}
 COLUMNS["fct_flux_scolaire"] = {
