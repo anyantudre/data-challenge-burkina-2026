@@ -98,8 +98,7 @@
   --icon-md: 20px;
   --icon-lg: 24px;
 
-  /* Layout of the shell: icon rail, unfolded navigation, right panel. */
-  --rail-w: 56px;
+  /* Layout of the shell: unfolded navigation, right panel. */
   --nav-w: 288px;
   --aside-w: 400px;
   /* Overlays above the map (Leaflet panes and controls stop at 1000). */
@@ -274,16 +273,18 @@ input[type="range"]::-moz-range-thumb {
   outline-offset: 2px;
 }
 
-/* Inline badges: estimated value (province created in 2025), machine translation. */
+/* Inline badges as pills: estimated value (province created in 2025), unstable forecast,
+   machine translation. */
 .badge-estime,
 .badge-instable,
 .badge-mt {
   display: inline-block;
-  padding: 0 5px;
+  padding: 0 7px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-pill);
   font-family: var(--font-text);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
   line-height: 18px;
   letter-spacing: 0.01em;
   vertical-align: 0.1em;
@@ -298,8 +299,8 @@ input[type="range"]::-moz-range-thumb {
 /* Forecast resting on a series with flagged years: said wherever the forecast is ranked. */
 .badge-instable {
   color: var(--warn-ink);
-  background: var(--surface);
-  border-color: currentColor;
+  background: var(--warn-bg);
+  border-color: transparent;
 }
 .badge-mt {
   color: var(--warn-ink);
@@ -307,7 +308,7 @@ input[type="range"]::-moz-range-thumb {
   border-color: currentColor;
 }
 
-/* Leaflet overrides: no basemap, white ground, square 44 px zoom buttons */
+/* Leaflet overrides: no basemap, white ground (the map draws its own zoom tools). */
 .leaflet-container {
   font-family: var(--font-text);
   background: var(--map-bg);
@@ -316,49 +317,11 @@ input[type="range"]::-moz-range-thumb {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
-.leaflet-bar,
-.leaflet-bar a {
-  border-radius: 0 !important;
-}
-.leaflet-bar {
-  border: 1px solid var(--rule-strong) !important;
-  box-shadow: none !important;
-}
-.leaflet-bar a,
-.leaflet-touch .leaflet-bar a {
-  font-family: var(--font-text);
-  width: 44px;
-  height: 44px;
-  line-height: 42px;
-  font-size: 20px;
-  font-weight: 400;
-  color: var(--ink);
-  background: var(--surface);
-}
-.leaflet-bar a:hover,
-.leaflet-bar a:focus-visible {
-  background: var(--tint);
-  color: var(--ink);
-}
-.leaflet-bar a:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
-}
-.leaflet-bar a.leaflet-disabled {
-  color: var(--rule-strong);
-  background: var(--surface);
-}
 .leaflet-bottom.leaflet-right .leaflet-control {
   margin: 0 8px 8px 0;
 }
 .leaflet-interactive:focus {
   outline: none;
-}
-/* Touch screens zoom with two fingers; on a phone-width map the buttons would cover the south-east. */
-@media (pointer: coarse) and (max-width: 767.98px) {
-  .leaflet-control-zoom {
-    display: none;
-  }
 }
 
 /* Print: A4 portrait, 14 mm margins (printable fiche); never print map controls. */
