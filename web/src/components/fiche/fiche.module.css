@@ -117,7 +117,7 @@
 }
 /* Black and white, as printed: grey classes, patterns instead of colours, values written
    (above the light paper values of the dark theme). */
-:global(:root) .mono {
+:global(:root) .sheet.mono {
   --obs-1: #f2f2f2;
   --obs-2: #bdbdbd;
   --obs-3: #6f6f6f;
