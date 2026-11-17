@@ -84,7 +84,7 @@ const SOURCES: SourceItem[] = [
     who: "INSD, profils régionaux de pauvreté",
     when: "2019",
     where: "34 provinces sur 45",
-    note: "Une seule mesure\u00a0; la valeur régionale est reprise pour les provinces non publiées.",
+    note: "Une seule mesure\u00a0; les 11 provinces sans valeur publiée restent sans valeur (pas de reprise de la valeur régionale).",
   },
   {
     what: "Variables d'environnement",
@@ -390,8 +390,8 @@ export default function MethodePage() {
             <dt>Contexte daté</dt>
             <dd>
               Personnes déplacées internes&nbsp;: dernière situation par commune en mars 2023. Pauvreté&nbsp;: une seule
-              mesure, de 2019, publiée pour 34 provinces sur 45. Ces valeurs ne sont pas actualisées pour les années
-              suivantes.
+              mesure, de 2019, publiée pour 34 provinces sur 45&nbsp;; les 11 autres restent sans valeur, sans
+              reprise de la valeur régionale. Ces valeurs ne sont pas actualisées pour les années suivantes.
             </dd>
             <dt>Échelle</dt>
             <dd>
@@ -406,11 +406,13 @@ export default function MethodePage() {
           <dl className={m.defs}>
             <dt>Assistant</dt>
             <dd>
-              Un modèle de langage relié à des outils. Il ne calcule rien lui-même&nbsp;: chaque chiffre de sa réponse
-              vient d&apos;un outil qui interroge les mêmes données que la carte, et la réponse est contrôlée avant
-              affichage. Un chiffre introuvable dans les résultats des outils est souligné comme non vérifié. Sans
-              connexion au modèle, un mode guidé sans IA propose les mêmes actions sur la carte. L&apos;assistant refuse
-              les questions sans rapport avec l&apos;atlas.
+              Un modèle de langage hébergé par un service externe (Groq, modèle gpt-oss-120b), relié à des
+              outils&nbsp;: la question et le contexte de la carte lui sont envoyés. Le texte est rédigé par ce modèle
+              et peut contenir des erreurs. Les chiffres viennent d&apos;outils qui interrogent les mêmes données que la
+              carte&nbsp;; la réponse est comparée aux résultats de ces outils avant affichage, et un chiffre qui
+              n&apos;y figure pas est souligné comme non vérifié. Les citations et le balisage du modèle sont retirés.
+              Sans connexion au modèle, un mode guidé sans IA propose les mêmes actions sur la carte. L&apos;assistant
+              refuse les questions sans rapport avec l&apos;atlas.
             </dd>
             <dt>Évaluation de l&apos;assistant</dt>
             <dd>

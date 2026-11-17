@@ -180,7 +180,7 @@ function tipHtml(p: UnitProperties, props: ChoroplethMapProps, t: Translator, tc
   if (isFc && row?.risk_class) {
     h.push(`<div class="${s.tipRow} ${s.tipThin}"><span>${esc(tc("risque.titre"))}</span><span>${esc(row.risk_class)}</span></div>`);
   }
-  if (row?.is_estimated) h.push(`<div class="${s.tipMeta}">${esc(tc("mention.estimee_detail"))}</div>`);
+  if (row?.is_estimated) h.push(`<div class="${s.tipMeta}">${esc(tc(unit === "%" ? "mention.estimee_detail" : "mention.estimee_detail_compte"))}</div>`);
   if (row?.note) h.push(`<div class="${s.tipNote}">${esc(row.note)}</div>`);
   if (props.unevaluable?.has(p.pcode)) h.push(`<div class="${s.tipMeta}">${esc(tc("carte.non_evaluable"))}</div>`);
 

@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import Link from "next/link";
 import { api, ApiError, type Source } from "@/lib/api";
 import { quantileClasses, riskClasses, type Classes } from "@/lib/classify";
-import { fmt, schoolYear } from "@/lib/format";
+import { fmt, schoolYear, yearLabel } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { closestAtLevel, indicatorAtLevel, isForecastable } from "@/lib/indicators";
 import { mapBus as defaultBus, useMapState, useMapUrlSync, type MapBus } from "@/lib/mapBus";
@@ -551,7 +551,7 @@ export default function Atlas({
     const base = tc("app.titre");
     document.title =
       selectedUnit && indicator
-        ? t("titre_page_unite", { nom: selectedUnit.name, indicateur: indicator.label, annee: schoolYear(year), app: base })
+        ? t("titre_page_unite", { nom: selectedUnit.name, indicateur: indicator.label, annee: yearLabel(indicator.id, year), app: base })
         : base;
   }, [selectedUnit, indicator, year, t, tc]);
 
@@ -668,7 +668,7 @@ export default function Atlas({
     ? t(isForecastView ? "carte.titre_prevision" : "carte.titre", {
         indicateur: indicator.label,
         niveau: levelsWord.toLowerCase(),
-        annee: schoolYear(year),
+        annee: yearLabel(indicator.id, year),
       })
     : unpublished
       ? t("indicateur.non_publie_titre", { indicateur: unpublished.label, niveau: levelsWord.toLowerCase() })
@@ -731,7 +731,7 @@ export default function Atlas({
                   n: covered,
                   total: units.length,
                   niveau: levelsWord.toLowerCase(),
-                  annee: schoolYear(year),
+                  annee: yearLabel(indicator.id, year),
                 })}
               </dd>
             </>
@@ -803,7 +803,7 @@ export default function Atlas({
             <p className={s.topText}>
               {t(neutral ? "top.neutre" : isForecastView ? "top.prevision" : "top.touchees", {
                 niveau: levelsWord,
-                annee: schoolYear(year),
+                annee: yearLabel(indicator?.id, year),
               })}
               {"\u00a0: "}
               {top3.map((r, i) => (
@@ -916,7 +916,7 @@ export default function Atlas({
             hasUnevaluable={unevaluable.size > 0}
             hasDimmed={dimmed.size > 0}
             maxShown={maxShown}
-            yearLabel={schoolYear(year)}
+            yearLabel={yearLabel(indicator?.id, year)}
           />
         </div>
         {(loading || pending) && (
@@ -940,6 +940,7 @@ export default function Atlas({
           level={level}
           rowsByYear={rowsByYear}
           classesFor={classesFor}
+          yearLabel={(y) => yearLabel(indicator?.id, y)}
           showFlagged={showFlagged}
           hasFlagged={hasFlagged}
           onShowFlagged={(v) => set({ signalees: v ? "1" : null })}
@@ -998,7 +999,7 @@ export default function Atlas({
           <div className={s.colHead}>
             <h2 className={s.colTitle}>{t("reglages.titre")}</h2>
             <span className={s.settingsSummary}>
-              {levelsWord.toLowerCase()}, {schoolYear(year)}
+              {levelsWord.toLowerCase()}, {yearLabel(indicator?.id, year)}
             </span>
             <button
               type="button"

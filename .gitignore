@@ -21,7 +21,6 @@ dbt/.user.yml
 # fichiers fournis par les organisateurs (reserves au concours)
 *.xlsx
 *.pdf
-.impeccable/
 depots/
 
 .venv-moore/

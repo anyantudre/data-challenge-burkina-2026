@@ -1,8 +1,14 @@
-PY ?= .venv/Scripts/python
-DBT ?= ../.venv/Scripts/dbt
+# Virtual environments keep their programs in Scripts/ on Windows and bin/ elsewhere.
+ifeq ($(OS),Windows_NT)
+BIN := Scripts
+else
+BIN := bin
+endif
+PY ?= .venv/$(BIN)/python
+DBT ?= ../.venv/$(BIN)/dbt
 # Mooré machine translation and speech run in their own environments (GPU, local only)
-MOORE_PY ?= .venv-moore/Scripts/python
-TTS_PY ?= .venv-tts/Scripts/python
+MOORE_PY ?= .venv-moore/$(BIN)/python
+TTS_PY ?= .venv-tts/$(BIN)/python
 
 .PHONY: setup ingest features alphaearth forecast transform transform-forecast build feat model residus \
         demo all fiches corpus audio-mt audio-tts ui-mos serve-bundle test test-web api web clean livraison

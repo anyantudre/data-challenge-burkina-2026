@@ -70,3 +70,17 @@ export const LEVEL_COUNT: Record<string, number> = {
   province: 47,
   commune: 351,
 };
+
+/**
+ * Indicators dated by a calendar year (poverty survey, COD-PS and WorldPop population), not by a
+ * school year. WorldPop years from 2025 on are projections.
+ */
+const CALENDAR = /^(incidence_pauvrete|pop_5_14|density_5_14|share_girls_5_14|wp_.+)$/;
+const PROJECTION_FROM = 2025;
+
+/** "2023/24" for a school year, "2019" for a calendar year, "2026 (projection)" for WorldPop ahead. */
+export function yearLabel(ind: string | null | undefined, y: number | null | undefined): string {
+  if (y == null) return "n.d.";
+  if (!ind || !CALENDAR.test(ind)) return schoolYear(y);
+  return ind.startsWith("wp_") && y >= PROJECTION_FROM ? `${y} (projection)` : String(y);
+}

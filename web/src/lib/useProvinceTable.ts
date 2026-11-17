@@ -26,13 +26,8 @@ export const TABLE_INDICATORS = [
 ] as const;
 
 /** Indicators dated by a calendar year (a survey), not a school year. */
-const CALENDAR_YEAR = new Set(["incidence_pauvrete"]);
-
-/** "2023/24", or "2019" for an indicator dated by a calendar year. */
-export function yearLabel(ind: string, y: number | null | undefined): string {
-  if (y == null) return "n.d.";
-  return CALENDAR_YEAR.has(ind) ? String(y) : schoolYear(y);
-}
+/** "2023/24", or "2019" for an indicator dated by a calendar year (shared with the atlas). */
+export { yearLabel } from "./format";
 
 export interface ProvinceMeta {
   pcode: string;

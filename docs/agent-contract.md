@@ -403,3 +403,17 @@ data: {"event":"done","reason":"error"}
 
 </details>
 <!-- fin:schema -->
+
+## Variables d'environnement du service
+
+| Variable | Rôle |
+|---|---|
+| `AGENT_PROVIDERS` | fournisseurs dans l'ordre (`groq` en production ; `free,groq` en local) |
+| `GROQ_API_KEY`, `FREE_LLM_API`, `GEMINI_API_KEY` | clés, lues côté serveur, jamais écrites dans un journal |
+| `FREE_LLM_BASE_URL`, `FREE_LLM_MODEL` | relais local ; refusé hors de `localhost` et quand `RENDER` ou `ENV=production` est posé |
+| `AGENT_GEMINI` | `1` pour autoriser Gemini |
+| `AGENT_TRUSTED_HOPS` | mandataires de confiance devant l'API (1 sur Render, 0 en local) ; sans eux, `X-Forwarded-For` est ignoré |
+| `AGENT_RATE_BURST`, `AGENT_RATE_PER_MIN`, `AGENT_DAILY_TOKENS` | limites par adresse et plafond journalier |
+| `ASSISTANT_CORPUS` (ou `CORPUS_PATH`) | corpus de la recherche documentaire ; absent dans l'image, la recherche renvoie une liste vide |
+| `MOORE_MT_URL` | service de traduction mooré des réponses libres (vide : phrases précalculées seulement) |
+| `DEPOT_MOTS_INTERDITS` | noms refusés dans les livrables ; sans elle, `export_serving.py` s'arrête |

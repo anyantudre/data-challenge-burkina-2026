@@ -45,7 +45,13 @@ Les fichiers fournis par les organisateurs (Excel principal, Data Pack) sont ré
 
 ## Relancer le projet
 
-Prérequis : Python 3.12 ou plus, Node.js 22, `make`.
+Prérequis : Python 3.12 ou plus, Node.js 22, `make` (Windows, Linux ou macOS : le Makefile choisit
+`.venv/Scripts` ou `.venv/bin`). Les variables d'environnement sont décrites dans `.env.example` :
+copiez-le en `.env` et remplissez seulement ce qui sert.
+
+La partie mooré (`make audio-mt`, `make audio-tts`, `make ui-mos`) n'est pas reproductible pendant la
+revue à l'aveugle : les modèles mooré affinés ne sont pas publiés, pour l'anonymat (`MOORE_MT_REPO`,
+`MOORE_TTS_DIR` et `HF_TOKEN` sont nécessaires). Les textes et les audios sont fournis précalculés.
 
 ```bash
 make setup        # environnement Python + dépendances du front
@@ -99,14 +105,21 @@ EE_PROJECT=<id-du-projet> make alphaearth
 
 ```
 pipeline/
-  common/        bronze (téléchargement + manifeste), nettoyage (journal, notes cachées, noms)
+  common/        bronze (téléchargement + manifeste), nettoyage (journal, noms), empreintes des notes cachées
   ingest/        un module par source (bronze -> silver)
   model/         modèle d'abandon : contrat, candidats, backtest, prévision, résidus
+  assistant/     corpus de documentation de l'assistant
+  fiches/        textes des fiches audio
+  moore/         traduction et voix mooré (GPU local), chaînes d'interface
   export_livraison.py   tables de travail pour le modèle
 dbt/
   models/        staging -> intermediate -> marts (étoile)
   tests/         contrôles qualité (complétude, sommes, absence de fuite)
 api/             FastAPI en lecture seule sur l'entrepôt
+  agent/         assistant : boucle d'outils, garde-fous, mode guidé, routes /agent
+scripts/         paquet de service (export_serving.py) et contrôles d'anonymat
+Dockerfile.api   image de l'API hébergée (registre privé seulement)
+render.yaml      hébergement : site statique et API, noms neutres
 web/             Next.js + Leaflet (voir web/README.md)
 airflow/dags/    même enchaînement que le Makefile, pour un rafraîchissement annuel
 tests/           tests Python

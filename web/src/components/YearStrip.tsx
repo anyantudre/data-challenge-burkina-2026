@@ -34,6 +34,8 @@ export interface YearStripProps {
   /** Some observed value carries a note: the checkbox is shown. */
   hasFlagged: boolean;
   onShowFlagged: (show: boolean) => void;
+  /** Label of a year (school year by default; calendar year for population and poverty). */
+  yearLabel?: (y: number) => string;
   /** Values not arrived yet: placeholder cells instead of the « no year » message. */
   loading?: boolean;
 }
@@ -88,6 +90,7 @@ function PlayIcon({ playing }: { playing: boolean }) {
 
 export default function YearStrip(p: YearStripProps) {
   const { years, forecastYears, year, onChange, playing, onPlayingChange, geo, rowsByYear, classesFor, showFlagged, hasFlagged, onShowFlagged, loading = false } = p;
+  const label = p.yearLabel ?? ((y: number) => schoolYear(y));
   const t = useT("atlas");
   const hatch = `mh${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const listRef = useRef<HTMLOListElement | null>(null);
@@ -193,13 +196,13 @@ export default function YearStrip(p: YearStripProps) {
           className={`${s.cell} ${isFc ? s.fc : ""}`}
           aria-current={current ? "true" : undefined}
           // The visible text is the name (2024/25 · prévision); observed years get « Année scolaire ».
-          aria-label={isFc ? undefined : t("frise.annee_aria", { annee: schoolYear(y) })}
+          aria-label={isFc ? undefined : t("frise.annee_aria", { annee: label(y) })}
           tabIndex={current || (year == null && y === years[0]) ? 0 : -1}
           onClick={() => choose(y)}
         >
           {mm ? <MiniSvg mm={mm} rows={rowsByYear.get(y)} classes={classesFor(y)} hatch={hatch} showFlagged={showFlagged} /> : <span className={s.noMap} />}
           <span className={s.yr}>
-            {schoolYear(y)}
+            {label(y)}
             {isFc && (
               <small>
                 <span className={s.dot}> · </span>
