@@ -8,9 +8,9 @@
 // tool), `filterView` (filter result), `rankRanges` (rank intervals), `bus` (tests).
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, type ModelSummary, type Source } from "@/lib/api";
-import { isRiskIndicator, quantileClasses, RISK_LABELS, riskClasses, riskOfRow, type Classes } from "@/lib/classify";
+import { isRiskIndicator, quantileClasses, RISK_LABELS, RISK_THRESHOLDS, riskClasses, riskOfRow, type Classes } from "@/lib/classify";
 import { fmt, schoolYear, yearLabel } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { closestAtLevel, indicatorAtLevel, isForecastable } from "@/lib/indicators";
@@ -795,6 +795,22 @@ export default function Atlas({
   const topAll = ranked.filter((r) => !r.unranked && (showFlagged || !isFlagged(r.row)));
   const top3 = topAll.filter((r, i) => i < 3 || (i < 5 && topAll[2] && r.rank === topAll[2].rank));
   const neutral = isNeutral(indicator);
+  // One line on the whole country, from the ranked values shown: units in the top risk class, median.
+  const summary = useMemo(() => {
+    if (!isRiskIndicator(indicator?.id) || topAll.length < 5) return null;
+    const vals = topAll.map((r) => r.value).sort((a, b) => a - b);
+    const m = vals.length >> 1;
+    const median = vals.length % 2 ? vals[m] : (vals[m - 1] + vals[m]) / 2;
+    const k = vals.filter((v) => v >= RISK_THRESHOLDS[2]).length;
+    const word = levelsWord.charAt(0).toUpperCase() + levelsWord.slice(1);
+    return t(isForecastView ? "resume.prevision" : "resume.observe", {
+      niveau: word,
+      annee: schoolYear(year),
+      k,
+      n: vals.length,
+      mediane: fmt(median, "%"),
+    });
+  }, [indicator, topAll, levelsWord, isForecastView, year, t]);
 
   const bodyClass = [
     s.body,
@@ -862,8 +878,11 @@ export default function Atlas({
 
   const masthead = (
     <header className={s.masthead}>
-      <h1 {...t.attrs("titre")}>{t("titre")}</h1>
-      <span className={s.sub}>{t("sous_titre")}</span>
+      <h1 {...t.attrs("titre")}>
+        <span className={s.titleLong}>{t("titre")}</span>
+        <span className={s.titleShort}>{t("titre_court")}</span>
+      </h1>
+      <span className={s.sub}>{summary ?? t("sous_titre")}</span>
       <span className={s.spacer} />
       {demo && (
         <span className={s.demo} role="status">
@@ -1027,7 +1046,8 @@ export default function Atlas({
               })}
               {"\u00a0: "}
               {top3.map((r, i) => (
-                <span key={r.pcode} className={s.topItem}>
+                <Fragment key={r.pcode}>
+                  <span className={s.topItem}>
                   <button
                     type="button"
                     className={s.topLink}
@@ -1052,8 +1072,10 @@ export default function Atlas({
                       <span className="badge-instable">{tc("mention.instable")}</span>
                     </>
                   ) : null}
-                  {i < top3.length - 1 ? ", " : ""}
-                </span>
+                  {i < top3.length - 1 ? "," : ""}
+                  </span>
+                  {i < top3.length - 1 ? " " : ""}
+                </Fragment>
               ))}
             </p>
             {!rightOpen && (

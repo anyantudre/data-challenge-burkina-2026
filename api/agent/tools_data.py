@@ -517,8 +517,8 @@ def model_quality() -> dict | None:
            "mae_backtest": r2((ev.get("selection_mae_backtest") or {}).get(best)),
            "annees_backtest": [school_year(y) for y in ev.get("annees_backtest", [])],
            "largeur_mediane_intervalle": r2((ev.get("intervalle_prevision") or {}).get("largeur_mediane")),
-           "lecture": "erreur du test sur une seule année calme ; l'erreur du backtest et la largeur "
-                      "de l'intervalle à 80 % sont les mesures à retenir"}
+           "lecture": "erreurs en points de taux ; l'année de test est calme : l'erreur des années de "
+                      "contrôle et la largeur de l'intervalle à 80 % sont les mesures à retenir"}
     if t.get("rappel_top10") is not None:
         out["top10_retrouvees"] = f"{round(t['rappel_top10'] * 10)}/10"
         out["top10_retrouvees_n"] = round(t["rappel_top10"] * 10)

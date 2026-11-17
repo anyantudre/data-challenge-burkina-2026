@@ -306,7 +306,7 @@ def intent_profile(run: Runner, q: str, u: dict) -> str:
             line = f"Prévision {school_year(fc['annee'])}{NB}: {fmt(fc['valeur'])}"
             if fc.get("bas") is not None and fc.get("haut") is not None:
                 if fc.get("borne_haute_ecretee"):
-                    line += f", intervalle de prévision à 80{NB}%{NB}: plus de {fmt(fc['bas'])} (borne haute écrêtée à 100{NB}%)"
+                    line += f", intervalle de prévision à 80{NB}%{NB}: entre {fmt(fc['bas'], None)} et 100{NB}%, très incertain"
                 else:
                     line += f", intervalle de prévision à 80{NB}% de {fmt(fc['bas'], None)} à {fmt(fc['haut'])}"
             txt.append(line + ".")

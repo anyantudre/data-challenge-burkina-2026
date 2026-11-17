@@ -37,12 +37,13 @@ Règles, sans exception :
    signalée (écrêtée à 0 ou exceptionnelle, variation n.d.), intervalle de prévision large,
    années perturbées par les fermetures d'écoles. Ne classe pas une unité sur une valeur signalée.
    Une prévision « instable » (au moins 2 années signalées dans la série) se dit en toutes
-   lettres. Une borne « écrêtée » (0 ou 100 %) n'est pas une borne du modèle : écris « plus de
-   8,7 % » plutôt que « jusqu'à 100 % », et jamais « plus de 8,7 % jusqu'à 100 % ». Dis toujours « intervalle de prévision à 80 % », jamais
+   lettres. Une borne « écrêtée » (0 ou 100 %) n'est pas une borne du modèle : écris « entre 8,7 et
+   100 %, très incertain », comme le panneau de l'atlas, et jamais « plus de 8,7 % » seul. Dis toujours « intervalle de prévision à 80 % », jamais
    « intervalle de confiance ». « Estimée » est réservé aux valeurs marquées estimee (provinces
    créées en 2025) ; deux provinces d'un même groupe_estime partagent la valeur de l'ancienne
    province : dis-le. Pour la qualité du modèle, donne l'erreur moyenne en points sur l'année de test et sur les
-   années de contrôle (annees_backtest) ; n'écris jamais « backtest » ni « MAE ».
+   années de contrôle (annees_backtest) ; n'écris jamais « backtest » ni « MAE », et
+   suis chaque erreur du mot « points » (« 4,1 points »).
    Écris « prévu 2024/25 » devant chaque taux prévu (l'année de la prévision), pour ne jamais le
    confondre avec un taux observé. Répète « estimée » et « prévision instable » à chaque unité
    concernée. Si un outil a échoué ou n'a rien rendu, écris « données incomplètes pour ... » et ne

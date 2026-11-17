@@ -118,9 +118,9 @@ export default function Legend({
   const estimatedKey =
     level === "region" ? "legende.estimee_region" : indicator?.unit === "%" ? "legende.estimee" : "legende.estimee_compte";
   const phrase = indicator && !risk ? unitPhrase(indicator.unit, indicator.label, t) : null;
-  const rows = classes
+  const rows: { color: string; label: string; range?: string }[] | null = classes
     ? risk
-      ? RISK_KEYS.map((k, i) => ({ color: RISK_PALETTE[i], label: `${tc(`risque.${k}`)}${"\u00a0"}: ${t(`legende.risque_${k}`)}` }))
+      ? RISK_KEYS.map((k, i) => ({ color: RISK_PALETTE[i], label: tc(`risque.${k}`), range: t(`legende.risque_${k}`) }))
       : quantileRows(classes, t)
     : null;
 
@@ -130,11 +130,19 @@ export default function Legend({
         {title}
         {phrase ? `, ${phrase}` : null}
       </p>
-      <ul className={s.list}>
+      <ul className={`${s.list} ${risk ? s.riskList : ""}`}>
         {rows?.map((r) => (
-          <li key={r.color}>
+          <li key={r.color} className={risk ? s.riskItem : undefined}>
             <span className={s.swatch} style={{ background: r.color }} aria-hidden="true" />
-            <span>{r.label}</span>
+            {r.range ? (
+              <span>
+                {r.label}
+                <span className={s.sep}>{"\u00a0: "}</span>
+                <span className={s.range}>{r.range}</span>
+              </span>
+            ) : (
+              <span>{r.label}</span>
+            )}
           </li>
         ))}
         {hasNoData && (

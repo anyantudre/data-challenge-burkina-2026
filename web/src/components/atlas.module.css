@@ -27,6 +27,21 @@
 .masthead .spacer {
   flex: 1;
 }
+.titleShort {
+  display: none;
+}
+/* Phones: a one-line title, so the map starts higher. */
+@media (max-width: 767.98px) {
+  .titleLong {
+    display: none;
+  }
+  .titleShort {
+    display: inline;
+  }
+  .masthead h1 {
+    font-size: 19px;
+  }
+}
 .demo {
   font-size: 13px;
   color: var(--warn-ink);
@@ -384,14 +399,13 @@
   color: var(--ink);
 }
 /* Name, value and badges are glued by no-break spaces; the list breaks after each comma. */
+/* A line break falls between two units, never inside one (name, rate, marks). */
 .topItem {
-  white-space: normal;
+  white-space: nowrap;
 }
-/* Phones: the top 3 as three lines, nothing cut. */
 @media (max-width: 767.98px) {
-  .topItem {
-    display: block;
-    padding: 2px 0;
+  .mapTitle {
+    font-size: 17px;
   }
 }
 .map {

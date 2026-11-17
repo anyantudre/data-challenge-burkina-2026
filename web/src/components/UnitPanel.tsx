@@ -408,7 +408,7 @@ function Loaded({
               {fc.lo != null && fc.hi != null ? (
                 fc.hi >= 100 ? (
                   <>
-                    {t("unite.intervalle_ecrete", { lo: fmt(fc.lo, unit) })} <small>{t("unite.borne_ecretee")}</small>
+                    {t("unite.intervalle_ecrete", { lo: fmt1(fc.lo) })} <small>{t("unite.borne_ecretee")}</small>
                   </>
                 ) : (
                   t("unite.intervalle_valeur", { lo: fmt1(fc.lo), hi: fmt(fc.hi, unit) })
