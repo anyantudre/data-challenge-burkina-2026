@@ -399,3 +399,45 @@ def test_tool_definitions_sent_to_the_model_are_compact():
     assert len(json.dumps(defs)) < len(json.dumps(S.tool_definitions(OFFERED)))
     chart = next(d for d in defs if d["function"]["name"] == "make_chart")["function"]["parameters"]
     assert "title" in chart["properties"]  # a field named title stays
+
+
+GIRLS_AND_CLOSED = {"filtre": {"criteres": [
+    {"indicateur": "abandon_primaire_filles", "op": ">=", "seuil": 10, "annee": 2023},
+    {"indicateur": "ecoles_fermees_primaire_province", "op": ">=", "seuil": 1, "annee": 2024}]}}
+
+
+def test_a_view_chosen_by_the_model_is_never_replaced_by_the_forecast(client):
+    chain = FakeChain([{"tools": [("screen_units", GIRLS_AND_CLOSED)]},
+                       {"tools": [("ui_set_view", {"ind": "abandon_primaire_filles", "year": 2023})]},
+                       {"tools": [("ui_highlight", {"pcodes": ["BF9101", "BF9102"], "label": "Filles et fermetures"})]},
+                       {"text": "Nabri et Tolga cumulent un fort abandon des filles et des écoles fermées."}])
+    use_chain(chain)
+    _, evs = chat(client, "Quelles provinces cumulent un fort abandon des filles et des écoles fermées ?",
+                  context={"ind": "abandon_primaire", "level": "province"})
+    _check_order(evs)
+    ui = [e["action"] for e in evs if e["event"] == "ui"]
+    assert [a["type"] for a in ui] == ["set_view", "highlight"]
+    assert ui[0]["ind"] == "abandon_primaire_filles" and ui[0]["year"] == 2023
+    assert not any(e["event"] == "tool_start" and e["id"] == "auto_view" for e in evs)
+
+
+def test_observed_criteria_put_the_map_on_their_indicator_not_on_the_forecast(client):
+    chain = FakeChain([{"tools": [("screen_units", GIRLS_AND_CLOSED)]},
+                       {"text": "Nabri et Tolga cumulent un fort abandon des filles et des écoles fermées."}])
+    use_chain(chain)
+    _, evs = chat(client, "Quelles provinces cumulent un fort abandon des filles et des écoles fermées ?",
+                  context={"ind": "abandon_primaire", "level": "province"})
+    ui = [e["action"] for e in evs if e["event"] == "ui"]
+    assert ui[0]["type"] == "set_view" and ui[0]["ind"] == "abandon_primaire_filles" and ui[0]["year"] == 2023
+
+
+def test_a_criterion_on_the_forecast_dropout_puts_the_map_on_the_forecast(client):
+    from api.agent.tools_data import forecast_year
+
+    chain = FakeChain([{"tools": [("screen_units", {"filtre": {"criteres": [
+        {"indicateur": "abandon_primaire", "op": ">=", "seuil": 10, "annee": forecast_year()}]}})]},
+        {"text": "Trois provinces dépassent ce seuil."}])
+    use_chain(chain)
+    _, evs = chat(client, "Quelles provinces dépasseront 10 % ?", context={"ind": "pop_5_14", "level": "province"})
+    ui = [e["action"] for e in evs if e["event"] == "ui"]
+    assert ui[0]["type"] == "set_view" and ui[0]["ind"] == "abandon_primaire" and ui[0]["year"] == forecast_year()

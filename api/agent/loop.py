@@ -159,14 +159,21 @@ def data_view(run: ToolRun) -> dict | None:
     if run.name == "forecast":
         return {"ind": run.full.get("indicateur"), "level": run.full.get("niveau"), "year": run.full.get("annee")}
     if run.name == "screen_units":
+        from api.agent.tools_data import CLOSED_PREFIX, forecast_year
+
         filtre = run.args.get("filtre") or {}
         crit = filtre.get("criteres") or []
-        if filtre.get("preset") or any(c.get("annee") for c in crit):
-            from api.agent.tools_data import forecast_year
-
-            return {"ind": "abandon_primaire", "level": "province", "year": forecast_year("abandon_primaire")}
-        if crit:  # observed criteria: the latest observed year of the first indicator
-            return {"ind": crit[0]["indicateur"], "level": "province"}
+        fy = forecast_year("abandon_primaire")
+        # Only a preset or a criterion on the forecast dropout puts the map on the forecast.
+        if filtre.get("preset") or any(c.get("indicateur") == "abandon_primaire" and c.get("annee") == fy
+                                       for c in crit):
+            return {"ind": "abandon_primaire", "level": "province", "year": fy}
+        if crit:  # the indicator and the year of the first criterion (null: latest observed year)
+            c = crit[0]
+            year = c.get("annee")
+            if year is not None and c["indicateur"].startswith(CLOSED_PREFIX):
+                year -= 1  # year A of a closure criterion reads the value of A-1
+            return {"ind": c["indicateur"], "level": "province", "year": year}
     return None
 
 
@@ -210,6 +217,7 @@ class Turn:
         self.ui = False  # a map action was emitted
         self.listed: tuple[list[str], str] | None = None  # units of the last list tool
         self.view: dict | None = None  # view of the figures of the last data tool
+        self.model_view = False  # the model chose the indicator of the map itself (ui_set_view)
         # View the map shows now: the context, then every ui_set_view of the turn.
         self.shown: dict = {"ind": ctx.ind, "level": ctx.level, "year": ctx.year}
 
@@ -226,6 +234,8 @@ class Turn:
         if (v := data_view(run)) is not None:
             self.view = v
         if run.name == "ui_set_view":
+            if run.events and isinstance(run.events[0], S.EvToolStart) and run.events[0].id != "auto_view"                     and "ind" in run.args:
+                self.model_view = True
             # An indicator or a level alone sends the map back to the latest observed year.
             new = {k: v for k, v in run.args.items() if k in ("ind", "level", "year")}
             if "year" not in new and ("ind" in new or "level" in new):
@@ -255,7 +265,7 @@ def view_runs(turn: Turn) -> list[ToolRun]:
     """Before a highlight: put the map on the indicator and year of the figures quoted, when the
     model did not. Returns the ui_set_view run (already added to the turn), or nothing."""
     v = turn.view
-    if not v:
+    if not v or turn.model_view:  # never undo a view the model chose in this turn
         return []
     want = {k: x for k, x in v.items() if x is not None}
     if all(turn.shown.get(k) == x for k, x in want.items()) and ("year" in want or turn.shown.get("year") is None):
