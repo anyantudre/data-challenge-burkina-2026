@@ -53,6 +53,8 @@ function sentence(t: string): string {
   return /[.!?]$/.test(x) ? x : `${x}.`;
 }
 
+const SHORT_LABELS = new Set(["abandon_primaire", "abandon_primaire_filles", "abandon_primaire_garcons"]);
+
 export default function Controls({
   indicators,
   levelIndicators,
@@ -72,9 +74,11 @@ export default function Controls({
   const ids = new Set(levelIndicators.map((i) => i.id));
   const offered = levelIndicators.filter((i) => !(i.id.startsWith("wp_") && ids.has(i.id.slice(3)) && i.id !== indicator?.id));
   const groups = groupByTheme(offered);
+  // Short labels where the full one is cut before what tells the variants apart (girls, boys).
+  const shortLabel = (i: Indicator) => (SHORT_LABELS.has(i.id) ? t(`indicateur.court.${i.id}`) : i.label);
   const option = (i: Indicator) => (
     <option key={i.id} value={i.id}>
-      {i.label}
+      {shortLabel(i)}
     </option>
   );
   const levelsWord = t(`niveaux.${level}`).toLowerCase();

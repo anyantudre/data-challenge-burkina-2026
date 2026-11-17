@@ -123,5 +123,8 @@
   "unite.sur_un_an": "Yʋʋm a ye loogr poore",
   "unite.voir_provinces": "N ges a porvẽnsã",
   "unite.provinces_de": "{nom} porvẽesã ({n})",
-  "unite.chargement_indicateur": "Bãngda zɩɩbo..."
+  "unite.chargement_indicateur": "Bãngda zɩɩbo...",
+  "indicateur.court.abandon_primaire": "Lekoll basgo, kamb fãa",
+  "indicateur.court.abandon_primaire_filles": "Lekoll basgo, kom-pugli",
+  "indicateur.court.abandon_primaire_garcons": "Lekoll basgo, kom-ribla"
 }

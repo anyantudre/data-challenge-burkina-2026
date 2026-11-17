@@ -255,5 +255,8 @@
   "unite.comparer_4": "Comparer les 4 premières",
   "unite.ctx.pendant": "pendant {annee}",
   "partager.liste_pdf": "Imprimer la liste des provinces à risque (PDF)",
-  "partager.fiche_pdf": "Fiche de la province (PDF)"
+  "partager.fiche_pdf": "Fiche de la province (PDF)",
+  "indicateur.court.abandon_primaire": "Abandon au primaire, ensemble",
+  "indicateur.court.abandon_primaire_filles": "Abandon au primaire, filles",
+  "indicateur.court.abandon_primaire_garcons": "Abandon au primaire, garçons"
 }
