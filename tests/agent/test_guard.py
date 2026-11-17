@@ -1,0 +1,70 @@
+"""Number guard, citations and French typography."""
+
+from __future__ import annotations
+
+from conftest import FakeChain, chat, use_chain
+
+from api.agent import guard as G
+from api.agent import schemas as S
+
+
+def test_french_numbers_are_read_and_years_left_aside():
+    got = [(raw, v, d) for raw, v, d in G.numbers_in(
+        "Loroum\u00a0: 27,9\u00a0% en 2024/25, 2e sur 47 provinces, 4\u00a0700 enfants, CP1, en 2023.")]
+    assert got == [("27,9", 27.9, 1), ("47", 47.0, 0), ("4\u00a0700", 4700.0, 0)]
+
+
+def test_a_fake_number_is_detected_and_rounding_is_tolerated():
+    allowed = G.allowed_numbers({"valeur": 27.89, "bas": 6.31, "rang": 2, "liste": [1, 2, 3]}, ["seuil 10 %"])
+    assert G.unverified("27,9\u00a0% ; de 6,3 ; 2e ; 3 unités ; seuil de 10\u00a0%", allowed) == []
+    assert G.unverified("27,9\u00a0% mais 31,4\u00a0% ailleurs", allowed) == ["31,4"]
+    assert G.unverified("28\u00a0%", allowed) == []  # 27.89 rounded to the unit
+    assert G.unverified("27,8\u00a0%", allowed) == ["27,8"]
+
+
+def test_shares_count_as_percentages():
+    assert G.unverified("couverture de 83,3\u00a0%", G.allowed_numbers({"c": 0.8333})) == []
+
+
+def test_citations_come_from_tool_sources():
+    cites = G.citations(["fct_indicator:abandon_primaire", "dim_unit", "modele_evaluation.json", "doc:x"],
+                        {"x": S.Citation(id="doc:x", title="Méthode, x", href="/methode#x")},
+                        {"abandon_primaire": "Taux d'abandon"}, flagged=True)
+    assert [c.id for c in cites] == ["donnees:abandon_primaire", "methode:decoupage", "methode:modele", "doc:x",
+                                     "methode:ecretage"]
+
+
+def test_typography():
+    t = G.typo_fr("Taux de 27,9 % : « élevé » ; voir https://exemple.org \u2014 fin!")
+    assert t == "Taux de 27,9\u00a0%\u00a0: «\u00a0élevé\u00a0»\u00a0; voir https://exemple.org, fin\u00a0!"
+    assert "\u2014" not in t and "\u2013" not in G.typo_fr("a \u2013 b")
+    assert G.typo_fr("Karo\u2011Peli") == "Karo-Peli"
+
+
+def test_the_loop_retries_once_then_marks_unverified(client):
+    chain = FakeChain([
+        {"tools": [("unit_profile", {"pcode": "BF9101", "inds": ["abandon_primaire"]})]},
+        {"text": "Nabri\u00a0: prévision de 24,6\u00a0% en 2024/25, contre 99,9\u00a0% ailleurs."},
+        {"text": "Nabri\u00a0: prévision de 24,6\u00a0% en 2024/25, et 77,7\u00a0% encore."},
+    ])
+    use_chain(chain)
+    _, evs = chat(client, "Profil de Nabri")
+    checks = [e for e in evs if e["event"] == "check"]
+    assert checks[0] == {"event": "check", "status": "retry", "unverified": ["99,9"]}
+    assert checks[-1] == {"event": "check", "status": "unverified", "unverified": ["77,7"]}
+    text = "".join(e["text"] for e in evs if e["event"] == "delta")
+    assert "99,9" not in text and "77,7" in text
+    assert evs[-1] == {"event": "done", "reason": "end"}
+
+
+def test_a_verified_answer_passes_without_retry(client):
+    chain = FakeChain([
+        {"tools": [("forecast", {"pcodes": ["BF9101"]})]},
+        {"text": "Nabri : 24,6 % prévu en 2024/25 (intervalle de 12,1 à 40,2 %), rang 1 sur 6."},
+    ])
+    use_chain(chain)
+    _, evs = chat(client, "Prévision pour Nabri ?")
+    assert [e for e in evs if e["event"] == "check"] == [{"event": "check", "status": "ok", "unverified": []}]
+    cites = next(e for e in evs if e["event"] == "citations")["citations"]
+    assert {"donnees:abandon_primaire", "methode:modele"} <= {c["id"] for c in cites}
+    assert len(chain.calls) == 2

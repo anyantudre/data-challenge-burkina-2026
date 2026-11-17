@@ -1,0 +1,84 @@
+"""Limits of the assistant: a token bucket per client IP and a cap of LLM tokens per day.
+
+- AGENT_RATE_BURST (default 8) requests at once, refilled at AGENT_RATE_PER_MIN (default 6) per
+  minute, per IP. Behind the proxy the IP is the first address of X-Forwarded-For.
+- AGENT_DAILY_TOKENS (default 300000): above it the assistant answers in guided mode until the
+  next UTC day.
+In memory, per process: enough for one small instance; a restart resets the counters.
+"""
+
+from __future__ import annotations
+
+import os
+import time
+from datetime import datetime, timezone
+from threading import Lock
+
+from starlette.requests import Request
+
+_lock = Lock()
+_buckets: dict[str, tuple[float, float]] = {}  # ip -> (tokens, last refill)
+_day: dict[str, int] = {"day": 0, "used": 0}
+MAX_IPS = 10000
+
+
+def _num(name: str, default: float) -> float:
+    try:
+        return float(os.environ.get(name, default))
+    except ValueError:
+        return default
+
+
+def client_ip(request: Request) -> str:
+    fwd = request.headers.get("x-forwarded-for")
+    if fwd:
+        return fwd.split(",")[0].strip()[:64]
+    return request.client.host if request.client else "inconnu"
+
+
+def take(ip: str) -> int | None:
+    """None when the request may go, else the seconds to wait."""
+    burst = _num("AGENT_RATE_BURST", 8)
+    rate = _num("AGENT_RATE_PER_MIN", 6) / 60.0
+    now = time.monotonic()
+    with _lock:
+        tokens, last = _buckets.get(ip, (burst, now))
+        tokens = min(burst, tokens + (now - last) * rate)
+        if tokens < 1:
+            _buckets[ip] = (tokens, now)
+            return max(1, int((1 - tokens) / rate) + 1) if rate > 0 else 3600
+        _buckets[ip] = (tokens - 1, now)
+        if len(_buckets) > MAX_IPS:  # forget the oldest clients
+            for k in sorted(_buckets, key=lambda k: _buckets[k][1])[: MAX_IPS // 10]:
+                _buckets.pop(k, None)
+    return None
+
+
+def _today() -> int:
+    return int(datetime.now(timezone.utc).strftime("%Y%m%d"))
+
+
+def budget_left() -> bool:
+    with _lock:
+        if _day["day"] != _today():
+            _day.update(day=_today(), used=0)
+        return _day["used"] < _num("AGENT_DAILY_TOKENS", 300000)
+
+
+def spend(tokens: int) -> None:
+    with _lock:
+        if _day["day"] != _today():
+            _day.update(day=_today(), used=0)
+        _day["used"] += max(0, int(tokens))
+
+
+def seconds_to_tomorrow() -> int:
+    now = datetime.now(timezone.utc)
+    return int(86400 - (now.hour * 3600 + now.minute * 60 + now.second))
+
+
+def reset() -> None:
+    """Tests only."""
+    with _lock:
+        _buckets.clear()
+        _day.update(day=0, used=0)
