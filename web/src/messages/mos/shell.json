@@ -44,5 +44,12 @@
   "fiches.aucune": "Sebr ka be n zems ne «\u00a0{q}\u00a0» ye.",
   "fiches.compte": "{provinces} porvẽnsã sẽn be {regions} reezõ wã pʋgẽ",
   "onglets.unite_vide": "Yãk-y zĩig sẽn be kartã zugu, baoosgẽ wã, bɩ zĩiga ning pʋgẽ sẽn na yɩl n wilg a seb-vãoogã ka.",
-  "selection.outils": "Tʋʋm-teoogo"
+  "selection.outils": "Tʋʋm-teoogo",
+  "fiches.audio_lien": "Moorã koɛɛg-koɛɛga, {nom}",
+  "fiches.audio_ouvre": "gomtaab ning sẽn be yʋʋr sɛɛgẽ wã pakda sullã sẽn be atlasã pʋgẽ wã, ne a koeesã karemdga.",
+  "onglets.masquer": "N solge",
+  "onglets.badge_unites": "Inite",
+  "nav.menu": "Riibo",
+  "tete.titre": "Na-kẽndre, la buud-gomde",
+  "bandeau.titre": "Keoogre, lebgr wɛɛngẽ"
 }

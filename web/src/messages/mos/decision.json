@@ -103,5 +103,7 @@
   "matrice.base_pop": "Kom-bãooneg {n} sẽn tar yʋʋm a 5 n dabd 14 yʋʋm {annee} pʋgẽ.",
   "commun.tous_eleves": "Tʋʋm-te-kãensã gomda karen-biisã fãa basg yelle.",
   "panier.intervalle_region": "Wakat sẽn pa sõdge reezõ yĩnga",
-  "panier.sans_donnee": "Zĩ-kãens ka be ye: {indicateurs}."
+  "panier.sans_donnee": "Zĩ-kãens ka be ye: {indicateurs}.",
+  "filtre.preset_actif": "Kosg sẽn be tʋʋlgo",
+  "filtre.modifier_criteres": "Tek nao-tũudsã"
 }

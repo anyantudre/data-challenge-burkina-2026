@@ -19,5 +19,17 @@
   "selection.assistant_one": "Sõangdã yãkre: Zona {count}",
   "selection.assistant_other": "Sõangdã yãkre: Zõ-rãmb {count}",
   "selection.panier_one": "Zĩig {count} yãkrã pʋgẽ",
-  "selection.panier_other": "Zĩis {count} la b yãk yã"
+  "selection.panier_other": "Zĩis {count} la b yãk yã",
+  "action.retour_carte": "Lebg kartẽ wã",
+  "app.nom": "Karẽn-bi-bãooneg sẽn tõe n wa kong lekollẽ wã gesgo",
+  "audio.langue_fr": "Fãrense",
+  "audio.titre": "{langue} koɛɛg-koɛɛga",
+  "audio.nature": "Koɛɛgã sẽn yaa to-to",
+  "audio.erreur": "Kareng ka tõe ye: b ka tõog n ning koeesã ye.",
+  "audio.pause": "Yãk koeesã koɛɛg-koɛɛga",
+  "audio.lire": "Karem koɛɛg-koɛɛga",
+  "audio.position": "Zĩig sẽn be koɛɛg-koɛɛgẽ",
+  "audio.texte_mos": "Koɛɛg ne moore",
+  "audio.texte_fr": "Koɛɛg ne farend goama",
+  "evitement.assistant": "N kẽng sõangdã nengẽ"
 }

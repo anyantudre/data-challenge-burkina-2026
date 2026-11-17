@@ -134,5 +134,16 @@
   "ecouter": "Kelg koɛɛg-koɛɛgã ne moore",
   "sources.donnees": "Kibay yita",
   "ui.zones_citees": "Zĩis nins yell d sẽn gomã",
-  "ui.label_prevision": "{label} yʋʋm {annee} soabã pʋgẽ"
+  "ui.label_prevision": "{label} yʋʋm {annee} soabã pʋgẽ",
+  "page.liste.titre_selection": "Porvẽes-rãmb yãkre",
+  "page.liste.critere_preset": "Sẽn na yɩl n bãnge: {regle}.",
+  "page.liste.compte_one": "Porvẽnsã {count}.",
+  "page.liste.compte_other": "Porvẽens-rãmb {count}.",
+  "page.liste.province": "Porvẽnsã",
+  "page.liste.probable": "Tõe tɩ yaa {p10} ne {p90} sʋka",
+  "page.liste.remarques": "N gʋlse",
+  "page.liste.lien": "Sẽn tɩ loe ne seb-kãnga: {url}",
+  "annonce.carte_one": "Seb-paallã: Zĩig {count} b sẽn vẽneg n wilgi.",
+  "annonce.carte_other": "Seb-paalle: Zĩis {count} la b vẽneg-yã.",
+  "erreur.quota_demain": "Raarã sẽn ta to-to. Lebg-y n mak-y beoogo, bɩ y sok sokr sẽn wilgd sore."
 }
