@@ -9,8 +9,8 @@
 --       before 31 October of `annee`. A year without a newer situation than the year before is
 --       not repeated: the series stops at its last real year (2023, situation of March 2023).
 --   incidence_pauvrete : poverty incidence 2019 (regional poverty profiles), ONE value per
---       province, annee = annee_reference = 2019; the regional value is used where the province
---       is not published.
+--       province, annee = annee_reference = 2019. Province values only: a province the profiles
+--       do not publish stays without value (the regional value is not carried down to it).
 with geo as (
     select commune_pcode, province_pcode_old_from_commune as province_pcode_old, region_pcode_old
     from {{ ref('stg_admin_commune') }}
@@ -50,21 +50,10 @@ pdi as (
     group by all
 ),
 
-pauvrete_src as (
-    select level, pcode_old, value
-    from read_parquet('{{ var("silver") }}/contexte_province.parquet')
-    where indicator = 'incidence_pauvrete' and level in ('province', 'region')
-),
-provinces as (
-    select distinct province_pcode_old, region_pcode_old from geo
-),
 pauvrete as (
-    select p.province_pcode_old,
-           coalesce(pp.value, pr.value) as value,
-           pp.value is null and pr.value is not null as depuis_region
-    from provinces p
-    left join pauvrete_src pp on pp.level = 'province' and pp.pcode_old = p.province_pcode_old
-    left join pauvrete_src pr on pr.level = 'region' and pr.pcode_old = p.region_pcode_old
+    select pcode_old as province_pcode_old, value
+    from read_parquet('{{ var("silver") }}/contexte_province.parquet')
+    where indicator = 'incidence_pauvrete' and level = 'province'
 )
 
 select province_pcode_old, annee, indicator_id, value, n_communes, false as depuis_region,
@@ -75,6 +64,6 @@ select province_pcode_old, annee, 'pdi_total', pdi_total, n_communes, false, dat
 union all
 select province_pcode_old, annee, 'pdi_enfants', pdi_enfants, n_communes, false, date_situation, annee from pdi
 union all
-select province_pcode_old, 2019, 'incidence_pauvrete', value, null, depuis_region, null, 2019
+select province_pcode_old, 2019, 'incidence_pauvrete', value, null, false, null, 2019
 from pauvrete
 where value is not null

@@ -339,7 +339,7 @@ COLUMNS["fct_contexte"] = {
     "indicator_id": ("ecoles_fermees_primaire, pdi_total, pdi_enfants ou incidence_pauvrete", ""),
     "value": ("Valeur de l'indicateur", "selon l'indicateur"),
     "n_communes": ("Nombre de communes agrégées", "communes"),
-    "depuis_region": ("Vrai si la valeur provinciale manque et que la valeur régionale est utilisée", "booléen"),
+    "depuis_region": ("Vrai si la valeur vient de la région et non de la province ; toujours faux aujourd'hui (pauvreté : valeurs des provinces seulement)", "booléen"),
     "date_situation": ("Date de la situation PDI retenue", "date"),
 }
 COLUMNS["bridge_province_2025"] = {"poids": ("Part de la population 5-14 ans de l'ancienne province vivant dans la province 2025", "part (0-1)")}
