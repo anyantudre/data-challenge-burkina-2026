@@ -879,27 +879,20 @@ export default function Atlas({
     () => years.filter((y) => !forecastYears.has(y) || y === forecastYear),
     [years, forecastYears, forecastYear],
   );
-  // [ and ] step through the years, Space plays the strip (outside fields, buttons and dialogs).
+  // Space plays the strip (outside fields, buttons and dialogs); [ and ] are YearStrip's own keys.
   useEffect(() => {
     if (!layout) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || isTyping(e)) return;
       if (document.querySelector('[aria-modal="true"]:not([inert])')) return;
-      if (stripYears.length < 2 || year == null) return;
-      if (e.key === "[" || e.key === "]") {
-        const j = stripYears.indexOf(year) + (e.key === "[" ? -1 : 1);
-        if (j < 0 || j >= stripYears.length) return;
-        e.preventDefault();
-        setPlaying(false);
-        setYear(stripYears[j]);
-      } else if (e.key === " " && !(e.target as HTMLElement | null)?.closest?.("button, a, summary, label, [role='tab'], [role='option']")) {
-        e.preventDefault();
-        setPlaying((p) => !p);
-      }
+      if (stripYears.length < 2 || e.key !== " ") return;
+      if ((e.target as HTMLElement | null)?.closest?.("button, a, summary, label, [role='tab'], [role='option']")) return;
+      e.preventDefault();
+      setPlaying((p) => !p);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [layout, stripYears, year, setYear]);
+  }, [layout, stripYears]);
 
   const commands = useMemo<ShellCommand[]>(() => {
     const out: ShellCommand[] = [];
@@ -1180,6 +1173,19 @@ export default function Atlas({
             hasDimmed={dimmed.size > 0}
             maxShown={maxShown}
             yearLabel={yearLabel(indicator?.id, year)}
+            hasForecast={forecastYear != null}
+            top={top3.map((r) => ({
+              pcode: r.pcode,
+              name: r.name,
+              value: r.value,
+              estimated: !!r.row.is_estimated,
+              instable: !!r.row.instable,
+              flagged: isFlagged(r.row),
+            }))}
+            onPick={select}
+            onHover={setHovered}
+            showFlagged={showFlagged}
+            onShowFlagged={(v) => set({ signalees: v ? "1" : null })}
           />
         </div>
         {(loading || pending) && (
@@ -1210,7 +1216,7 @@ export default function Atlas({
           classesFor={classesFor}
           yearLabel={(y) => yearLabel(indicator?.id, y)}
           showFlagged={showFlagged}
-          hasFlagged={hasFlagged}
+          hasFlagged={hasFlagged && !mapMarks.flagged}
           onShowFlagged={(v) => set({ signalees: v ? "1" : null })}
           loading={pending}
         />
@@ -1481,7 +1487,6 @@ export default function Atlas({
                       )}
                     </p>
                   ) : null}
-                  {topNode}
                 </header>
                 {viewbar}
                 {error && (

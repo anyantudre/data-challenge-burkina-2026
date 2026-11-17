@@ -177,12 +177,19 @@
   padding: 0;
   list-style: none;
 }
+/* A name is never cut for its marks: when they do not fit, the value goes under it, on the right. */
 .top li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 0 8px;
   min-width: 0;
+}
+.top li .pick,
+.top li .pickText {
+  flex: 1 0 auto;
+  max-width: 100%;
 }
 .pick,
 .pickText {
@@ -214,6 +221,7 @@
   align-items: center;
 }
 .topValue {
+  margin-left: auto;
   display: inline-flex;
   flex-wrap: wrap;
   justify-content: flex-end;

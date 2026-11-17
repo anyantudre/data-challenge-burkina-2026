@@ -42,6 +42,8 @@ interface Props {
   top?: LegendTop[];
   /** Opens a unit of the most affected list. */
   onPick?: (pcode: string) => void;
+  /** Hover of a unit of that list (the map outlines it). */
+  onHover?: (pcode: string | null) => void;
   /** Flagged values drawn in colour; with onShowFlagged, the checkbox is in the cartouche. */
   showFlagged?: boolean;
   onShowFlagged?: (show: boolean) => void;
@@ -125,6 +127,7 @@ export default function Legend({
   hasForecast = false,
   top,
   onPick,
+  onHover,
   showFlagged = false,
   onShowFlagged,
 }: Props) {
@@ -234,7 +237,13 @@ export default function Legend({
               {top.map((r) => (
                 <li key={r.pcode}>
                   {onPick ? (
-                    <button type="button" className={s.pick} onClick={() => onPick(r.pcode)}>
+                    <button
+                      type="button"
+                      className={s.pick}
+                      onClick={() => onPick(r.pcode)}
+                      onMouseEnter={() => onHover?.(r.pcode)}
+                      onMouseLeave={() => onHover?.(null)}
+                    >
                       {r.name}
                     </button>
                   ) : (
