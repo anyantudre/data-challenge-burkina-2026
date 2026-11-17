@@ -6,7 +6,7 @@ import { useRef, type CSSProperties } from "react";
 import { useInView } from "motion/react";
 import {
   ChartLineUp,
-  Sparkle,
+  Robot,
   Database,
   Function as FunctionIcon,
   PlugsConnected,
@@ -78,7 +78,7 @@ const STEPS: Step[] = [
     section: "usage-ia",
     title: "Assistant",
     detail: "outils, nombres comparés avant affichage",
-    icon: Sparkle,
+    icon: Robot,
   },
   {
     href: "traduction",
