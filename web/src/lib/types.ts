@@ -41,7 +41,7 @@ export interface ValueRow {
   lo: number | null;
   hi: number | null;
   kind: Kind;
-  /** true when moved from the former division by surface share (provinces split in 2025). */
+  /** true for the provinces created in 2025: rate of the former province, enrolment weighted by WorldPop. */
   is_estimated?: boolean;
   /** Short explanation of an unusual value (e.g. schools closed counted as dropouts, rate clipped to 0). */
   note?: string | null;
@@ -83,4 +83,8 @@ export interface UnitFiche {
   n?: number | null;
   /** School year of the forecast the rank and class refer to. */
   year?: number | null;
+  /** Observed years of the dropout series that carry a note (clipped to 0, exceptional). */
+  annees_signalees?: number[];
+  /** At least 2 flagged years: the forecast rests on an unstable series. */
+  instable?: boolean;
 }

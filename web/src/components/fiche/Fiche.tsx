@@ -26,7 +26,6 @@ type State =
       source: Source;
     };
 
-const WAIT = "En attente du modèle";
 
 // ---------- small helpers ----------
 
@@ -203,7 +202,6 @@ function MiniChart({
     spec.forecast && fcYear != null
       ? main.points.find((p) => p.kind === "forecast" && p.year === fcYear && p.value != null) ?? null
       : null;
-  const fcPending = spec.forecast && fcYear != null && years.includes(fcYear) && !fcPoint;
 
   const label = `${spec.title}, ${spec.series.map((s) => s.name).join(" et ")}, de ${shortYear(years[0])} à ${shortYear(years[n - 1])}`;
 
@@ -229,20 +227,6 @@ function MiniChart({
       );
   });
 
-  if (fcPending && fcYear != null) {
-    out.push(
-      <g key="fcwait">
-        <rect
-          className={f.fcCol}
-          x={x(fcYear) - step / 2 + 1}
-          y={m.t}
-          width={step - 2}
-          height={ih}
-          fill={`url(#h${uid})`}
-        />
-      </g>,
-    );
-  }
 
   if (spec.kind === "bars") {
     const s = main;
@@ -367,11 +351,6 @@ function MiniChart({
         </ol>
       )}
       {spec.caption && <p className={f.cap}>{spec.caption}</p>}
-      {fcPending && fcYear != null && (
-        <p className={f.cap}>
-          <i className={f.kHatch} aria-hidden="true" /> {schoolYear(fcYear)} : prévision et intervalle en attente du modèle.
-        </p>
-      )}
       {fcPoint && (
         <p className={f.cap}>
           {schoolYear(fcPoint.year)} : prévision {fmt(fcPoint.value, "%")}
@@ -651,7 +630,7 @@ export default function Fiche({ pcode }: { pcode: string }) {
             , <Ord n={rank.rank} /> sur {rank.n} {levelPlural}
           </>
         ) : null}
-        .{prev && prev.value != null ? ` Il était de ${fmt(prev.value, "%")} en ${schoolYear(prev.year)}.` : ""}
+        .{prev && prev.value != null && !prev.note ? ` Il était de ${fmt(prev.value, "%")} en ${schoolYear(prev.year)}.` : ""}
         {med != null ? ` La médiane des ${levelPlural} est de ${fmt(med, "%")}.` : ""}
         {view.estimated && card.former?.province
           ? ` Valeur estimée\u00a0: la ${levelWord} reprend le taux de l'ancienne province ${card.former.province}, scindée en 2025.`
@@ -745,9 +724,15 @@ export default function Fiche({ pcode }: { pcode: string }) {
                 <div>
                   <span className={f.k}>Sur un an</span>
                   <span className={f.v}>
-                    {view.prev?.value != null && view.cur.value != null ? points(view.cur.value - view.prev.value) : "n.d."}
+                    {view.prev?.value != null && view.cur.value != null && !view.prev.note && !view.cur.note
+                      ? points(view.cur.value - view.prev.value)
+                      : "n.d."}
                   </span>
-                  <span className={f.d}>par rapport à {schoolYear(view.cur.year - 1)}</span>
+                  <span className={f.d}>
+                    {view.prev?.note || view.cur.note
+                      ? "valeur signalée, variation non calculée (voir la note)"
+                      : `par rapport à ${schoolYear(view.cur.year - 1)}`}
+                  </span>
                 </div>
                 <div>
                   <span className={f.k}>Rang observé</span>
@@ -772,11 +757,10 @@ export default function Fiche({ pcode }: { pcode: string }) {
               <p className={f.reading}>Pas de taux d&apos;abandon publié pour cette unité.</p>
             )}
 
-            {view.fcYear != null && (
-              <section className={f.fcSec} aria-label={`Prévision ${schoolYear(view.fcYear)}`}>
+            {view.fcYear != null && view.fc && (
+              <section className={f.fcSec} aria-label={`Prévision du taux d'abandon, ${schoolYear(view.fcYear)}`}>
                 <div className={f.secHead}>
-                  <h2>Prévision {schoolYear(view.fcYear)}</h2>
-                  {!view.fc && !view.riskClass && <span className={f.waitTag}>{WAIT}</span>}
+                  <h2>Prévision du taux d&apos;abandon, {schoolYear(view.fcYear)}</h2>
                 </div>
                 <div className={f.slots}>
                   <Slot k={`Taux prévu ${schoolYear(view.fcYear)}`} v={view.fc ? fmt(view.fc.value, "%") : null} />
@@ -861,9 +845,9 @@ export default function Fiche({ pcode }: { pcode: string }) {
 
 function Slot({ k, v }: { k: string; v: ReactNode | null }) {
   return (
-    <div className={v == null ? `${f.slot} ${f.slotWait}` : f.slot}>
+    <div className={f.slot}>
       <span className={f.slotK}>{k}</span>
-      <span className={f.slotV}>{v ?? WAIT}</span>
+      <span className={f.slotV}>{v ?? "n.d."}</span>
     </div>
   );
 }

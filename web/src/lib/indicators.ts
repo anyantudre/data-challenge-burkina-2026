@@ -46,6 +46,20 @@ export function closestAtLevel(wanted: Indicator | null, all: Indicator[], level
   );
 }
 
+/** The model forecasts the primary dropout rates (total, girls, boys) per province; regions are rebuilt from the provinces. */
+export function isForecastable(indicator: Indicator | null | undefined, level: Level | string | null | undefined): boolean {
+  return !!indicator && indicator.id.startsWith("abandon_primaire") && !!level && level !== "commune";
+}
+
+/**
+ * Indicator shown at `level` for the requested one: the same, or null when it is not published there.
+ * No silent fallback: the reader picks another indicator (closestAtLevel gives a suggestion).
+ */
+export function indicatorAtLevel(wanted: Indicator | null, all: Indicator[], level: Level): Indicator | null {
+  if (!wanted) return all.find((i) => i.levels.includes(level)) ?? null;
+  return wanted.levels.includes(level) ? wanted : null;
+}
+
 // ---------- fiche ----------
 
 export type FicheRole =

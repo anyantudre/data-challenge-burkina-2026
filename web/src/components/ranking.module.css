@@ -1,6 +1,5 @@
 /* Ranking of units (direction A), right column. */
 .ranking {
-  --hatch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Cpath d='M-1 1l2-2M0 6l6-6M5 7l2-2' stroke='%23c3c8ce' stroke-width='1'/%3E%3C/svg%3E");
   --wash: #eaf0f6;
   padding-top: 16px;
   font-variant-numeric: tabular-nums;
@@ -30,6 +29,10 @@
   grid-template-columns: 28px minmax(0, 1fr) 40px 58px 70px;
   column-gap: 8px;
   align-items: center;
+}
+/* no forecast column (indicator not forecast at this level) */
+.grid.noExtra {
+  grid-template-columns: 28px minmax(0, 1fr) 56px 64px;
 }
 .cols {
   padding: 4px;
@@ -134,8 +137,8 @@
   display: inline-block;
   width: 24px;
   height: 16px;
-  border: 1px dashed var(--rule-strong);
-  background: var(--bg) var(--hatch);
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
 }
 .risk {
   display: inline-flex;
@@ -144,10 +147,10 @@
 .risk i {
   width: 8px;
   height: 12px;
-  border: 1px dashed var(--rule-strong);
-  background: var(--bg) var(--hatch);
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
 }
-/* forecast delivered: rank in the slot, risk boxes filled up to the class (blue ramp) */
+/* rank in the slot, risk boxes filled up to the class (blue ramp) */
 .slotOn {
   display: inline-grid;
   place-items: center;
@@ -210,6 +213,9 @@
   .grid {
     grid-template-columns: 24px minmax(0, 1fr) 28px 56px 60px;
     column-gap: 6px;
+  }
+  .grid.noExtra {
+    grid-template-columns: 24px minmax(0, 1fr) 40px 60px;
   }
   .slot {
     width: 18px;

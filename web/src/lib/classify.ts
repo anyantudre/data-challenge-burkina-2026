@@ -1,15 +1,37 @@
-// Fixed class breaks for a choropleth: quantiles computed over every year of an
-// indicator at a given level, so colours mean the same thing from one year to the next.
+// Class breaks for the choropleth.
+// - Observed years: quantiles over the OBSERVED values of every year of an indicator at a given
+//   level, so colours mean the same thing from one year to the next (forecasts never move them).
+// - Forecast year: the four risk classes of the model (below 5 %, 5 to 10, 10 to 20, 20 and above),
+//   the same thresholds as the API's risk_class.
 
 // Sequential single-hue blue, light to dark (5 classes).
 export const PALETTE = ["#dbe5ef", "#a9c0d8", "#6f94ba", "#3f6d99", "#1f4466"];
+/** Four risk classes on the same ramp (the middle step is dropped so neighbours stay distinct). */
+export const RISK_PALETTE = [PALETTE[0], PALETTE[1], PALETTE[3], PALETTE[4]];
+/** Lower bounds of the classes modéré, élevé, très élevé (dropout rate, %). */
+export const RISK_THRESHOLDS = [5, 10, 20];
+/** Keys of the risk classes, in order (labels in the i18n catalogue, common:risque.*). */
+export const RISK_KEYS = ["faible", "modere", "eleve", "tres_eleve"] as const;
+export type RiskKey = (typeof RISK_KEYS)[number];
+
 export const NO_DATA_FILL = "url(#nodata-hatch)";
+/** Value carrying a note (clipped to 0, exceptional), hatched unless the reader asks to see it. */
+export const FLAGGED_FILL = "url(#flagged-hatch)";
+/** Unit the active filter cannot evaluate (missing or flagged value). */
+export const UNEVALUABLE_FILL = "url(#uneval-hatch)";
 export const NO_DATA_SWATCH = "#ececec";
 
 export interface Classes {
-  breaks: number[]; // inner thresholds, length PALETTE.length - 1
+  breaks: number[]; // inner thresholds, length palette.length - 1
   min: number;
   max: number;
+  /** Colours, light to dark; PALETTE when absent. */
+  palette?: string[];
+  /**
+   * "quantile": v goes to class i when breaks[i-1] < v <= breaks[i].
+   * "risk": v goes to class i when breaks[i-1] <= v < breaks[i] (5 is modéré, 20 is très élevé).
+   */
+  kind?: "quantile" | "risk";
 }
 
 function quantile(sorted: number[], p: number): number {
@@ -24,16 +46,58 @@ export function quantileClasses(values: number[], k = PALETTE.length): Classes |
   if (xs.length === 0) return null;
   const breaks: number[] = [];
   for (let i = 1; i < k; i++) breaks.push(quantile(xs, i / k));
-  return { breaks, min: xs[0], max: xs[xs.length - 1] };
+  return { breaks, min: xs[0], max: xs[xs.length - 1], palette: PALETTE, kind: "quantile" };
+}
+
+/** The four risk classes of a forecast dropout rate. `values` only set min and max. */
+export function riskClasses(values: number[] = []): Classes {
+  const xs = values.filter((v) => Number.isFinite(v));
+  return {
+    breaks: [...RISK_THRESHOLDS],
+    min: xs.length ? Math.min(...xs) : 0,
+    max: xs.length ? Math.max(...xs) : RISK_THRESHOLDS[RISK_THRESHOLDS.length - 1],
+    palette: RISK_PALETTE,
+    kind: "risk",
+  };
+}
+
+/** Risk class index (0 faible to 3 très élevé) of a rate, -1 when unknown. */
+export function riskIndexOf(v: number | null | undefined): number {
+  if (v == null || !Number.isFinite(v)) return -1;
+  let i = 0;
+  while (i < RISK_THRESHOLDS.length && v >= RISK_THRESHOLDS[i]) i++;
+  return i;
 }
 
 export function classOf(v: number, c: Classes): number {
   let i = 0;
-  while (i < c.breaks.length && v > c.breaks[i]) i++;
+  if (c.kind === "risk") {
+    while (i < c.breaks.length && v >= c.breaks[i]) i++;
+  } else {
+    while (i < c.breaks.length && v > c.breaks[i]) i++;
+  }
   return i;
 }
 
 export function colorFor(v: number | null | undefined, c: Classes | null): string | null {
   if (v == null || !Number.isFinite(v) || !c) return null;
-  return PALETTE[classOf(v, c)];
+  return (c.palette ?? PALETTE)[classOf(v, c)];
+}
+
+/** Labels of the risk classes sent by the API (risk_class), in the order of RISK_KEYS. */
+export const RISK_LABELS = ["faible", "modéré", "élevé", "très élevé"] as const;
+
+const norm = (v: string) =>
+  v
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[_-]+/g, " ")
+    .trim()
+    .toLowerCase();
+
+/** Index of an API risk label (accents, case and "_" ignored), -1 when unknown. */
+export function riskIndex(label: string | null | undefined): number {
+  if (!label) return -1;
+  const k = norm(label);
+  return RISK_LABELS.findIndex((l) => norm(l) === k);
 }
