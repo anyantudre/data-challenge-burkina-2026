@@ -73,15 +73,24 @@
   width: var(--nav-w);
 }
 
-/* 1024 px and up, page with view settings: folding hides the tree, never the settings. The column
+/* 1280 px and up, page with view settings: folding hides the tree, never the settings. The column
    keeps --ctx-w, the tree opens over the content below 1440 px. Before hydration (data-nav="auto")
-   the server state is resolved here, so nothing moves when the script runs. */
+   the server state is resolved here, so nothing moves when the script runs.
+   1024 to 1279 px: the settings fold with the tree into the « Menu » overlay, so the map and its
+   legend keep the first screen. */
 @media (min-width: 1024px) and (max-width: 1279.98px) {
-  .shell {
-    --ctx-w: 240px;
+  .shell[data-nav="closed"] .context,
+  .shell[data-nav="auto"] .context {
+    display: none;
+  }
+  .shell[data-has-context][data-nav="closed"] .navToggleText {
+    display: none;
+  }
+  .shell[data-has-context][data-nav="closed"] .navToggle {
+    padding: 0;
   }
 }
-@media (min-width: 1024px) {
+@media (min-width: 1280px) {
   .shell[data-has-context] .body {
     grid-template-columns: var(--ctx-w) minmax(0, 1fr) auto;
   }
@@ -92,7 +101,7 @@
     display: none;
   }
 }
-@media (min-width: 1024px) and (max-width: 1439.98px) {
+@media (min-width: 1280px) and (max-width: 1439.98px) {
   .shell[data-has-context][data-nav="auto"] .navPanel {
     width: var(--ctx-w);
   }

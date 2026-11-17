@@ -578,10 +578,22 @@
 }
 
 /* ---------- simulator ---------- */
+/* Two lists side by side only when each gets at least 240 px; else one above the other. */
 .columns {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 12px;
+}
+/* Name on its line, badges wrap under it, never over the figure. */
+.simName {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: normal;
+}
+.simName :global(.badge-estime),
+.simName :global(.badge-instable) {
+  display: inline-block;
+  margin-top: 2px;
 }
 .share {
   margin: 0;
@@ -602,7 +614,6 @@
   min-height: 32px;
   border-bottom: 1px solid var(--rule);
   font-size: 13px;
-  overflow-wrap: anywhere;
 }
 .ranked li::before {
   counter-increment: r;

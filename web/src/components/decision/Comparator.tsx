@@ -531,7 +531,8 @@ export default function Comparator({ bus = mapBus, hideTitle, suggestions = [] }
             </p>
           ))}
 
-          <div className={s.tableWrap}>
+          {/* Scrolls sideways in a narrow panel: reachable with the keyboard (WCAG 2.1.1). */}
+          <div className={s.tableWrap} tabIndex={0} role="region" aria-label={t("panier.tableau_defilable")}>
             <table className={s.table}>
               <caption>{t("panier.tableau")}</caption>
               <thead>

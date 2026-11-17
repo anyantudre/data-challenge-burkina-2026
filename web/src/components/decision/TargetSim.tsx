@@ -3,7 +3,7 @@
 // by expected dropouts (lib/volume.ts), the share of expected dropouts each rule covers, and the
 // provinces both rules keep. An arbitration aid, never an automatic allocation. The map shows
 // either list through mapBus highlight.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { numberFormat, schoolYear } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { mapBus, useMapState, type MapBus } from "@/lib/mapBus";
@@ -44,14 +44,7 @@ export default function TargetSim({ bus = mapBus, hideTitle }: TargetSimProps) {
   const estimated = rows.filter((r) => r.estime);
   const byInstable = (p: string) => !!(data && data.table[p]?.abandon_primaire?.[String(data.forecastYear)]?.instable);
 
-  // The map shows the provinces kept by either rule while the simulator is open.
-  const shown = useRef("");
-  useEffect(() => {
-    const key = `${kk}:${union.join(",")}`;
-    if (!union.length || shown.current === key) return;
-    shown.current = key;
-    bus.apply({ type: "highlight", pcodes: union, mode: "replace", label: t("sim.label_commun", { k: kk }) });
-  }, [kk, union, bus, t]);
+  // The map changes only on the reader's click (buttons under the lists), never on opening.
 
   const list = (ps: string[], key: "taux" | "volume") => (
     <ol className={s.ranked}>
@@ -67,7 +60,7 @@ export default function TargetSim({ bus = mapBus, hideTitle }: TargetSimProps) {
             style={state.hover === p ? { background: "var(--tint-accent)" } : undefined}
           >
             <span className={both ? s.mark : s.markEmpty} aria-hidden="true" />
-            <span style={{ flex: 1, minWidth: 0 }}>
+            <span className={s.simName}>
               {name(p)}
               {r?.tauxEstime ? (
                 <>

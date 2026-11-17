@@ -43,6 +43,30 @@
 .grid .parent {
   display: none;
 }
+/* Narrow panel (1024 px screens, phones): the probable rank goes under the class, on the badge
+   line, so the name column keeps room for « Namentenga » next to its rate. */
+@container (max-width: 379.98px) {
+  .grid.withRange {
+    grid-template-columns: 32px minmax(0, 1fr) 58px 72px;
+  }
+  .grid.withRange .range {
+    grid-row: 2;
+    grid-column: 3 / -1;
+    justify-self: end;
+  }
+  .grid.withRange .badges {
+    grid-column: 2 / 3;
+  }
+  .cols.withRange > :last-child {
+    display: none;
+  }
+  .grid.withRange .rangeLabel {
+    display: inline;
+  }
+}
+.rangeLabel {
+  display: none;
+}
 @container (min-width: 520px) {
   .grid.withParent {
     grid-template-columns: 32px minmax(0, 1fr) 96px 58px 72px;

@@ -139,5 +139,6 @@
   "commun.tous_eleves_garcons": "Ces outils calculent sur tous les élèves, pas sur les garçons\u00a0: leurs taux diffèrent de ceux de la carte.",
   "commun.voir_tous_eleves": "Afficher la carte tous élèves",
   "critere.abandon_primaire_filles": "Abandon prévu, filles",
-  "critere.abandon_primaire_garcons": "Abandon prévu, garçons"
+  "critere.abandon_primaire_garcons": "Abandon prévu, garçons",
+  "panier.tableau_defilable": "Tableau comparatif, défilable"
 }

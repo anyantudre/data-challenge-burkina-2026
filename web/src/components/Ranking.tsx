@@ -176,6 +176,9 @@ export default function Ranking({
             {range ? (
               <>
                 <span className="visually-hidden">, {t("classement.sr_rang_probable")} </span>
+                <span className={s.rangeLabel} aria-hidden="true">
+                  {t("classement.sr_rang_probable")}{" "}
+                </span>
                 {t("classement.rang_de_a", { lo: range.lo, hi: range.hi })}
               </>
             ) : (
