@@ -231,7 +231,7 @@ export default function Legend({
         )}
 
         {top && top.length > 0 && (
-          <div className={s.cell}>
+          <div className={`${s.cell} ${s.topCell}`}>
             <p className={s.h}>{t(topTitle)}</p>
             <ol className={s.top}>
               {top.map((r) => (

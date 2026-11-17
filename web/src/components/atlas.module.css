@@ -844,7 +844,7 @@
   background: var(--map-bg);
 }
 .inShell .map > :global(.leaflet-container) {
-  min-height: clamp(300px, 42vh, 600px);
+  min-height: clamp(300px, 38vh, 600px);
 }
 .inShell .legendOverlay {
   position: static;

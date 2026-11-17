@@ -313,6 +313,13 @@
   .classes {
     flex: 2 1 0;
   }
+  /* Names, values and their marks on one line; the checkbox and the notes need less. */
+  .topCell {
+    flex: 1.7 1 0;
+  }
+  .foot {
+    flex: 0.8 1 0;
+  }
   .cell + .cell,
   .cell:nth-child(2n + 4) {
     border-top: 0;
