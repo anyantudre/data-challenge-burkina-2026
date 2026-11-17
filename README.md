@@ -36,21 +36,7 @@ Dans la vidéo (1 min 37 s, sans son), on voit la carte des provinces, la lectur
 - **Fiches** : une fiche A4 par province et par région, à imprimer ou enregistrer en PDF (chiffres clés, prévision, contexte, courbes, sources), avec un résumé audio en mooré (traduction automatique et voix de synthèse, signalées comme telles).
 - **Interface en français ou en mooré** : l'interface est entièrement traduite en mooré par notre modèle de traduction automatique, signalée par un bandeau. Certains textes restent en français (environ 220 chaînes sur 1 301, quand les contrôles du modèle rejettent la traduction). **Mode clair ou sombre**, barre de commande (Ctrl K) pour aller à une province, et mise en page adaptée au téléphone.
 
-## Captures
-
-| Accueil | Accueil, mode sombre |
-|---|---|
-| ![Carte des provinces, taux d'abandon observé en 2023/24](docs/img/accueil-clair.png) | ![Même vue en mode sombre](docs/img/accueil-sombre.png) |
-| **Prévision 2024/25 et volet de la province** | **Décider : matrice taux × volume** |
-| ![Prévision 2024/25, le Yagha sélectionné avec son intervalle et son rang probable](docs/img/prevision-province.png) | ![Matrice taux prévu contre abandons attendus](docs/img/decider-matrice.png) |
-| **Assistant** | **Fiche imprimable** |
-| ![Réponse de l'assistant avec ses étapes et la carte en surbrillance](docs/img/assistant.png) | ![Fiche A4 de la province du Yagha](docs/img/fiche-province.png) |
-| **Méthode** | **Interface en mooré** |
-| ![Page Méthode, chaîne de traitement dessinée](docs/img/methode.png) | ![Atlas avec l'interface traduite en mooré et son bandeau](docs/img/interface-moore.png) |
-| **Méthode en mooré** | **Sur un téléphone** |
-| ![Page Méthode traduite en mooré, avec le bandeau de traduction automatique](docs/img/methode-moore.png) | <img src="docs/img/mobile-clair.png" alt="Atlas sur un téléphone, mode clair" width="48%"> <img src="docs/img/mobile-sombre.png" alt="Atlas sur un téléphone, mode sombre" width="48%"> |
-
-## Comment ça marche
+## Architecture globale
 
 [![Architecture globale : des sources aux décideurs](docs/schemas/04_architecture_globale.png)](docs/schemas/04_architecture_globale.png)
 
@@ -69,6 +55,20 @@ Documents de référence :
 | [docs/strategie_etl.md](docs/strategie_etl.md) | décisions d'architecture, étoile, contrôles qualité, table de travail |
 | [docs/api-contract.md](docs/api-contract.md) | contrat de l'API |
 | [docs/sources/](docs/sources/) | une fiche par source intégrée |
+
+## Captures
+
+| Accueil | Accueil, mode sombre |
+|---|---|
+| ![Carte des provinces, taux d'abandon observé en 2023/24](docs/img/accueil-clair.png) | ![Même vue en mode sombre](docs/img/accueil-sombre.png) |
+| **Prévision 2024/25 et volet de la province** | **Décider : matrice taux × volume** |
+| ![Prévision 2024/25, le Yagha sélectionné avec son intervalle et son rang probable](docs/img/prevision-province.png) | ![Matrice taux prévu contre abandons attendus](docs/img/decider-matrice.png) |
+| **Assistant** | **Fiche imprimable** |
+| ![Réponse de l'assistant avec ses étapes et la carte en surbrillance](docs/img/assistant.png) | ![Fiche A4 de la province du Yagha](docs/img/fiche-province.png) |
+| **Méthode** | **Interface en mooré** |
+| ![Page Méthode, chaîne de traitement dessinée](docs/img/methode.png) | ![Atlas avec l'interface traduite en mooré et son bandeau](docs/img/interface-moore.png) |
+| **Méthode en mooré** | **Sur un téléphone** |
+| ![Page Méthode traduite en mooré, avec le bandeau de traduction automatique](docs/img/methode-moore.png) | <img src="docs/img/mobile-clair.png" alt="Atlas sur un téléphone, mode clair" width="48%"> <img src="docs/img/mobile-sombre.png" alt="Atlas sur un téléphone, mode sombre" width="48%"> |
 
 ## Sources intégrées
 
