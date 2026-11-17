@@ -38,13 +38,16 @@
   background: #a9c0d8;
   border: 1.5px dashed var(--ink);
 }
-/* Value with a note (clipped to 0, exceptional), as on the map: dark hatch. */
+/* Value with a note (clipped to 0, exceptional), as on the map: dark cross-hatch. */
 .flagged {
-  background: repeating-linear-gradient(45deg, #5d646c 0 1.4px, #f4f6f8 1.4px 5px);
+  background:
+    repeating-linear-gradient(45deg, var(--muted) 0 1.2px, transparent 1.2px 5px),
+    repeating-linear-gradient(135deg, var(--muted) 0 1.2px, var(--tint) 1.2px 5px);
 }
-/* Unit the filter cannot evaluate: accent hatch, the other way. */
+/* Unit the filter cannot evaluate: flat tint, dotted ink outline (no hatch). */
 .uneval {
-  background: repeating-linear-gradient(135deg, #2c5a85 0 1.4px, #ffffff 1.4px 5px);
+  background: var(--tint);
+  border: 1.5px dotted var(--ink);
 }
 /* Unit outside the selection or the filter. */
 .dimmed {
@@ -52,18 +55,35 @@
   opacity: var(--dim-opacity);
 }
 .extreme {
-  margin: 8px 0 0;
-  font-size: 12px;
+  margin: 4px 0 0;
+  font-size: 13px;
   line-height: 1.45;
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 .note {
-  margin: 8px 0 0;
-  font-size: 12px;
+  margin: 4px 0 0;
+  font-size: 13px;
   line-height: 1.45;
   color: var(--muted);
 }
 .extreme + .note {
   margin-top: 4px;
+}
+
+/* Notes on the classes: folded, so the legend over the map stays short. */
+.about {
+  margin-top: 8px;
+}
+.about > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  cursor: pointer;
+}
+.about[open] > summary {
+  margin-bottom: 2px;
 }

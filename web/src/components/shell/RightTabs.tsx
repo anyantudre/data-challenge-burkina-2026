@@ -81,7 +81,7 @@ export default function RightTabs({
 }: RightTabsProps) {
   const t = useT("shell");
   const uid = useId();
-  const { onglet } = useMapState(bus);
+  const { onglet, highlighted } = useMapState(bus);
   const mobile = useMobile();
   const activeId: Onglet = tabs.some((x) => x.id === onglet) ? onglet : (tabs[0]?.id ?? onglet);
 
@@ -116,6 +116,26 @@ export default function RightTabs({
     },
     [bus],
   );
+
+  // Phones: a link that names a panel (unit=, onglet=, outil=) opens the sheet at mid height,
+  // so its content is visible and not inert.
+  const fromUrl = useRef(false);
+  useEffect(() => {
+    if (!mobile || fromUrl.current) return;
+    fromUrl.current = true;
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("unit") || q.get("onglet") || q.get("outil")) setSheet((h) => (h === "basse" ? "moitie" : h));
+  }, [mobile]);
+
+  // Phones: when the map changes under a full-height sheet (assistant answer), lower it to mid
+  // height so the highlighted units can be seen.
+  const hlKey = highlighted.join(",");
+  const lastHl = useRef(hlKey);
+  useEffect(() => {
+    if (lastHl.current === hlKey) return;
+    lastHl.current = hlKey;
+    if (mobile && hlKey) setSheet((h) => (h === "haute" ? "moitie" : h));
+  }, [hlKey, mobile]);
 
   // A tab chosen from outside (map click, assistant, navigation) unfolds the panel and raises the sheet.
   const lastOnglet = useRef(activeId);
@@ -281,7 +301,13 @@ export default function RightTabs({
                 >
                   {labelOf(tab)}
                   {tab.badge !== undefined && tab.badge !== null ? (
-                    <span className={s.tabBadge}>{tab.badge}</span>
+                    <span className={s.tabBadge}>
+                      <span className="visually-hidden">, </span>
+                      {tab.badge}
+                      {typeof tab.badge === "number" ? (
+                        <span className="visually-hidden"> {t(tab.badge > 1 ? "onglets.badge_unites" : "onglets.badge_unite")}</span>
+                      ) : null}
+                    </span>
                   ) : null}
                 </button>
               );
@@ -296,7 +322,7 @@ export default function RightTabs({
             title={t("onglets.replier")}
             hidden={mobile}
           >
-            <Icon name="chevron" size={18} />
+            <Icon name="panneau" size={20} />
           </button>
         </div>
 

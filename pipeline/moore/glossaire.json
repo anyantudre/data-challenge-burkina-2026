@@ -19,6 +19,9 @@
     "mention.mt",
     "mention.voix",
     "mention.nd",
+    "*mention*",
+    "*.audio_detail",
+    "traduction.mention",
     "source.*",
     "*.unite",
     "*.sigle"

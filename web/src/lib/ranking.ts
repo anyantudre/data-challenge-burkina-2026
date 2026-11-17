@@ -11,7 +11,20 @@ export interface RankedUnit {
   /** true when another unit shares this rank (shown « 3 (ex aequo) »). */
   tie: boolean;
   row: ValueRow;
+  /**
+   * Observed value with a note (clipped to 0, exceptional) left out of the ranking: listed after
+   * the ranked units, rank 0. Only when `flaggedLast` is asked.
+   */
+  unranked?: boolean;
 }
+
+export interface RankOptions {
+  /** Values with a note go after the ranked units, without a rank (the map hatches them). */
+  flaggedLast?: boolean;
+}
+
+/** Observed row whose value carries a note. */
+export const isFlagged = (row: ValueRow | undefined): boolean => !!row && row.kind === "observed" && !!row.note;
 
 /**
  * Indicators with no "better" or "worse" direction (population, enrolment, number of schools...):
@@ -31,12 +44,14 @@ export function rankUnits(
   units: UnitProperties[],
   rowsForYear: Map<string, ValueRow>,
   indicator: Indicator | null,
+  opts: RankOptions = {},
 ): RankedUnit[] {
   const worseFirst = isNeutral(indicator) || indicator?.higher_is_worse !== false;
-  const list = units
+  const all = units
     .map((u) => ({ u, row: rowsForYear.get(u.pcode) }))
     .filter((x): x is { u: UnitProperties; row: ValueRow } => x.row?.value != null && Number.isFinite(x.row.value))
     .sort((a, b) => (worseFirst ? b.row.value! - a.row.value! : a.row.value! - b.row.value!) || a.u.name.localeCompare(b.u.name, "fr"));
+  const list = opts.flaggedLast ? all.filter((x) => !isFlagged(x.row)) : all;
   const out: RankedUnit[] = [];
   list.forEach(({ u, row }, i) => {
     const prev = out[i - 1];
@@ -46,12 +61,20 @@ export function rankUnits(
   const count = new Map<number, number>();
   for (const r of out) count.set(r.rank, (count.get(r.rank) ?? 0) + 1);
   for (const r of out) r.tie = count.get(r.rank)! > 1;
+  if (opts.flaggedLast) {
+    for (const { u, row } of all) {
+      if (isFlagged(row)) {
+        out.push({ pcode: u.pcode, name: u.name, parent: u.adm1_name ?? null, value: row.value!, rank: 0, tie: false, row, unranked: true });
+      }
+    }
+  }
   return out;
 }
 
 /** Ranked units by pcode, and the denominator: the number of ranked units (never the units of the level). */
 export function rankIndex(ranked: RankedUnit[]): { n: number; byPcode: Map<string, RankedUnit> } {
-  return { n: ranked.length, byPcode: new Map(ranked.map((r) => [r.pcode, r])) };
+  const kept = ranked.filter((r) => !r.unranked);
+  return { n: kept.length, byPcode: new Map(kept.map((r) => [r.pcode, r])) };
 }
 
 /**

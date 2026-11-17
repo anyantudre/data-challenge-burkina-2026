@@ -19,6 +19,10 @@ interface Props {
   hasUnevaluable?: boolean;
   /** Units outside the selection or the filter are dimmed. */
   hasDimmed?: boolean;
+  /** Highest value of the year shown, flagged values left out. */
+  maxShown?: number | null;
+  /** School year shown (« 2023/24 »). */
+  yearLabel?: string;
 }
 
 /** Counts read "en nombre d'élèves" rather than "en élèves". */
@@ -74,7 +78,7 @@ function stretchedTop(c: Classes): boolean {
   return middle > 0 && c.max - b[b.length - 1] > 2 * middle;
 }
 
-export default function Legend({ indicator, classes, hasEstimated, hasFlagged, hasUnevaluable, hasDimmed }: Props) {
+export default function Legend({ indicator, classes, hasEstimated, hasFlagged, hasUnevaluable, hasDimmed, maxShown, yearLabel }: Props) {
   const t = useT("atlas");
   const tc = useT("common");
   const risk = classes?.kind === "risk";
@@ -117,7 +121,7 @@ export default function Legend({ indicator, classes, hasEstimated, hasFlagged, h
         {hasEstimated && (
           <li>
             <span className={`${s.swatch} ${s.estimated}`} aria-hidden="true" />
-            <span>{t("legende.estimee")}</span>
+            <span>{t(indicator?.unit === "%" ? "legende.estimee" : "legende.estimee_compte")}</span>
           </li>
         )}
         {hasDimmed && (
@@ -127,10 +131,15 @@ export default function Legend({ indicator, classes, hasEstimated, hasFlagged, h
           </li>
         )}
       </ul>
-      {classes && !risk && stretchedTop(classes) && (
-        <p className={s.extreme}>{t("legende.max", { v: fmt(classes.max, indicator?.unit) })}</p>
+      {classes && (
+        <details className={s.about}>
+          <summary>{t("legende.apropos")}</summary>
+          {!risk && stretchedTop(classes) && maxShown != null && (
+            <p className={s.extreme}>{t("legende.max_annee", { v: fmt(maxShown, indicator?.unit), annee: yearLabel ?? "" })}</p>
+          )}
+          <p className={s.note}>{t(risk ? "legende.note_risque" : "legende.note_quantiles")}</p>
+        </details>
       )}
-      {classes && <p className={s.note}>{t(risk ? "legende.note_risque" : "legende.note_quantiles")}</p>}
     </div>
   );
 }

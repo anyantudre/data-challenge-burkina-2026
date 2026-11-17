@@ -154,7 +154,7 @@
   height: auto;
 }
 .locUnit {
-  fill: #e8ecf0;
+  fill: var(--tint);
   stroke: #fff;
   stroke-width: 0.6;
 }
@@ -302,7 +302,7 @@
 .ctxTable th,
 .ctxTable td {
   padding: 2px 8px 2px 0;
-  border-top: 1px solid #eceef1;
+  border-top: 1px solid var(--rule);
   text-align: left;
   vertical-align: baseline;
 }
@@ -402,7 +402,7 @@
   overflow: visible;
 }
 .gl {
-  stroke: #e6e8eb;
+  stroke: var(--rule);
   stroke-width: 1;
 }
 .base {
@@ -572,7 +572,7 @@
     grid-template-columns: 1fr auto auto;
     gap: 0 10px;
     padding: 4px 0;
-    border-top: 1px solid #eceef1;
+    border-top: 1px solid var(--rule);
   }
   .ctxTable tr:first-child {
     border-top: 0;
@@ -611,11 +611,22 @@
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+  /* Fits one A4 page even with four notes under the charts: smaller text, shorter charts, and
+     the sources may run on if a fiche is longer still. */
+  .sheet {
+    font-size: 8.5pt;
+  }
+  .chart {
+    max-height: 40mm;
+  }
+  .notes,
+  .foot {
+    font-size: 7.5pt;
+  }
   .band,
   .fcSec,
   .ctx,
-  .chartBox,
-  .foot {
+  .chartBox {
     break-inside: avoid;
   }
 }

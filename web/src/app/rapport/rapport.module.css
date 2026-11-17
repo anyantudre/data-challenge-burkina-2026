@@ -278,7 +278,8 @@
   .sheet details {
     display: none;
   }
-  .sec,
+  /* Sections may break across pages (a whole section pushed to the next page left half-empty
+     pages); charts, list items and table rows stay whole. */
   .chart,
   .units li,
   .table tr {

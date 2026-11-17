@@ -123,7 +123,7 @@
   padding: 10px 12px;
   background: var(--warn-bg);
   color: var(--warn-ink);
-  border: 1px solid #e9d6a8;
+  border: 1px solid var(--warn-ink);
   font-size: 14px;
   line-height: 1.45;
 }
@@ -183,7 +183,7 @@
   background: var(--tint);
 }
 .suggestBtn:active {
-  background: #e9eef3;
+  background: var(--tint-accent);
 }
 .suggestBtn:disabled {
   color: var(--muted);
@@ -263,7 +263,7 @@
   cursor: pointer;
 }
 .traceHead:hover {
-  background: #e9eef3;
+  background: var(--tint-accent);
 }
 .traceHead:focus-visible {
   outline-offset: -2px;
@@ -477,7 +477,7 @@
   gap: 0 12px;
   padding: 6px 6px 6px 12px;
   background: var(--warn-bg);
-  border: 1px solid #e9d6a8;
+  border: 1px solid var(--warn-ink);
   color: var(--warn-ink);
   font-size: 14px;
   line-height: 1.45;

@@ -82,14 +82,14 @@
   transform: translate(-50%, -50%);
   color: var(--ink);
   font-family: var(--font-sans-stack);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  line-height: 1;
+  line-height: 1.25;
   white-space: nowrap;
-  padding: 2px 4px;
+  padding: 1px 4px;
   background: rgba(255, 255, 255, 0.88);
 }
 .labelSel {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 700;
 }

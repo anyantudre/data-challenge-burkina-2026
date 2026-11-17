@@ -3,10 +3,6 @@
   "app.titre_court": "Karen-bi-bãooneg kaoreng seb-vãoogo",
   "evitement.carte": "N kẽng kartẽ wã",
   "evitement.contenu": "N kẽng sẽn be a pʋgẽ",
-  "mention.estimee_detail": "Ligd magbo: porvẽes b sẽn lugl 2025 yʋʋmde, porvẽnse kʋdgã sẽn lebg n deeg ligd sõor sẽn zem to-to",
-  "mention.signalee": "Sẽn wilgi",
-  "mention.a_verifier": "N ges zĩiga zugu",
-  "mention.approximation": "N pẽnege",
   "action.effacer": "N yẽese",
   "action.deplier": "N looge",
   "action.lien_copie": "Zẽk-n-gɛsga",
@@ -23,6 +19,5 @@
   "selection.assistant_one": "Sõangdã yãkre: Zona {count}",
   "selection.assistant_other": "Sõangdã yãkre: Zõ-rãmb {count}",
   "selection.panier_one": "Zĩig {count} yãkrã pʋgẽ",
-  "selection.panier_other": "Zĩis {count} la b yãk yã",
-  "selection.panier_plein": "Sullã zoe n tara zĩis a naase."
+  "selection.panier_other": "Zĩis {count} la b yãk yã"
 }

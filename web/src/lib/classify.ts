@@ -17,8 +17,10 @@ export type RiskKey = (typeof RISK_KEYS)[number];
 export const NO_DATA_FILL = "url(#nodata-hatch)";
 /** Value carrying a note (clipped to 0, exceptional), hatched unless the reader asks to see it. */
 export const FLAGGED_FILL = "url(#flagged-hatch)";
-/** Unit the active filter cannot evaluate (missing or flagged value). */
-export const UNEVALUABLE_FILL = "url(#uneval-hatch)";
+/** Unit the active filter cannot evaluate (missing or flagged value): flat tint, dotted ink outline. */
+export const UNEVALUABLE_FILL = "#f4f6f8";
+/** Values not arrived yet: flat tint, no hatch (never « no data » while loading). */
+export const PENDING_FILL = "#f4f6f8";
 export const NO_DATA_SWATCH = "#ececec";
 
 export interface Classes {

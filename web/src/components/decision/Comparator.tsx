@@ -154,9 +154,11 @@ function download(name: string, text: string) {
 export interface ComparatorProps {
   bus?: MapBus;
   hideTitle?: boolean;
+  /** Units offered for a one-click start when the basket is empty (the most affected ones). */
+  suggestions?: { pcode: string; name: string }[];
 }
 
-export default function Comparator({ bus = mapBus, hideTitle }: ComparatorProps) {
+export default function Comparator({ bus = mapBus, hideTitle, suggestions = [] }: ComparatorProps) {
   const t = useT("decision");
   const tc = useT("common");
   const state = useMapState(bus);
@@ -339,7 +341,18 @@ export default function Comparator({ bus = mapBus, hideTitle }: ComparatorProps)
         </ul>
       )}
 
-      {basket.length < 2 && <p className={`${s.lead} ${s.small}`}>{basket.length === 0 ? t("panier.vide") : t("panier.un")}</p>}
+      {basket.length < 2 && <p className={s.lead}>{basket.length === 0 ? t("panier.vide") : t("panier.un")}</p>}
+      {basket.length < 2 && suggestions.some((u) => !basket.includes(u.pcode)) && (
+        <div className={s.actions}>
+          <button
+            type="button"
+            className={s.button}
+            onClick={() => bus.apply({ type: "add_to_basket", pcodes: suggestions.map((u) => u.pcode) })}
+          >
+            {t("panier.ajout_rapide", { noms: suggestions.map((u) => u.name).join(", ") })}
+          </button>
+        </div>
+      )}
 
       {basket.length < LIMITS.basket && data && (
         <div className={s.adders}>

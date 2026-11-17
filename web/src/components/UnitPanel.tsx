@@ -19,6 +19,7 @@ import { api, ApiError, type Source } from "@/lib/api";
 import { riskIndex } from "@/lib/classify";
 import { fmt, fmt1, LEVEL_LABEL, ordinal, schoolYear, numberFormat } from "@/lib/format";
 import { useT } from "@/lib/i18n";
+import { mapBus, useMapState } from "@/lib/mapBus";
 import { genderOf } from "@/lib/indicators";
 import { chartScale } from "@/lib/series";
 import type { Indicator, Level, SeriesPoint, UnitCard } from "@/lib/types";
@@ -172,6 +173,8 @@ function Loaded({
   titleRef: RefObject<HTMLHeadingElement | null>;
 }) {
   const t = useT("atlas");
+  const { basket } = useMapState();
+  const inBasket = basket.includes(card.pcode);
   const tc = useT("common");
   const unit = indicator?.unit ?? "";
   const series = [...((indicator && card.series[indicator.id]) || [])].sort((a, b) => a.year - b.year);
@@ -236,7 +239,7 @@ function Loaded({
             {former && (
               <>
                 <br />
-                Avant 2025 : {former}
+                {t("unite.avant_2025", { nom: former })}
               </>
             )}
           </p>
@@ -245,8 +248,17 @@ function Loaded({
           <svg viewBox="0 0 24 24" aria-hidden="true" className={s.icon}>
             <path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2M7 14h10v6H7z" />
           </svg>
-          Fiche imprimable<span className="visually-hidden"> (nouvel onglet)</span>
+          {t("unite.fiche_imprimable")}
+          <span className="visually-hidden"> {t("unite.nouvel_onglet")}</span>
         </Link>
+        <button
+          type="button"
+          className={s.button}
+          aria-pressed={inBasket}
+          onClick={() => mapBus.apply({ type: "toggle_basket", pcode: card.pcode })}
+        >
+          {inBasket ? t("unite.retirer_selection") : t("unite.ajouter_selection")}
+        </button>
       </header>
       {estimated && (
         <p className={s.est}>
@@ -314,12 +326,21 @@ function Loaded({
                 {t(gender === "filles" ? "unite.prevision_filles" : gender === "garcons" ? "unite.prevision_garcons" : "unite.prevision", {
                   annee: schoolYear(fcYear),
                 })}
-                {instable && <span className={s.instable}>{t("unite.instable")}</span>}
+                {instable && (
+                  <>
+                    {" "}
+                    <span className={s.instable}>{t("unite.instable")}</span>
+                  </>
+                )}
               </h3>
               <div className={s.fcGrid}>
                 <ForecastSlot label={t("unite.taux_prevu")}>{fmt(fc.value, unit)}</ForecastSlot>
                 <ForecastSlot label={t("unite.intervalle")}>
-                  {fc.lo != null && fc.hi != null ? t("unite.intervalle_valeur", { lo: fmt1(fc.lo), hi: fmt(fc.hi, unit) }) : "n.d."}
+                  {fc.lo != null && fc.hi != null
+                    ? fc.hi >= 100
+                      ? t("unite.intervalle_ecrete", { lo: fmt(fc.lo, unit) })
+                      : t("unite.intervalle_valeur", { lo: fmt1(fc.lo), hi: fmt(fc.hi, unit) })
+                    : "n.d."}
                 </ForecastSlot>
                 <ForecastSlot label={t("unite.rang_prevu")}>
                   {fcRank ? (
@@ -351,8 +372,8 @@ function Loaded({
 
           <section className={s.section} aria-labelledby="evo-title">
             <h3 id="evo-title" className={s.h3}>
-              Évolution
-              <span className={s.muted}>{unit ? `en ${unit}` : ""}</span>
+              {t("unite.evolution")}{" "}
+              <span className={s.muted}>{unit ? t("unite.en_unite", { unite: unit }) : ""}</span>
             </h3>
             <Evolution
               name={card.name}

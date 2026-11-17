@@ -7,7 +7,7 @@ import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import AudioSummary from "@/components/AudioSummary";
 import { describeUi, isInternalHref, parseBlocks, type ClientErrorCode, type Inline, type TurnState } from "@/lib/agent";
-import { useT } from "@/lib/i18n";
+import { useT, translate as translateI18n } from "@/lib/i18n";
 import ChartBlock from "./ChartBlock";
 import ReportCard from "./ReportCard";
 import ToolTrace from "./ToolTrace";
@@ -109,10 +109,13 @@ interface AnswerProps {
   onUndo: () => void;
   onRetry: () => void;
   onTranslate: () => void;
+  /** The Mooré translation service answers (free text); guided answers use precomputed sentences. */
+  canTranslate?: boolean;
 }
 
-export function AnswerView({ message, streaming, canUndo, onUndo, onRetry, onTranslate }: AnswerProps) {
+export function AnswerView({ message, streaming, canUndo, onUndo, onRetry, onTranslate, canTranslate = false }: AnswerProps) {
   const t = useT("assistant");
+  const tc = useT("common");
   const { turn, undo, translation } = message;
   const unverified = turn.check?.status === "unverified" ? turn.check.unverified : [];
   const changed = turn.ui.filter((c) => c.changed);
@@ -120,10 +123,15 @@ export function AnswerView({ message, streaming, canUndo, onUndo, onRetry, onTra
   const err = turn.error;
   let errorText: ReactNode = null;
   if (err) {
+    const wait = err.retryAfter ?? 0;
     errorText =
-      err.code === "quota" && err.retryAfter
-        ? t("erreur.quota_delai", { count: err.retryAfter })
-        : t(ERROR_KEYS[err.code] ?? "erreur.provider");
+      err.code === "quota" && wait > 3600
+        ? t("erreur.quota_demain")
+        : err.code === "quota" && wait > 120
+          ? t("erreur.quota_minutes", { count: Math.ceil(wait / 60) })
+          : err.code === "quota" && wait
+            ? t("erreur.quota_delai", { count: wait })
+            : t(ERROR_KEYS[err.code] ?? "erreur.provider");
   }
   const guided = turn.meta?.mode === "guide";
 
@@ -220,7 +228,10 @@ export function AnswerView({ message, streaming, canUndo, onUndo, onRetry, onTra
       {turn.done === "tool_limit" && <p className={s.note}>{t("fin.tool_limit")}</p>}
       {turn.done === null && !streaming && <p className={s.note}>{t("fin.arretee")}</p>}
 
-      {turn.text && !streaming && (
+      {turn.text && !streaming && !canTranslate && !guided && translation.status === "idle" && (
+        <p className={s.note}>{t("traduction.non_disponible_libre")}</p>
+      )}
+      {turn.text && !streaming && (canTranslate || guided || translation.status !== "idle") && (
         <div className={s.translate}>
           {translation.status === "idle" && (
             <button type="button" className={s.ghostBtn} onClick={onTranslate}>
@@ -236,7 +247,9 @@ export function AnswerView({ message, streaming, canUndo, onUndo, onRetry, onTra
           {translation.status === "done" && (
             <div className={s.mos}>
               <p className={s.mosHead}>
-                <span className="badge-mt">{t("traduction.mention")}</span>
+                <span className="badge-mt" lang="fr">
+                  {tc.lang === "mos" ? translateI18n("fr", "common", "mention.mt").text : tc("mention.mt")}
+                </span>
                 {!translation.complete && <span className={s.note}>{t("traduction.partielle")}</span>}
               </p>
               <p lang="mos">{translation.text}</p>

@@ -71,6 +71,11 @@ def restaurer(sortie: str, back: dict[str, str]) -> str | None:
     return pat.sub(lambda x: back[x.group(1)], sortie)
 
 
+def chiffres(s: str) -> list[str]:
+    """Numbers of a value outside its placeholders (2023/24, 10, 0,5), sorted."""
+    return sorted(re.findall(r"\d+(?:[.,/]\d+)*", PLACEHOLDER.sub(" ", s)))
+
+
 def controles(mos: str, fr: str) -> list[str]:
     err = []
     if not mos.strip():
@@ -81,6 +86,14 @@ def controles(mos: str, fr: str) -> list[str]:
         err.append("trigramme")
     if sorted(PLACEHOLDER.findall(mos)) != sorted(PLACEHOLDER.findall(fr)):
         err.append("marqueurs")
+    # Numbers, school years and rate thresholds must survive the translation (« 10 % » once
+    # came back as « koabg zugu », a hundred); otherwise the French value is kept.
+    if chiffres(mos) != chiffres(fr):
+        err.append("chiffres")
+    # A template made of placeholders and a separator (« {a} à {b} ») is not translated: the
+    # separator is what tells a range from two values.
+    if len(re.sub(r"[\W\d_]", "", PLACEHOLDER.sub("", fr))) < 4 and mos.strip() != fr.strip():
+        err.append("gabarit")
     lf = len(PLACEHOLDER.sub("", fr))
     ratio = len(PLACEHOLDER.sub("", mos)) / max(1, lf)
     if lf >= 12 and not 0.4 <= ratio <= 3.0:

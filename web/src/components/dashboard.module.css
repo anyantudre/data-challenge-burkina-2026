@@ -47,8 +47,8 @@
   color: var(--ink);
 }
 .switch button[aria-pressed="true"] {
-  background: var(--accent);
-  color: #fff;
+  background: var(--selected-bg);
+  color: var(--selected-ink);
 }
 .switch button:focus-visible {
   outline-offset: -3px;
@@ -63,4 +63,34 @@
 /* Ranking and unit panel: same gutter as the former right column. */
 .pad {
   padding: 4px 16px 20px;
+}
+
+/* Empty Unité tab: the message and three units to open in one tap. */
+.emptyBox {
+  padding-bottom: 16px;
+}
+.emptyHint {
+  margin: 0;
+  padding: 0 16px 8px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.quickList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0 16px;
+  list-style: none;
+}
+.quick {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--ink);
+  background: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.quick:hover {
+  background: var(--tint);
 }

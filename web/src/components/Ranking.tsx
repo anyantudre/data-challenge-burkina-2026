@@ -31,6 +31,8 @@ export interface RankingProps {
   rankRanges?: ReadonlyMap<string, { lo: number; hi: number }> | null;
   /** The indicator is not published at this level (message instead of an empty list). */
   unpublished?: boolean;
+  /** Values not arrived yet: a loading line, no empty state. */
+  pending?: boolean;
 }
 
 const LIMIT = 10;
@@ -59,6 +61,7 @@ export default function Ranking({
   isForecastView = false,
   rankRanges = null,
   unpublished = false,
+  pending = false,
 }: RankingProps) {
   const t = useT("atlas");
   const tc = useT("common");
@@ -79,11 +82,14 @@ export default function Ranking({
   const scale = Math.max(...(plain.length ? plain : ranked.map((r) => r.value)), 0);
   const width = (v: number) => (scale > 0 ? Math.max(0, Math.min(100, (v / scale) * 100)) : 0);
 
-  const shown = expanded ? ranked : ranked.slice(0, LIMIT);
+  // Flagged values (not ranked) come after the list, in their own group.
+  const unranked = ranked.filter((r) => r.unranked);
+  const rankedOnly = unranked.length ? ranked.filter((r) => !r.unranked) : ranked;
+  const shown = expanded ? rankedOnly : rankedOnly.slice(0, LIMIT);
   const extra = hovered && !shown.some((r) => r.pcode === hovered) ? ranked.find((r) => r.pcode === hovered) : undefined;
   // Notes of the rows shown, grouped when several units share the same explanation.
   const notes = new Map<string, string[]>();
-  for (const r of shown) {
+  for (const r of [...shown, ...unranked]) {
     if (r.row.note) notes.set(r.row.note, [...(notes.get(r.row.note) ?? []), r.name]);
   }
   const shownSet = new Set(shown.map((r) => r.pcode));
@@ -133,9 +139,15 @@ export default function Ranking({
         onBlur={() => onHover(null)}
       >
         <span className={s.rank}>
-          <span className="visually-hidden">{t("classement.rang")} </span>
-          {r.rank}
-          {r.tie ? <span className="visually-hidden"> {t("rang.ex_aequo")}</span> : null}
+          {r.unranked ? (
+            <span aria-hidden="true">–</span>
+          ) : (
+            <>
+              <span className="visually-hidden">{t("classement.rang")} </span>
+              {r.rank}
+              {r.tie ? <span className="visually-hidden"> {t("rang.ex_aequo")}</span> : null}
+            </>
+          )}
         </span>
         <span className={s.name}>
           {r.name}
@@ -143,6 +155,14 @@ export default function Ranking({
             <>
               {" "}
               <span className="badge-estime">{tc("mention.estimee")}</span>
+            </>
+          ) : null}
+          {r.row.instable ? (
+            <>
+              {" "}
+              <span className="badge-instable" title={t("classement.instable_titre")}>
+                {tc("mention.instable")}
+              </span>
             </>
           ) : null}
           {parent || r.tie || range ? (
@@ -182,25 +202,25 @@ export default function Ranking({
         <h2 id="ranking-title" className={s.title}>
           {t(neutral ? "classement.titre_neutre" : "classement.titre", { niveau: plural })}
         </h2>
-        <p className={s.sub}>
-          {indicator
-            ? t(isForecastView ? "classement.sous_titre_prevision" : "classement.sous_titre", {
-                indicateur: indicator.label,
-                annee: schoolYear(year),
-              })
-            : null}{" "}
-          {t(worseFirst ? "classement.ordre_desc" : "classement.ordre_asc")}{" "}
-          {ranked.length > 0 ? t("classement.classees", { count: ranked.length, niveau: word }) : null}
-        </p>
+        {indicator && !pending ? (
+          <p className={s.sub}>
+            {t(isForecastView ? "classement.sous_titre_prevision" : "classement.sous_titre", {
+              indicateur: indicator.label,
+              annee: schoolYear(year),
+            })}{" "}
+            {t(worseFirst ? "classement.ordre_desc" : "classement.ordre_asc")}{" "}
+            {rankedOnly.length > 0 ? t("classement.classees", { count: rankedOnly.length, niveau: word }) : null}
+          </p>
+        ) : null}
       </header>
 
-      {ranked.length === 0 ? (
+      {pending || (!indicator && !unpublished) ? (
+        <p className={s.empty} role="status">
+          {tc("etat.chargement")}
+        </p>
+      ) : ranked.length === 0 ? (
         <p className={s.empty}>
-          {unpublished
-            ? t("classement.non_publie")
-            : indicator
-              ? t("classement.vide", { annee: schoolYear(year) })
-              : tc("etat.chargement")}
+          {unpublished ? t("classement.non_publie") : t("classement.vide", { annee: schoolYear(year) })}
         </p>
       ) : (
         <>
@@ -225,7 +245,7 @@ export default function Ranking({
               <li key={r.pcode}>{row(r)}</li>
             ))}
           </ol>
-          {!expanded && ranked.length > LIMIT && (
+          {!expanded && rankedOnly.length > LIMIT && (
             <div className={s.extra} aria-live="polite">
               {extra ? (
                 <>
@@ -235,16 +255,31 @@ export default function Ranking({
               ) : null}
             </div>
           )}
-          {ranked.length > LIMIT && (
+          {rankedOnly.length > LIMIT && (
             <button
               type="button"
               className={s.more}
               aria-expanded={expanded}
               onClick={() => setExpandedFor(expanded ? null : viewKey)}
             >
-              {expanded ? t("classement.moins", { n: LIMIT }) : t("classement.plus", { n: ranked.length, niveau: word })}
+              {expanded ? t("classement.moins", { n: LIMIT }) : t("classement.plus", { n: rankedOnly.length, niveau: word })}
             </button>
           )}
+          {unranked.length > 0 && (
+            <>
+              <h3 className={s.groupTitle}>{t("classement.non_classees", { count: unranked.length })}</h3>
+              <ol className={s.list}>
+                {unranked.map((r) => (
+                  <li key={r.pcode}>{row(r)}</li>
+                ))}
+              </ol>
+            </>
+          )}
+          {isForecastView && rankedOnly.some((r) => r.row.instable) ? (
+            <p className={s.note}>
+              <span className="badge-instable">{tc("mention.instable")}</span> {t("classement.note_instable")}
+            </p>
+          ) : null}
           {shared.map((g) => (
             <p key={g.pcodes.join(",")} className={s.note}>
               <span className="badge-estime">{tc("mention.estimee")}</span>{" "}

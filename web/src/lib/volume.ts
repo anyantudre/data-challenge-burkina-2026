@@ -1,7 +1,8 @@
 // Expected dropouts and targeting rules (pure, no React).
 // Expected dropouts of a province = forecast rate x primary enrolment of the latest observed year
-// (year returned). Without enrolment, the 5 to 14 population is used instead and the volume is
-// marked estimated: it counts children who are not all in school, so it is an upper bound.
+// (year returned). Without enrolment, the 5 to 14 population is converted into an expected
+// enrolment with the median enrolment / population ratio of the provinces that have both (about
+// 0.47), so the two bases stay comparable; the volume is then marked estimated.
 import { cellValue, DROPOUT, latestObservedYear, POP, type ScreenTable } from "./screen";
 
 export const ENROLMENT = "effectif_primaire";
@@ -17,6 +18,8 @@ export interface VolumeRow {
   baseYear: number;
   /** true when the base is the 5 to 14 population (no enrolment figure). */
   estime: boolean;
+  /** Enrolment / population ratio applied to the population (estimated rows only). */
+  ratio?: number;
   /** The forecast itself is an estimate (province created in 2025). */
   tauxEstime: boolean;
 }
@@ -31,7 +34,9 @@ function latest(table: ScreenTable, pcode: string, ind: string): { v: number; y:
 /** One row per province with a forecast and a base; others are left out. */
 export function expectedDropouts(table: ScreenTable, y: number, pcodes?: readonly string[]): VolumeRow[] {
   const out: VolumeRow[] = [];
-  for (const pcode of [...(pcodes ?? Object.keys(table))].sort()) {
+  const all = [...(pcodes ?? Object.keys(table))].sort();
+  const ratio = enrolmentRatio(table, all);
+  for (const pcode of all) {
     const taux = cellValue(table, pcode, DROPOUT, y);
     if (taux === null) continue;
     const tauxEstime = !!table[pcode]?.[DROPOUT]?.[String(y)]?.est;
@@ -41,11 +46,32 @@ export function expectedDropouts(table: ScreenTable, y: number, pcodes?: readonl
       continue;
     }
     const pop = latest(table, pcode, POP);
-    if (pop) {
-      out.push({ pcode, taux, volume: (taux / 100) * pop.v, base: "pop_5_14", baseValue: pop.v, baseYear: pop.y, estime: true, tauxEstime });
+    if (pop && ratio !== null) {
+      out.push({
+        pcode,
+        taux,
+        volume: (taux / 100) * pop.v * ratio,
+        base: "pop_5_14",
+        baseValue: pop.v,
+        baseYear: pop.y,
+        estime: true,
+        ratio,
+        tauxEstime,
+      });
     }
   }
   return out;
+}
+
+/** Median enrolment / population 5 to 14 ratio of the provinces that have both, else null. */
+export function enrolmentRatio(table: ScreenTable, pcodes: readonly string[]): number | null {
+  const rs: number[] = [];
+  for (const p of pcodes) {
+    const eff = latest(table, p, ENROLMENT);
+    const pop = latest(table, p, POP);
+    if (eff && pop && pop.v > 0) rs.push(eff.v / pop.v);
+  }
+  return median(rs);
 }
 
 export function median(xs: readonly number[]): number | null {

@@ -58,3 +58,21 @@ describe("rankUnits", () => {
     expect(joinNames(["A", "B", "C"])).toBe("A, B et C");
   });
 });
+
+describe("flagged values", () => {
+  it("go after the ranked units, without a rank, when flaggedLast is asked", () => {
+    const flagged = new Map<string, ValueRow>([
+      ["BF01", { ...row("BF01", 100), note: "Valeur exceptionnelle" }],
+      ["BF02", row("BF02", 20)],
+      ["BF03", row("BF03", 10)],
+    ]);
+    const r = rankUnits(units, flagged, ind, { flaggedLast: true });
+    expect(r.map((x) => [x.pcode, x.rank, !!x.unranked])).toEqual([
+      ["BF02", 1, false],
+      ["BF03", 2, false],
+      ["BF01", 0, true],
+    ]);
+    expect(rankIndex(r).n).toBe(2);
+    expect(rankUnits(units, flagged, ind)[0].pcode).toBe("BF01");
+  });
+});

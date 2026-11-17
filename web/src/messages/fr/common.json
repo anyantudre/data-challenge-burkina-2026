@@ -1,6 +1,6 @@
 {
   "app.titre": "Atlas du risque de décrochage scolaire, Burkina Faso",
-  "app.titre_court": "Atlas du décrochage scolaire",
+  "app.titre_court": "Atlas du risque de décrochage scolaire",
   "evitement.carte": "Aller à la carte",
   "evitement.contenu": "Aller au contenu",
   "langue.choisir": "Langue",
@@ -47,5 +47,18 @@
   "selection.panier_plein": "La sélection compte déjà 4 zones",
   "carte.mise_a_jour": "Carte mise à jour",
   "carte.non_evaluable": "non évaluable",
-  "source.label": "Source\u00a0: {source}"
+  "source.label": "Source\u00a0: {source}",
+  "mention.instable": "prévision instable",
+  "app.nom": "Atlas du risque de décrochage scolaire",
+  "audio.langue_mos": "mooré",
+  "audio.langue_fr": "français",
+  "audio.titre": "Résumé audio en {langue}",
+  "audio.nature": "Nature du résumé",
+  "audio.erreur": "Lecture impossible\u00a0: le fichier audio n'a pas pu être chargé.",
+  "audio.pause": "Mettre en pause le résumé audio",
+  "audio.lire": "Lire le résumé audio",
+  "audio.position": "Position dans le résumé audio",
+  "audio.temps": "{t} sur {d}",
+  "audio.texte_mos": "Texte en mooré",
+  "audio.texte_fr": "Texte en français"
 }

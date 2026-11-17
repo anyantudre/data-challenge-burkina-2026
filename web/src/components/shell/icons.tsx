@@ -1,7 +1,9 @@
 // Inline stroke icons of the shell (24 px grid, 1.75 px stroke, square caps), no icon library.
 import type { IconName } from "./navTree";
 
-const PATHS: Record<IconName | "chevron" | "close" | "audio" | "search" | "grip", string> = {
+const PATHS: Record<IconName | "chevron" | "close" | "audio" | "search" | "grip" | "panneau", string> = {
+  // Side panel: a frame and its right column (folds the right panel).
+  panneau: "M4 5h16v14H4zM14.5 5v14M17 9.5h.5M17 12.5h.5",
   atlas: "M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5zM9 4v13.5M15 6.5V20",
   carte: "M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5zM9 4v13.5M15 6.5V20",
   decider: "M4 6h16M7 12h10M10 18h4",

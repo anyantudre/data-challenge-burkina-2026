@@ -146,15 +146,15 @@ export function setLang(lang: Lang): void {
 const LangOverride = createContext<Lang | null>(null);
 
 /**
- * Keeps <html lang> in step with the language. `lang` forces a language for a subtree
- * (tests, a printable page that stays in French).
+ * Language of a subtree. `lang` forces a language (tests, a printable page that stays in French).
+ * <html lang> stays "fr": in Mooré, data, indicator labels and untranslated texts remain French,
+ * and every Mooré text carries its own lang="mos" (t.attrs), so a screen reader switches voice
+ * on the Mooré texts only.
  */
 export function LangProvider({ children, lang }: { children?: React.ReactNode; lang?: Lang }) {
-  const stored = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const effective = lang ?? stored;
   useEffect(() => {
-    if (!lang) document.documentElement.lang = effective;
-  }, [effective, lang]);
+    if (!lang && document.documentElement.lang !== "fr") document.documentElement.lang = "fr";
+  }, [lang]);
   return <LangOverride.Provider value={lang ?? null}>{children}</LangOverride.Provider>;
 }
 

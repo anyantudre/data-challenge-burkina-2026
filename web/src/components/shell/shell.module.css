@@ -39,11 +39,15 @@
   z-index: calc(var(--z-overlay) + 2);
 }
 
+/* One scrolling column: head and foot stay in view, the tree and the settings scroll together. */
 .navPanel {
   display: flex;
   flex-direction: column;
   height: 100%;
   width: var(--rail-w);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--bg);
   border-right: 1px solid var(--rule);
 }
@@ -66,10 +70,18 @@
   }
 }
 
-/* 1280 px and up: the unfolded rail is a column. */
+/* 1280 px and up: the unfolded rail is a column. Before hydration (data-nav="auto") the
+   server renders it open on wide screens, so the map does not jump when the script runs. */
 @media (min-width: 1280px) {
-  .shell[data-nav="open"] .body {
+  .shell[data-nav="open"] .body,
+  .shell[data-nav="auto"] .body {
     grid-template-columns: var(--nav-w) minmax(0, 1fr) auto;
+  }
+  .shell[data-nav="auto"] .navPanel {
+    width: var(--nav-w);
+  }
+  .shell[data-nav="auto"] .brand {
+    display: inline-flex;
   }
 }
 
@@ -83,12 +95,16 @@
 }
 
 .navHead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 4px;
   min-height: 56px;
   padding: 6px;
   border-bottom: 1px solid var(--rule);
+  background: var(--bg);
 }
 
 .navToggle,
@@ -136,10 +152,7 @@
 }
 
 .navScroll {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  flex: none;
 }
 
 /* ---------- tree ---------- */
@@ -235,14 +248,16 @@
 /* ---------- context panel and foot ---------- */
 
 .context {
-  flex: 0 1 auto;
-  max-height: 55%;
-  overflow-y: auto;
+  flex: none;
   border-top: 1px solid var(--ink);
   padding: 12px 14px 16px;
 }
 
 .navFoot {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  background: var(--bg);
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -282,8 +297,8 @@
   border-left: 1px solid var(--rule-strong);
 }
 .langBtn[aria-pressed="true"] {
-  background: var(--accent-ink);
-  color: #fff;
+  background: var(--selected-bg);
+  color: var(--selected-ink);
 }
 .langBtn:hover:not([aria-pressed="true"]) {
   background: var(--tint);
@@ -471,9 +486,10 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 44px;
+  width: 48px;
+  margin-left: 6px;
   border: 0;
-  border-left: 1px solid var(--rule);
+  border-left: 1px solid var(--rule-strong);
   background: transparent;
   color: var(--ink-2);
   cursor: pointer;
@@ -559,7 +575,7 @@
   }
   .bottom ul {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     height: 100%;
     margin: 0;
     padding: 0;
@@ -622,6 +638,8 @@
   }
   .right[data-sheet="haute"] {
     transform: none;
+    /* Below the page title, never across it. */
+    height: calc(100dvh - var(--bottombar-h) - 96px);
   }
   .right[data-animate] {
     transition: transform var(--motion);
@@ -672,9 +690,17 @@
   }
   .navCol,
   .bottom,
-  .asideCol,
-  .mtBanner {
+  .asideCol {
     display: none !important;
+  }
+  /* The machine translation mention is printed with the Mooré texts. */
+  .mtBanner {
+    padding: 2px 0;
+    border: 0;
+    border-bottom: 0.5pt solid #000;
+    background: none;
+    font-size: 9pt;
+    text-align: left;
   }
   .main {
     overflow: visible;

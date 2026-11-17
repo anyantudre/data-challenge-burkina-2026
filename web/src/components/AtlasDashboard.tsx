@@ -9,7 +9,7 @@ import { useT } from "@/lib/i18n";
 import { mapBus, useMapState } from "@/lib/mapBus";
 import { rankRanges } from "@/lib/uncertainty";
 import { rankItems, useModelInfo, useProvinceTable, useScreen } from "@/lib/useProvinceTable";
-import Atlas from "./Atlas";
+import Atlas, { type AtlasContext } from "./Atlas";
 import AssistantPanel from "./assistant/AssistantPanel";
 import Comparator from "./decision/Comparator";
 import PriorityMatrix from "./decision/PriorityMatrix";
@@ -28,7 +28,7 @@ const SELECTION_TOOLS: { id: Outil; key: string }[] = [
 ];
 const OPTIONAL_TOOLS: readonly Outil[] = ["simuler"];
 
-function SelectionTab({ outil }: { outil: Outil | null }) {
+function SelectionTab({ outil, suggestions }: { outil: Outil | null; suggestions: { pcode: string; name: string }[] }) {
   const t = useT("shell");
   const current: Outil = outil ?? "comparer";
   return (
@@ -47,12 +47,20 @@ function SelectionTab({ outil }: { outil: Outil | null }) {
       </div>
       <div className={s.tool}>
         {current === "filtre" ? <ScreenPanel /> : null}
-        {current === "comparer" ? <Comparator /> : null}
+        {current === "comparer" ? <Comparator suggestions={suggestions} /> : null}
         {current === "matrice" ? <PriorityMatrix /> : null}
         {current === "simuler" ? <TargetSim /> : null}
       </div>
     </div>
   );
+}
+
+/** The three most affected units of the view (flagged values left out), for one-click starts. */
+function top3(c: AtlasContext): { pcode: string; name: string }[] {
+  return c.ranked
+    .filter((r) => !r.unranked && !(r.row.kind === "observed" && r.row.note))
+    .slice(0, 3)
+    .map((r) => ({ pcode: r.pcode, name: r.name }));
 }
 
 export default function AtlasDashboard() {
@@ -105,12 +113,32 @@ export default function AtlasDashboard() {
             { id: "classement", content: <div className={s.pad}>{c.rankingNode}</div> },
             {
               id: "unite",
-              content: c.unitNode ? <div className={s.pad}>{c.unitNode}</div> : <p className={s.empty}>{t("onglets.unite_vide")}</p>,
+              content: c.unitNode ? (
+                <div className={s.pad}>{c.unitNode}</div>
+              ) : (
+                <div className={s.emptyBox}>
+                  <p className={s.empty}>{t("onglets.unite_vide")}</p>
+                  {top3(c).length > 0 && (
+                    <>
+                      <p className={s.emptyHint}>{t("onglets.unite_suggestions")}</p>
+                      <ul className={s.quickList}>
+                        {top3(c).map((u) => (
+                          <li key={u.pcode}>
+                            <button type="button" className={s.quick} onClick={() => c.select(u.pcode)}>
+                              {u.name}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              ),
             },
             {
               id: "selection",
               // Charts measure their box: the tools render only while their tab is shown.
-              content: map.onglet === "selection" ? <SelectionTab outil={map.outil} /> : null,
+              content: map.onglet === "selection" ? <SelectionTab outil={map.outil} suggestions={top3(c)} /> : null,
               badge: map.basket.length ? map.basket.length : undefined,
             },
             {

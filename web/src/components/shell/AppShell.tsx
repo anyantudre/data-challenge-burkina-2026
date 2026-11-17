@@ -146,7 +146,10 @@ export default function AppShell({
   const pathname = usePathname() ?? "/";
   const map = useMapState(bus);
 
-  const [open, setOpen] = useState(false);
+  // Before the first effect the server state is rendered: open on wide screens when the page
+  // asks for it (data-nav="auto", resolved by CSS), so the map does not jump at hydration.
+  const [open, setOpen] = useState(defaultNavOpen);
+  const [resolved, setResolved] = useState(false);
   // Transitions only after a user action, never on the first paint.
   const [animate, setAnimate] = useState(false);
   const [focusReq, setFocusReq] = useState<{ section: SectionId | null; key: number }>({ section: null, key: 0 });
@@ -161,6 +164,7 @@ export default function AppShell({
     if (readyMode.current === mode) return;
     const first = readyMode.current === null;
     readyMode.current = mode;
+    setResolved(true);
     const search = window.location.search;
     const fromUrl = new URLSearchParams(search).get(NAV_PARAM);
     if (mode === "mobile") {
@@ -246,7 +250,7 @@ export default function AppShell({
   return (
     <div
       className={`${s.shell} ${className ?? ""}`}
-      data-nav={open ? "open" : "closed"}
+      data-nav={!resolved ? (defaultNavOpen ? "auto" : "closed") : open ? "open" : "closed"}
       data-nav-overlay={isOverlay ? "open" : undefined}
       data-animate={animate ? "true" : undefined}
       data-has-aside={aside ? "true" : undefined}
@@ -270,7 +274,7 @@ export default function AppShell({
             id="shell-nav-panel"
             data-mobile-open={mode === "mobile" && open ? "true" : undefined}
           >
-            <div className={s.navHead}>
+            <header className={s.navHead}>
               <button
                 ref={toggleRef}
                 type="button"
@@ -297,7 +301,7 @@ export default function AppShell({
                   </Link>
                 )}
               </SearchAware>
-            </div>
+            </header>
 
             <nav className={s.navScroll} aria-label={t("nav.titre")}>
               <Suspense fallback={null}>
@@ -319,14 +323,14 @@ export default function AppShell({
               </aside>
             )}
 
-            <div className={s.navFoot}>
+            <section className={s.navFoot} aria-label={t("pied.titre")}>
               <LangSwitch compact={!expanded} />
               {expanded ? (
                 <Link className={s.footLink} href="/methode" onClick={onNavigate}>
                   {t("pied.methode")}
                 </Link>
               ) : null}
-            </div>
+            </section>
           </div>
         </div>
 

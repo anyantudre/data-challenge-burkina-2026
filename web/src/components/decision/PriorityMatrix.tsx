@@ -31,6 +31,8 @@ const MUTED = "#5d646c";
 const RULE = "#d6d9dd";
 const RULE_STRONG = "#9aa1a8";
 const INK = "#16191d";
+/* Same value as --tint-accent (SVG fills of Recharts take a colour, not a CSS variable). */
+const TINT_ACCENT = "#eaf0f6";
 
 export interface PriorityMatrixProps {
   bus?: MapBus;
@@ -42,7 +44,7 @@ interface Point extends VolumeRow {
 }
 
 function parseNumber(v: string): number | null {
-  const n = Number(v.replace(/\s| /g, "").replace(",", "."));
+  const n = Number(v.replace(/\s|\u00a0/g, "").replace(",", "."));
   return v.trim() !== "" && Number.isFinite(n) ? n : null;
 }
 
@@ -63,11 +65,12 @@ export default function PriorityMatrix({ bus = mapBus, hideTitle }: PriorityMatr
   const [vyUser, setVyUser] = useState<number | null>(null);
   const vy = vyUser ?? (medVol != null ? Math.round(medVol) : 0);
 
-  const maxX = Math.max(25, ...points.map((p) => p.taux));
-  const maxY = Math.max(1, ...points.map((p) => p.volume));
+  // 5 % of room above the largest values, rounded up: no point is cut at the edges.
+  const maxX = Math.max(25, ...points.map((p) => p.taux)) * 1.05;
+  const maxY = Math.max(1, ...points.map((p) => p.volume)) * 1.05;
   const xTop = Math.ceil(maxX / 5) * 5;
   const yTop = (() => {
-    const step = 10 ** Math.floor(Math.log10(maxY));
+    const step = 10 ** Math.floor(Math.log10(maxY)) / 2;
     return Math.ceil(maxY / step) * step;
   })();
 
@@ -157,70 +160,36 @@ export default function PriorityMatrix({ bus = mapBus, hideTitle }: PriorityMatr
           </div>
 
           <div className={s.chartTall} role="img" aria-label={t("matrice.alt", { n: points.length })}>
+            {/* Quadrant names in the corners of the plot, on white, above the points. */}
+            <span className={`${s.quad} ${s.quadTR}`} aria-hidden="true">{t("matrice.urgence")}</span>
+            <span className={`${s.quad} ${s.quadTL}`} aria-hidden="true">{t("matrice.masse")}</span>
+            <span className={`${s.quad} ${s.quadBR}`} aria-hidden="true">{t("matrice.poche")}</span>
+            <span className={`${s.quad} ${s.quadBL}`} aria-hidden="true">{t("matrice.veille")}</span>
             <ResponsiveContainer width="100%" height="100%">
-              <ScatterChart margin={{ top: 8, right: 12, bottom: 18, left: 0 }}>
+              <ScatterChart margin={{ top: 10, right: 14, bottom: 18, left: 4 }}>
                 <CartesianGrid stroke={RULE} />
-                <ReferenceArea x1={tx} x2={xTop} y1={vy} y2={yTop} fill="#eaf0f6" fillOpacity={1} stroke="none" ifOverflow="hidden" />
+                <ReferenceArea x1={tx} x2={xTop} y1={vy} y2={yTop} fill={TINT_ACCENT} fillOpacity={1} stroke="none" ifOverflow="hidden" />
                 <XAxis
                   type="number"
                   dataKey="taux"
                   domain={[0, xTop]}
                   tickFormatter={(v: number) => `${nfAxis.format(v)}`}
-                  tick={{ fontSize: 11, fill: MUTED }}
+                  tick={{ fontSize: 12, fill: MUTED }}
                   stroke={RULE_STRONG}
-                  label={{ value: `${t("matrice.x")} (%)`, position: "insideBottom", offset: -12, fontSize: 11, fill: MUTED }}
+                  label={{ value: `${t("matrice.x")} (%)`, position: "insideBottom", offset: -12, fontSize: 12, fill: MUTED }}
                 />
                 <YAxis
                   type="number"
                   dataKey="volume"
                   domain={[0, yTop]}
-                  width={44}
+                  width={58}
                   tickFormatter={(v: number) => nfAxis.format(v)}
-                  tick={{ fontSize: 11, fill: MUTED }}
+                  tick={{ fontSize: 12, fill: MUTED }}
                   stroke={RULE_STRONG}
+                  label={{ value: t("matrice.y"), angle: -90, position: "insideLeft", offset: 6, fontSize: 12, fill: MUTED, style: { textAnchor: "middle" } }}
                 />
                 <ReferenceLine x={tx} stroke={INK} strokeDasharray="4 3" ifOverflow="hidden" />
                 <ReferenceLine y={vy} stroke={INK} strokeDasharray="4 3" ifOverflow="hidden" />
-                <ReferenceArea
-                  x1={tx}
-                  x2={xTop}
-                  y1={yTop}
-                  y2={yTop}
-                  stroke="none"
-                  fill="none"
-                  label={{ value: t("matrice.urgence"), position: "insideTopRight", fontSize: 12, fill: INK, fontWeight: 600 }}
-                  ifOverflow="visible"
-                />
-                <ReferenceArea
-                  x1={tx}
-                  x2={xTop}
-                  y1={0}
-                  y2={0}
-                  stroke="none"
-                  fill="none"
-                  label={{ value: t("matrice.poche"), position: "insideBottomRight", fontSize: 12, fill: INK, fontWeight: 600 }}
-                  ifOverflow="visible"
-                />
-                <ReferenceArea
-                  x1={0}
-                  x2={tx}
-                  y1={yTop}
-                  y2={yTop}
-                  stroke="none"
-                  fill="none"
-                  label={{ value: t("matrice.masse"), position: "insideTopLeft", fontSize: 12, fill: INK, fontWeight: 600 }}
-                  ifOverflow="visible"
-                />
-                <ReferenceArea
-                  x1={0}
-                  x2={tx}
-                  y1={0}
-                  y2={0}
-                  stroke="none"
-                  fill="none"
-                  label={{ value: t("matrice.veille"), position: "insideBottomLeft", fontSize: 12, fill: INK, fontWeight: 600 }}
-                  ifOverflow="visible"
-                />
                 <Tooltip
                   isAnimationActive={false}
                   cursor={false}

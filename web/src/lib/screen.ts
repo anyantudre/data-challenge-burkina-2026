@@ -25,6 +25,8 @@ export interface Cell {
   hi?: number | null;
   /** Value moved from the former division (province created in 2025). */
   est?: boolean;
+  /** Forecast resting on a series with at least 2 flagged years. */
+  instable?: boolean;
 }
 
 /** pcode -> indicator -> year (as a string, like the shared cases) -> cell. */

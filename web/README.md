@@ -55,7 +55,7 @@ Hors développement (`next build`, export statique), le repli est coupé : aucun
 - `RightTabs` : onglets génériques (`role="tablist"`, flèches), onglet actif = `onglet` du bus de carte (donc dans l'URL), repliable en bande de 45 px, feuille basse à trois hauteurs sous 1024 px.
 - `LangSwitch` : Français / Mooré (`lang=mos` dans l'URL).
 
-Les pages `/methode` et `/fiches` sont dans la coquille ; `/fiche/{pcode}` n'en a pas (impression A4). `/demo-coquille` montre la coquille seule en développement (404 ailleurs).
+Les pages `/methode` et `/fiches` sont dans la coquille ; `/fiche/{pcode}` n'en a pas (impression A4).
 
 ## Hébergement
 

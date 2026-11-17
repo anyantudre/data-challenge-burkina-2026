@@ -162,12 +162,12 @@ legend.label + * {
 }
 .level:has(input:checked) {
   z-index: 1;
-  background: var(--ink);
-  border-color: var(--ink);
-  color: #fff;
+  background: var(--selected-bg);
+  border-color: var(--selected-bg);
+  color: var(--selected-ink);
 }
 .level:has(input:checked) .count {
-  color: #c9d1d9;
+  color: var(--selected-ink);
 }
 .level:has(input:focus-visible) {
   z-index: 2;

@@ -28,6 +28,11 @@ const FORECAST_IND = "abandon_primaire";
 
 interface ModelQuality {
   mae: number | null;
+  /** Mean error over the backtest years (2020/21 to 2022/23, years of shocks). */
+  maeBacktest: number | null;
+  backtestYears: number[];
+  /** Median width of the 80 % forecast interval, in points. */
+  width: number | null;
   spearman: number | null;
   recallTop10: number | null;
   testYear: number | null;
@@ -49,12 +54,18 @@ async function loadModel(signal: AbortSignal): Promise<ModelQuality | null> {
     const m = (await res.json()) as {
       annee_test?: number;
       annee_prevision?: number;
-      candidats?: { retenu?: boolean; test?: { mae?: number; spearman?: number; rappel_top10?: number } }[];
+      annees_backtest?: number[];
+      intervalle?: { largeur_mediane?: number | null };
+      candidats?: { retenu?: boolean; mae_backtest?: number | null; test?: { mae?: number; spearman?: number; rappel_top10?: number } }[];
     };
-    const kept = m.candidats?.find((c) => c.retenu)?.test;
+    const best = m.candidats?.find((c) => c.retenu);
+    const kept = best?.test;
     if (!kept) return null;
     return {
       mae: kept.mae ?? null,
+      maeBacktest: best?.mae_backtest ?? null,
+      backtestYears: m.annees_backtest ?? [],
+      width: m.intervalle?.largeur_mediane ?? null,
       spearman: kept.spearman ?? null,
       recallTop10: kept.rappel_top10 ?? null,
       testYear: m.annee_test ?? null,
@@ -171,10 +182,12 @@ function Report() {
 
 function Body({ data, inds }: { data: Loaded; inds: string[] }) {
   const t = useT("assistant");
+  const tc = useT("common");
   const { units, indicators, model } = data;
   const known = inds.filter((i) => indicators.has(i));
   const unknown = inds.filter((i) => !indicators.has(i));
   const estimated = units.filter((u) => known.some((i) => (u.series[i] ?? []).some((p) => p.is_estimated)));
+  const unstable = units.filter((u) => u.fiche?.instable);
   const flagged = units.flatMap((u) => known.flatMap((i) => (u.series[i] ?? []).filter((p) => p.kind === "observed" && p.note).map((p) => ({ u, i, p }))));
   const withForecast = units.map((u) => ({ u, f: forecastOf(u.series[FORECAST_IND]) })).filter((x) => x.f);
   const fcIndicator = indicators.get(FORECAST_IND);
@@ -308,9 +321,23 @@ function Body({ data, inds }: { data: Loaded; inds: string[] }) {
               <tbody>
                 {withForecast.map(({ u, f }) => (
                   <tr key={u.pcode}>
-                    <th scope="row">{u.name}</th>
+                    <th scope="row">
+                      {u.name}
+                      {u.fiche?.instable ? (
+                        <>
+                          {" "}
+                          <span className="badge-instable">{tc("mention.instable")}</span>
+                        </>
+                      ) : null}
+                    </th>
                     <td className={r.val}>{fmt(f!.value, fcIndicator.unit)}</td>
-                    <td>{f!.lo != null && f!.hi != null ? t("page.de_a", { lo: fmt(f!.lo, fcIndicator.unit), hi: fmt(f!.hi, fcIndicator.unit) }) : t("page.nd")}</td>
+                    <td>
+                      {f!.lo != null && f!.hi != null
+                        ? f!.hi >= 100
+                          ? `${t("page.plus_de", { lo: fmt(f!.lo, fcIndicator.unit) })} (${t("page.borne_ecretee")})`
+                          : t("page.de_a", { lo: fmt(f!.lo, fcIndicator.unit), hi: fmt(f!.hi, fcIndicator.unit) })
+                        : t("page.nd")}
+                    </td>
                     <td>{f!.risk_class ?? u.fiche?.risk_class ?? t("page.nd")}</td>
                     <td>{u.fiche?.rank != null && u.fiche?.n != null ? t("page.rang_sur", { rang: u.fiche.rank, n: u.fiche.n }) : t("page.nd")}</td>
                   </tr>
@@ -332,6 +359,12 @@ function Body({ data, inds }: { data: Loaded; inds: string[] }) {
             {model?.mae != null
               ? t("page.limite_modele", {
                   mae: nfRate.format(model.mae),
+                  mae_backtest: model.maeBacktest != null ? nfRate.format(model.maeBacktest) : t("page.nd"),
+                  annees_backtest:
+                    model.backtestYears.length > 1
+                      ? `${schoolYear(model.backtestYears[0])} à ${schoolYear(model.backtestYears[model.backtestYears.length - 1])}`
+                      : t("page.nd"),
+                  largeur: model.width != null ? nfInt.format(Math.round(model.width)) : t("page.nd"),
                   annee: schoolYear(model.testYear),
                   rappel: model.recallTop10 != null ? nfInt.format(model.recallTop10 * 10) : t("page.nd"),
                 })
@@ -340,6 +373,9 @@ function Body({ data, inds }: { data: Loaded; inds: string[] }) {
           <li>{t("page.limite_intervalle")}</li>
           {flagged.length > 0 && <li>{t("page.limite_signalees", { count: flagged.length })}</li>}
           {estimated.length > 0 && <li>{t("page.limite_estimees", { liste: estimated.map((u) => u.name).join(", ") })}</li>}
+          {unstable.length > 0 && (
+            <li>{t("page.limite_instables", { count: unstable.length, liste: unstable.map((u) => u.name).join(", ") })}</li>
+          )}
           <li>{t("page.limite_terrain")}</li>
         </ul>
         <p className={r.foot}>

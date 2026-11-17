@@ -12,7 +12,7 @@ import { GeoJSON, MapContainer, Pane, useMap, ZoomControl } from "react-leaflet"
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import L from "leaflet";
 import { api } from "@/lib/api";
-import { colorFor, FLAGGED_FILL, NO_DATA_FILL, UNEVALUABLE_FILL, type Classes } from "@/lib/classify";
+import { colorFor, FLAGGED_FILL, NO_DATA_FILL, PENDING_FILL, UNEVALUABLE_FILL, type Classes } from "@/lib/classify";
 import { fmt, schoolYear } from "@/lib/format";
 import { useT, type Translator } from "@/lib/i18n";
 import type { GeoLevel, Indicator, Level, UnitProperties, ValueRow } from "@/lib/types";
@@ -52,6 +52,10 @@ export interface ChoroplethMapProps {
   showFlagged?: boolean;
   /** Width kept free on the left when fitting the country (legend laid over the map). */
   padLeft?: number;
+  /** Values not arrived yet: neutral fill, no « no data » hatch. */
+  pending?: boolean;
+  /** Units of the comparison basket (said in the accessible name of each unit). */
+  basket?: readonly string[];
 }
 
 type UnitFeature = Feature<Geometry, UnitProperties>;
@@ -84,11 +88,13 @@ function esc(v: string): string {
   return v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-/** Hatches of the overlay SVG: no data (grey), flagged value (dark), not evaluable (accent). */
-const PATTERNS: { id: string; stroke: string; bg: string; angle: number }[] = [
+/**
+ * Patterns of the overlay SVG, told apart in greyscale: no data = one light diagonal hatch;
+ * flagged value = dark cross-hatch. « Not evaluable » is a flat tint with a dotted outline.
+ */
+const PATTERNS: { id: string; stroke: string; bg: string; angle: number; cross?: boolean }[] = [
   { id: "nodata-hatch", stroke: "#c3c8ce", bg: "#ffffff", angle: 45 },
-  { id: "flagged-hatch", stroke: "#5d646c", bg: "#f4f6f8", angle: -45 },
-  { id: "uneval-hatch", stroke: "#2c5a85", bg: "#ffffff", angle: 45 },
+  { id: "flagged-hatch", stroke: "#5d646c", bg: "#f4f6f8", angle: 45, cross: true },
 ];
 
 function ensurePatterns(map: L.Map) {
@@ -116,6 +122,16 @@ function ensurePatterns(map: L.Map) {
     line.setAttribute("stroke", p.stroke);
     line.setAttribute("stroke-width", "1.4");
     pattern.append(bg, line);
+    if (p.cross) {
+      const across = document.createElementNS(ns, "line");
+      across.setAttribute("x1", "0");
+      across.setAttribute("y1", "0");
+      across.setAttribute("x2", "6");
+      across.setAttribute("y2", "0");
+      across.setAttribute("stroke", p.stroke);
+      across.setAttribute("stroke-width", "1.2");
+      pattern.append(across);
+    }
     defs.appendChild(pattern);
   }
 }
@@ -217,6 +233,8 @@ function Layer(props: ChoroplethMapProps) {
   const styleFor = (pcode: string): L.PathOptions => {
     const p = live.current.props;
     const row = p.valueByPcode.get(pcode);
+    const thin = p.level === "commune" ? 0.4 : 0.7;
+    if (p.pending) return { fillColor: PENDING_FILL, fillOpacity: 1, color: "#ffffff", weight: thin, opacity: 1, dashArray: undefined };
     const fill = colorFor(row?.value, p.classes);
     const flagged = !p.showFlagged && row?.kind === "observed" && !!row.note && fill != null;
     const uneval = !!p.unevaluable?.has(pcode);
@@ -224,8 +242,9 @@ function Layer(props: ChoroplethMapProps) {
     return {
       fillColor,
       fillOpacity: p.dimmed?.has(pcode) ? readDimOpacity() : 1,
-      color: fill && !uneval && !flagged ? "#ffffff" : "#c3c8ce",
-      weight: p.level === "commune" ? 0.4 : 0.7,
+      color: uneval ? INK : fill && !flagged ? "#ffffff" : "#c3c8ce",
+      weight: uneval ? 1.2 : thin,
+      dashArray: uneval ? "1 3" : undefined,
       opacity: 1,
     };
   };
@@ -239,12 +258,32 @@ function Layer(props: ChoroplethMapProps) {
     if (row?.risk_class) parts.push(`${ttc("risque.titre")} ${row.risk_class}`);
     if (row?.is_estimated) parts.push(ttc("mention.estimee"));
     if (row?.note) parts.push(ttc("mention.signalee"));
+    if (row?.instable) parts.push(ttc("mention.instable"));
+    if (p.basket?.includes(pcode)) parts.push(tt("carte.dans_selection"));
     return parts.join(", ");
+  };
+  // Roving focus: one unit in the Tab order (the selected one, else the first by name); the
+  // arrows move to the nearest unit in that direction, Home and End to the first and last.
+  const active = useRef<string | null>(null);
+  const tabStop = () => {
+    const p = live.current.props;
+    if (p.selected && byPcodeRef.current.has(p.selected)) return p.selected;
+    if (active.current && byPcodeRef.current.has(active.current)) return active.current;
+    let first: string | null = null;
+    let firstName = "";
+    for (const [pc, f] of byPcodeRef.current) {
+      if (first === null || f.properties.name.localeCompare(firstName, "fr") < 0) {
+        first = pc;
+        firstName = f.properties.name;
+      }
+    }
+    return first;
   };
   const restyle = () => {
     const layer = layerRef.current;
     if (!layer) return;
     ensurePatterns(map);
+    const stop = tabStop();
     layer.eachLayer((l) => {
       const path = l as L.Path & { feature?: UnitFeature };
       const pcode = path.feature?.properties.pcode;
@@ -252,7 +291,7 @@ function Layer(props: ChoroplethMapProps) {
       path.setStyle(styleFor(pcode));
       const el = path.getElement();
       if (el) {
-        el.setAttribute("tabindex", "0");
+        el.setAttribute("tabindex", pcode === stop ? "0" : "-1");
         el.setAttribute("role", "button");
         el.setAttribute("aria-label", labelFor(pcode));
         if (pcode === live.current.props.selected) el.setAttribute("aria-pressed", "true");
@@ -261,7 +300,7 @@ function Layer(props: ChoroplethMapProps) {
     });
   };
   // Recolour on any data change, without remounting geometry.
-  useEffect(restyle, [valueByPcode, classes, level, map, dimmed, unevaluable, showFlagged, selected, props.indicator, props.year, t]);
+  useEffect(restyle, [valueByPcode, classes, level, map, dimmed, unevaluable, showFlagged, selected, props.indicator, props.year, props.pending, props.basket, t]);
 
   const byPcodeRef = useRef(byPcode);
   useEffect(() => {
@@ -369,12 +408,23 @@ function Layer(props: ChoroplethMapProps) {
     }
   }, [map, selected, byPcode]);
 
-  // Accessible name of the map region.
+  // Accessible name of the map region: a short title; the keyboard help is its description.
   useEffect(() => {
+    const el = map.getContainer();
     const ind = props.indicator?.label ?? t("carte.titre_vide");
-    map
-      .getContainer()
-      .setAttribute("aria-label", t("carte.aria", { indicateur: ind, niveau: t(`niveaux.${level}`).toLowerCase(), annee: schoolYear(props.year) }));
+    el.setAttribute("role", "region");
+    el.setAttribute("aria-roledescription", t("carte.role"));
+    el.setAttribute("aria-label", t("carte.aria_court", { indicateur: ind, niveau: t(`niveaux.${level}`).toLowerCase(), annee: schoolYear(props.year) }));
+    let help = el.querySelector<HTMLElement>("[data-map-help]");
+    if (!help) {
+      help = document.createElement("p");
+      help.className = "visually-hidden";
+      help.setAttribute("data-map-help", "");
+      help.id = `map-help-${Math.random().toString(36).slice(2, 8)}`;
+      el.appendChild(help);
+    }
+    help.textContent = t("carte.consignes");
+    el.setAttribute("aria-describedby", help.id);
   }, [map, level, props.indicator, props.year, t]);
 
   // ---- parent boundaries (regions over provinces, provinces over communes) ----
@@ -412,6 +462,8 @@ function Layer(props: ChoroplethMapProps) {
   }, [hlKey, byPcode]);
 
   // ---- permanent labels (selected, highlighted, top of the ranking) ----
+  // Labels are placed in order of priority; one that would overlap a placed label is left out,
+  // and every label stays inside the map box. Below 600 px of map only the first is drawn.
   const labelKey = (props.labels ?? []).filter((p) => byPcode.has(p)).join(",");
   useEffect(() => {
     if (!labelKey) return;
@@ -421,26 +473,60 @@ function Layer(props: ChoroplethMapProps) {
       pane.style.pointerEvents = "none";
     }
     const group = L.layerGroup([], { pane: "labels" });
-    for (const pcode of labelKey.split(",")) {
-      const f = byPcode.get(pcode);
+    const items = labelKey.split(",").map((pcode) => {
+      const f = byPcode.get(pcode)!;
       const path = pathByPcode.current.get(pcode) as (L.Path & { getCenter?: () => L.LatLng }) | undefined;
-      if (!f) continue;
       let center: L.LatLng;
       try {
         center = path?.getCenter ? path.getCenter() : L.geoJSON(f).getBounds().getCenter();
       } catch {
         center = L.geoJSON(f).getBounds().getCenter();
       }
-      const cls = `${s.label} ${pcode === selected ? s.labelSel : ""}`;
-      L.marker(center, {
-        pane: "labels",
-        interactive: false,
-        keyboard: false,
-        icon: L.divIcon({ className: s.labelIcon, html: `<span class="${cls}">${esc(f.properties.name)}</span>`, iconSize: [0, 0] }),
-      }).addTo(group);
-    }
+      return { pcode, name: f.properties.name, center };
+    });
+    const ctx = typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : null;
+    const width = (text: string, sel: boolean) => {
+      if (ctx) {
+        ctx.font = `${sel ? 700 : 600} ${sel ? 14 : 13}px "Source Sans 3", Arial, sans-serif`;
+        return ctx.measureText(text).width + 10;
+      }
+      return text.length * 7.5 + 10;
+    };
+    const draw = () => {
+      group.clearLayers();
+      const size = map.getSize();
+      const max = size.x < 600 ? 1 : items.length;
+      const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
+      for (const it of items) {
+        if (placed.length >= max && it.pcode !== selected) continue;
+        const sel = it.pcode === selected;
+        const w = width(it.name, sel);
+        const h = sel ? 22 : 20;
+        const pt = map.latLngToContainerPoint(it.center);
+        // Inside the box: shift the label back from the edges.
+        const cx = Math.min(Math.max(pt.x, w / 2 + 4), size.x - w / 2 - 4);
+        const cy = Math.min(Math.max(pt.y, h / 2 + 4), size.y - h / 2 - 4);
+        const box = { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2 };
+        if (placed.some((b) => box.x0 < b.x1 && b.x0 < box.x1 && box.y0 < b.y1 && b.y0 < box.y1)) continue;
+        placed.push(box);
+        const at = map.containerPointToLatLng(L.point(cx, cy));
+        L.marker(at, {
+          pane: "labels",
+          interactive: false,
+          keyboard: false,
+          icon: L.divIcon({
+            className: s.labelIcon,
+            html: `<span class="${s.label} ${sel ? s.labelSel : ""}">${esc(it.name)}</span>`,
+            iconSize: [0, 0],
+          }),
+        }).addTo(group);
+      }
+    };
+    draw();
     group.addTo(map);
+    map.on("zoomend moveend resize", draw);
     return () => {
+      map.off("zoomend moveend resize", draw);
       group.remove();
     };
   }, [map, labelKey, byPcode, selected, geo]);
@@ -448,6 +534,47 @@ function Layer(props: ChoroplethMapProps) {
   if (!geo) return null;
   const selFeature = selected ? byPcode.get(selected) : undefined;
   const hovFeature = hovered && hovered !== selected ? byPcode.get(hovered) : undefined;
+
+  const centreOf = (pcode: string): L.Point | null => {
+    const path = pathByPcode.current.get(pcode) as L.Polygon | undefined;
+    const c = path?.getBounds?.().getCenter();
+    return c ? map.latLngToLayerPoint(c) : null;
+  };
+  /** Nearest unit in the direction of the arrow (centroids), or the first / last by name. */
+  const neighbour = (from: string, key: string): string | null => {
+    const names = [...byPcodeRef.current.values()].sort((a, b) => a.properties.name.localeCompare(b.properties.name, "fr"));
+    if (key === "Home") return names[0]?.properties.pcode ?? null;
+    if (key === "End") return names[names.length - 1]?.properties.pcode ?? null;
+    const o = centreOf(from);
+    if (!o) return null;
+    let best: string | null = null;
+    let bestScore = Infinity;
+    for (const pc of byPcodeRef.current.keys()) {
+      if (pc === from) continue;
+      const c = centreOf(pc);
+      if (!c) continue;
+      const dx = c.x - o.x;
+      const dy = c.y - o.y;
+      const along = key === "ArrowRight" ? dx : key === "ArrowLeft" ? -dx : key === "ArrowDown" ? dy : -dy;
+      const across = key === "ArrowRight" || key === "ArrowLeft" ? Math.abs(dy) : Math.abs(dx);
+      if (along <= 0) continue;
+      const score = along + 2 * across;
+      if (score < bestScore) {
+        bestScore = score;
+        best = pc;
+      }
+    }
+    return best;
+  };
+  const moveFocus = (from: string, to: string) => {
+    const a = (pathByPcode.current.get(from) as L.Path | undefined)?.getElement() as HTMLElement | SVGElement | undefined;
+    const b = (pathByPcode.current.get(to) as L.Path | undefined)?.getElement() as HTMLElement | SVGElement | undefined;
+    if (!b) return;
+    a?.setAttribute("tabindex", "-1");
+    b.setAttribute("tabindex", "0");
+    active.current = to;
+    (b as HTMLElement).focus({ preventScroll: true });
+  };
 
   const activate = (pcode: string, add: boolean) => {
     const p = live.current.props;
@@ -492,12 +619,21 @@ function Layer(props: ChoroplethMapProps) {
               (el as Element & { _kb?: boolean })._kb = true;
               el.addEventListener("keydown", (ev) => {
                 const k = ev as KeyboardEvent;
+                if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"].includes(k.key)) {
+                  const next = neighbour(pcode, k.key);
+                  if (!next) return;
+                  k.preventDefault();
+                  k.stopPropagation();
+                  moveFocus(pcode, next);
+                  return;
+                }
                 if (k.key !== "Enter" && k.key !== " ") return;
                 k.preventDefault();
                 k.stopPropagation();
                 activate(pcode, k.shiftKey);
               });
               el.addEventListener("focus", () => {
+                active.current = pcode;
                 setLocalHover(pcode);
                 live.current.props.onHover?.(pcode);
                 placeTip(pcode, centerPoint());

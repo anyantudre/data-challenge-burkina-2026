@@ -50,9 +50,9 @@ export default function RankRange({ rank, p10, p90, n, barOnly, textOnly, classN
           aria-hidden={barOnly ? undefined : true}
           focusable="false"
         >
-          <line x1={PAD} x2={W - PAD} y1={H / 2} y2={H / 2} stroke="#9aa1a8" strokeWidth={1} />
-          <line x1={PAD} x2={PAD} y1={H / 2 - 3} y2={H / 2 + 3} stroke="#9aa1a8" strokeWidth={1} />
-          <line x1={W - PAD} x2={W - PAD} y1={H / 2 - 3} y2={H / 2 + 3} stroke="#9aa1a8" strokeWidth={1} />
+          <line x1={PAD} x2={W - PAD} y1={H / 2} y2={H / 2} style={{ stroke: "var(--rule-strong)" }} strokeWidth={1} />
+          <line x1={PAD} x2={PAD} y1={H / 2 - 3} y2={H / 2 + 3} style={{ stroke: "var(--rule-strong)" }} strokeWidth={1} />
+          <line x1={W - PAD} x2={W - PAD} y1={H / 2 - 3} y2={H / 2 + 3} style={{ stroke: "var(--rule-strong)" }} strokeWidth={1} />
           <rect x={x(lo)} y={H / 2 - 3} width={Math.max(2, x(hi) - x(lo))} height={6} fill={PALETTE[2]} />
           <rect x={x(rank) - 1.5} y={0} width={3} height={H} fill={PALETTE[4]} />
         </svg>

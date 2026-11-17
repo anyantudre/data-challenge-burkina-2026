@@ -63,7 +63,7 @@ function medianOf(table: ScreenTable, d: ProvinceTableData, c: Pick<Critere, "in
 }
 
 function parseNumber(s: string): number | null {
-  const v = Number(s.replace(/\s| /g, "").replace(",", "."));
+  const v = Number(s.replace(/\s|\u00a0/g, "").replace(",", "."));
   return s.trim() !== "" && Number.isFinite(v) ? v : null;
 }
 
@@ -261,6 +261,19 @@ export default function ScreenPanel({ bus = mapBus, hideTitle }: ScreenPanelProp
 
       <div className={s.section}>
         <h3 className={s.sectionTitle}>{t("filtre.criteres")}</h3>
+        {preset && fy != null && (
+          <div className={s.presetActive}>
+            <p className={s.small}>
+              <strong>{t("filtre.preset_actif")}</strong>&nbsp;:{" "}
+              <span className={s.ruleChip}>
+                {t(`filtre.${preset}_regle`, { annee: schoolYear(fy), debut: schoolYear(fy - 3), fin: schoolYear(fy - 1) })}
+              </span>
+            </p>
+            <button type="button" className={s.buttonQuiet} onClick={() => togglePreset(preset)}>
+              {t("filtre.modifier_criteres")}
+            </button>
+          </div>
+        )}
         <ul className={s.criteria}>
           {defs.map((d) => {
             const active = filter?.criteres.find((c) => c.indicateur === d.id) ?? null;

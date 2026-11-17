@@ -9,8 +9,6 @@ import { useT } from "@/lib/i18n";
 import type { UnitAudio } from "@/lib/types";
 import s from "./audioSummary.module.css";
 
-const LANG_LABEL: Record<string, string> = { mos: "mooré", fr: "français" };
-
 function clock(t: number): string {
   if (!Number.isFinite(t) || t < 0) return "0:00";
   const m = Math.floor(t / 60);
@@ -20,11 +18,10 @@ function clock(t: number): string {
 
 export default function AudioSummary({ audio, source }: { audio: UnitAudio | null | undefined; source: Source }) {
   if (!audio?.url) return null;
-  const lang = LANG_LABEL[audio.lang] ?? audio.lang;
-  return <Player audio={audio} lang={lang} src={mediaUrl(audio.url, source)} />;
+  return <Player audio={audio} src={mediaUrl(audio.url, source)} />;
 }
 
-function Player({ audio, lang, src }: { audio: UnitAudio; lang: string; src: string }) {
+function Player({ audio, src }: { audio: UnitAudio; src: string }) {
   const ref = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
@@ -32,6 +29,7 @@ function Player({ audio, lang, src }: { audio: UnitAudio; lang: string; src: str
   const [failed, setFailed] = useState(false);
   const translated = audio.lang !== "fr";
   const t = useT("common");
+  const lang = audio.lang === "mos" || audio.lang === "fr" ? t(`audio.langue_${audio.lang}`) : audio.lang;
 
   const toggle = () => {
     const el = ref.current;
@@ -41,12 +39,12 @@ function Player({ audio, lang, src }: { audio: UnitAudio; lang: string; src: str
   };
 
   return (
-    <section className={s.audio} aria-label={`Résumé audio en ${lang}`}>
+    <section className={s.audio} aria-label={t("audio.titre", { langue: lang })}>
       <div className={s.head}>
-        <h3 className={s.title}>Résumé audio en {lang}</h3>
+        <h3 className={s.title}>{t("audio.titre", { langue: lang })}</h3>
         {duration > 0 && <span className={s.dur}>{clock(duration)}</span>}
       </div>
-      <ul className={s.tags} aria-label="Nature du résumé">
+      <ul className={s.tags} aria-label={t("audio.nature")}>
         <li className={s.tag} {...t.attrs("mention.voix")}>
           {t("mention.voix")}
         </li>
@@ -70,7 +68,7 @@ function Player({ audio, lang, src }: { audio: UnitAudio; lang: string; src: str
       />
       {failed ? (
         <p className={s.state} role="status">
-          Lecture impossible&nbsp;: le fichier audio n&apos;a pas pu être chargé.
+          {t("audio.erreur")}
         </p>
       ) : (
         <div className={s.row}>
@@ -78,7 +76,7 @@ function Player({ audio, lang, src }: { audio: UnitAudio; lang: string; src: str
             type="button"
             className={s.play}
             onClick={toggle}
-            aria-label={playing ? "Mettre en pause le résumé audio" : "Lire le résumé audio"}
+            aria-label={playing ? t("audio.pause") : t("audio.lire")}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               {playing ? <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <path d="M8 5.5v13l10.5-6.5z" />}
@@ -96,8 +94,8 @@ function Player({ audio, lang, src }: { audio: UnitAudio; lang: string; src: str
               const el = ref.current;
               if (el) el.currentTime = Number(e.target.value);
             }}
-            aria-label="Position dans le résumé audio"
-            aria-valuetext={`${clock(time)} sur ${clock(duration)}`}
+            aria-label={t("audio.position")}
+            aria-valuetext={t("audio.temps", { t: clock(time), d: clock(duration) })}
           />
           <span className={s.time} aria-hidden="true">
             {clock(time)} / {clock(duration)}
@@ -108,13 +106,13 @@ function Player({ audio, lang, src }: { audio: UnitAudio; lang: string; src: str
         <div className={s.texts}>
           {audio.text_mos && (
             <details className={s.text}>
-              <summary>Texte en mooré</summary>
+              <summary>{t("audio.texte_mos")}</summary>
               <p lang="mos">{audio.text_mos}</p>
             </details>
           )}
           {audio.text_fr && (
             <details className={s.text}>
-              <summary>Texte en français</summary>
+              <summary>{t("audio.texte_fr")}</summary>
               <p lang="fr">{audio.text_fr}</p>
             </details>
           )}

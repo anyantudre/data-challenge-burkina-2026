@@ -47,6 +47,10 @@ export interface ValueRow {
   note?: string | null;
   /** Risk class of a forecast dropout rate (faible, modéré, élevé, très élevé), else null. */
   risk_class?: string | null;
+  /** Forecast rows: observed years of the series that carry a note. */
+  annees_signalees?: number[];
+  /** Forecast rows: at least 2 flagged years, the forecast rests on an unstable series. */
+  instable?: boolean;
 }
 
 export interface IndicatorValues {

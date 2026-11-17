@@ -61,5 +61,11 @@
   "langue.choisir": "Langue de l'interface",
   "langue.passer": "Passer en {langue}",
   "onglets.unite_vide": "Choisissez une zone sur la carte, dans la recherche ou dans le classement pour afficher sa fiche ici.",
-  "selection.outils": "Outil de la sélection"
+  "selection.outils": "Outil de la sélection",
+  "bas.methode": "Méthode",
+  "pied.titre": "Langue et méthode",
+  "onglets.masquer": "Masquer",
+  "onglets.badge_unite": "unité",
+  "onglets.badge_unites": "unités",
+  "onglets.unite_suggestions": "Ou ouvrez l'une des zones les plus touchées\u00a0:"
 }

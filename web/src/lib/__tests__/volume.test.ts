@@ -25,9 +25,12 @@ describe("volume", () => {
     expect(r1).toMatchObject({ base: "effectif", baseYear: 2023, baseValue: 4000, estime: false, volume: 800 });
   });
 
-  it("falls back to pop_5_14 and marks the volume estimated", () => {
+  it("falls back to pop_5_14 converted into an expected enrolment, and marks the volume estimated", () => {
     const r2 = expectedDropouts(t, 2024).find((r) => r.pcode === "BF0002")!;
-    expect(r2).toMatchObject({ base: "pop_5_14", baseYear: 2024, estime: true, tauxEstime: true, volume: 300 });
+    // Ratio enrolment / population of the provinces that have both: BF0001, 4000 / 90000.
+    expect(r2).toMatchObject({ base: "pop_5_14", baseYear: 2024, estime: true, tauxEstime: true });
+    expect(r2.ratio).toBeCloseTo(4000 / 90000);
+    expect(r2.volume).toBeCloseTo(0.1 * 3000 * (4000 / 90000));
   });
 
   it("leaves out provinces without forecast", () => {
@@ -49,8 +52,9 @@ describe("volume", () => {
     expect(s.byRate).toEqual(["BF0001"]);
     expect(s.byVolume).toEqual(["BF0003"]);
     expect(s.both).toEqual([]);
-    expect(s.total).toBe(800 + 300 + 5000);
-    expect(s.shareVolume).toBeCloseTo(5000 / 6100);
+    const v2 = 0.1 * 3000 * (4000 / 90000);
+    expect(s.total).toBeCloseTo(800 + v2 + 5000);
+    expect(s.shareVolume).toBeCloseTo(5000 / (5800 + v2));
     expect(targetSim(rows, 3).both).toEqual(["BF0001", "BF0002", "BF0003"]);
   });
 });

@@ -99,6 +99,7 @@ function addRows(table: ScreenTable, v: IndicatorValues) {
     const col = (unit[v.indicator] ??= {});
     const cell: Cell = { v: r.value, kind: r.kind, note: r.note ?? null, lo: r.lo, hi: r.hi };
     if (r.is_estimated) cell.est = true;
+    if (r.instable) cell.instable = true;
     col[String(r.year)] = cell;
   }
 }

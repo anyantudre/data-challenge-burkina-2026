@@ -26,8 +26,8 @@ def test_quotation_taken_from_a_tool_is_kept():
 
 def test_typo_rounds_rates_and_writes_school_years():
     t = guard.typo_fr("27,25 % et 18,68 % entre 2018-2019 et 2021-2022, intervalle de confiance large.")
-    assert "27,3 %" in t and "18,7 %" in t and "2018/19" in t and "2021/22" in t
-    assert "confiance" not in t and "intervalle de prévision à 80 %" in t
+    assert "27,3\u00a0%" in t and "18,7\u00a0%" in t and "2018/19" in t and "2021/22" in t
+    assert "confiance" not in t and "intervalle de prévision à 80\u00a0%" in t
 
 
 def test_filter_counts_must_be_the_kept_units():
@@ -92,7 +92,7 @@ def test_guided_reads_est_as_a_verb_and_rounds_half_up():
     assert [u["pcode"] for u in guided.detect_units(guided.fold(q), units, q)] == ["P"]
     q2 = "Profil de la région de l'Est"
     assert [u["pcode"] for u in guided.detect_units(guided.fold(q2), units, q2)] == ["R"]
-    assert guided.fmt(27.25) == "27,3 %"
+    assert guided.fmt(27.25) == "27,3\u00a0%"
 
 
 def test_guided_forecast_view_sets_the_year(client):

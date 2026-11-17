@@ -5,7 +5,7 @@ import { BOTTOM_BAR, NAV_TREE, activeEntry, hrefFor, normalisePath, readNavOpen 
 describe("navTree", () => {
   it("has the five sections of the plan, in order", () => {
     expect(NAV_TREE.map((s) => s.id)).toEqual(["atlas", "decider", "assistant", "fiches", "methode"]);
-    expect(BOTTOM_BAR.map((b) => b.id)).toEqual(["carte", "decider", "assistant", "fiches", "plus"]);
+    expect(BOTTOM_BAR.map((b) => b.id)).toEqual(["carte", "fiches", "methode", "plus"]);
   });
 
   it("uses only keys of the French shell catalogue", () => {

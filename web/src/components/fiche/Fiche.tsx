@@ -354,7 +354,12 @@ function MiniChart({
       {fcPoint && (
         <p className={f.cap}>
           {schoolYear(fcPoint.year)} : prévision {fmt(fcPoint.value, "%")}
-          {fcPoint.lo != null && fcPoint.hi != null ? `, intervalle ${fmt1(fcPoint.lo)} à ${fmt(fcPoint.hi, "%")}` : ""}.
+          {fcPoint.lo != null && fcPoint.hi != null
+            ? fcPoint.hi >= 100
+              ? `, intervalle à 80\u00a0%\u00a0: plus de ${fmt(fcPoint.lo, "%")} (borne écrêtée)`
+              : `, intervalle à 80\u00a0%\u00a0: ${fmt1(fcPoint.lo)} à ${fmt(fcPoint.hi, "%")}`
+            : ""}
+          .
         </p>
       )}
     </figure>
@@ -498,6 +503,7 @@ export default function Fiche({ pcode }: { pcode: string }) {
           ? rankIn(rowsFc, card.pcode, worse)
           : null;
     const riskClass = card.fiche?.risk_class ?? null;
+    const unstable = card.fiche?.instable ? (card.fiche.annees_signalees ?? []) : null;
 
     // context rows
     const context: ContextRow[] = [];
@@ -601,7 +607,7 @@ export default function Fiche({ pcode }: { pcode: string }) {
     const notes = collectNotes(charts, years);
     const estimated = !!cur?.is_estimated;
     return {
-      notes, abInd, cur, prev, fc, fcYear, rank, med, fcRank, riskClass, context, whenSet, years, charts, sources, estimated };
+      notes, abInd, cur, prev, fc, fcYear, rank, med, fcRank, riskClass, unstable, context, whenSet, years, charts, sources, estimated };
   }, [state]);
 
   const levelWord = card ? lower(LEVEL_LABEL[card.level] ?? "unité") : "province";
@@ -765,8 +771,14 @@ export default function Fiche({ pcode }: { pcode: string }) {
                 <div className={f.slots}>
                   <Slot k={`Taux prévu ${schoolYear(view.fcYear)}`} v={view.fc ? fmt(view.fc.value, "%") : null} />
                   <Slot
-                    k="Intervalle de prévision"
-                    v={view.fc?.lo != null && view.fc.hi != null ? `${fmt1(view.fc.lo)} à ${fmt(view.fc.hi, "%")}` : null}
+                    k={"Intervalle de prévision (80\u00a0%)"}
+                    v={
+                      view.fc?.lo != null && view.fc.hi != null
+                        ? view.fc.hi >= 100
+                          ? `plus de ${fmt(view.fc.lo, "%")} (borne écrêtée à 100\u00a0%)`
+                          : `${fmt1(view.fc.lo)} à ${fmt(view.fc.hi, "%")}`
+                        : null
+                    }
                   />
                   <Slot
                     k="Rang prévu"
@@ -783,6 +795,13 @@ export default function Fiche({ pcode }: { pcode: string }) {
                     v={view.riskClass ? view.riskClass[0].toLocaleUpperCase("fr-FR") + view.riskClass.slice(1) : null}
                   />
                 </div>
+                {view.unstable && (
+                  <p className={f.reading}>
+                    <span className="badge-instable">prévision instable</span> la série compte {view.unstable.length} années
+                    signalées ({view.unstable.map((y) => schoolYear(y)).join(", ")})&nbsp;: le rang et la classe se lisent
+                    avec prudence.
+                  </p>
+                )}
               </section>
             )}
 

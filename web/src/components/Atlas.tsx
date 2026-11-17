@@ -16,7 +16,8 @@ import { fmt, schoolYear } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { closestAtLevel, indicatorAtLevel, isForecastable } from "@/lib/indicators";
 import { mapBus as defaultBus, useMapState, useMapUrlSync, type MapBus } from "@/lib/mapBus";
-import { isNeutral, rankIndex, rankUnits, type RankedUnit } from "@/lib/ranking";
+import { commonLevel } from "@/lib/agent";
+import { isFlagged, isNeutral, rankIndex, rankUnits, type RankedUnit } from "@/lib/ranking";
 import { LEVELS, type GeoLevel, type Indicator, type IndicatorValues, type Level, type ValueRow } from "@/lib/types";
 import Controls from "./Controls";
 import Legend from "./Legend";
@@ -314,7 +315,8 @@ export default function Atlas({
     }
     const sorted = [...ys].sort((a, b) => a - b);
     const fc = new Set(sorted.filter((y) => seen.has(y) && !observed.has(y)));
-    const obsValues = rows.filter((r) => r.kind === "observed" && r.value != null).map((r) => r.value as number);
+    // Values with a note (clipped to 0, exceptional) never set the classes.
+    const obsValues = rows.filter((r) => r.kind === "observed" && r.value != null && !r.note).map((r) => r.value as number);
     return {
       years: sorted,
       forecastYears: fc,
@@ -372,7 +374,22 @@ export default function Atlas({
     },
     [set, bus],
   );
-  const addToBasket = useCallback((pcode: string) => bus.apply({ type: "add_to_basket", pcodes: [pcode] }), [bus]);
+  const [announce, setAnnounce] = useState("");
+  const addToBasket = useCallback(
+    (pcode: string) => {
+      const had = bus.getSnapshot().basket.includes(pcode);
+      bus.apply({ type: "toggle_basket", pcode });
+      const after = bus.getSnapshot().basket;
+      const name = units.find((u) => u.pcode === pcode)?.name ?? pcode;
+      const inBasket = after.includes(pcode);
+      setAnnounce(
+        inBasket === had
+          ? t("annonce.panier_plein", { nom: name })
+          : t(inBasket ? "annonce.panier_ajout" : "annonce.panier_retrait", { nom: name, count: after.length }),
+      );
+    },
+    [bus, units, t],
+  );
   const backToRanking = useCallback(() => {
     set({ unit: null, droite: "1" });
     bus.apply({ type: "set_onglet", onglet: "classement" });
@@ -406,12 +423,16 @@ export default function Atlas({
   }, [isNarrowView]);
 
   // ---- rankings: year shown, last observed year (rank kept in forecast view), forecast year ----
-  const ranked = useMemo(() => rankUnits(units, valueByPcode, indicator), [units, valueByPcode, indicator]);
+  // Values with a note are not ranked (listed after) unless the reader shows them.
+  const ranked = useMemo(
+    () => rankUnits(units, valueByPcode, indicator, { flaggedLast: !showFlagged }),
+    [units, valueByPcode, indicator, showFlagged],
+  );
   const observedRanked = useMemo(() => {
     if (!isForecastView) return ranked;
     const rows = lastObserved != null ? rowsByYear.get(lastObserved) : undefined;
-    return rows ? rankUnits(units, rows, indicator) : [];
-  }, [isForecastView, ranked, lastObserved, rowsByYear, units, indicator]);
+    return rows ? rankUnits(units, rows, indicator, { flaggedLast: !showFlagged }) : [];
+  }, [isForecastView, ranked, lastObserved, rowsByYear, units, indicator, showFlagged]);
   const forecastRanked = useMemo(
     () => (forecastValues ? (isForecastView ? ranked : rankUnits(units, forecastValues, indicator)) : null),
     [forecastValues, isForecastView, ranked, units, indicator],
@@ -457,6 +478,31 @@ export default function Atlas({
     return out;
   }, [filterOn, filterView, highlighted, units]);
   const highlightedHere = useMemo(() => units.filter((u) => highlighted.has(u.pcode)), [units, highlighted]);
+  const filterForecast = !!mapState.filter && (!!mapState.filter.preset || mapState.filter.criteres.some((c) => c.annee != null && c.annee === forecastYear));
+  const filterName = mapState.filter?.preset
+    ? t(`filtre.nom_${mapState.filter.preset}`)
+    : t("filtre.nom_criteres", { count: mapState.filter?.criteres.length ?? 0 });
+  // A filter built on the forecast puts the map on the forecast year (once per new filter).
+  const lastFilter = useRef<string | null>(null);
+  useEffect(() => {
+    const key = mapState.filter ? JSON.stringify(mapState.filter) : null;
+    if (key === lastFilter.current) return;
+    lastFilter.current = key;
+    if (key && filterForecast && forecastYear != null && !isForecastView && level === "province") {
+      set({ year: String(forecastYear) });
+    }
+  }, [mapState.filter, filterForecast, forecastYear, isForecastView, level, set]);
+  // Units highlighted at another level (the assistant names a region while the map shows
+  // provinces): the map moves to their level.
+  const lastHl = useRef<string>("");
+  useEffect(() => {
+    const key = mapState.highlighted.join(",");
+    if (key === lastHl.current) return;
+    lastHl.current = key;
+    if (!mapState.highlighted.length || highlightedHere.length || !geo) return;
+    const lv = commonLevel(mapState.highlighted);
+    if (lv !== "zone" && lv !== level && (LEVELS as string[]).includes(lv)) set({ level: lv, unit: null });
+  }, [mapState.highlighted, highlightedHere.length, geo, level, set]);
   const fitKey = mapState.highlightFit && highlightedHere.length ? `${mapState.rev}:${mapState.highlighted.join(",")}` : null;
   const labels = useMemo(() => {
     const out: string[] = [];
@@ -465,7 +511,7 @@ export default function Atlas({
     };
     add(selected);
     for (const u of highlightedHere) add(u.pcode);
-    for (const r of ranked.slice(0, LABEL_TOP)) add(r.pcode);
+    for (const r of ranked.filter((x) => !x.unranked).slice(0, LABEL_TOP)) add(r.pcode);
     return out;
   }, [selected, highlightedHere, ranked]);
 
@@ -499,6 +545,15 @@ export default function Atlas({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [selectedRaw, select, backToRanking]);
+
+  // Title of the browser tab: the unit shared by a link is named.
+  useEffect(() => {
+    const base = tc("app.titre");
+    document.title =
+      selectedUnit && indicator
+        ? t("titre_page_unite", { nom: selectedUnit.name, indicateur: indicator.label, annee: schoolYear(year), app: base })
+        : base;
+  }, [selectedUnit, indicator, year, t, tc]);
 
   // ---- share and export ----
   const [copied, setCopied] = useState(false);
@@ -553,8 +608,18 @@ export default function Atlas({
   }, [indicator, year, ranked, units, valueByPcode, level]);
 
   const covered = valueByPcode.size;
+  // Values not arrived yet: no « no data » legend, hatch or message meanwhile.
+  const pending = !error && (indicators == null || geo == null || (!!indicator && !currentValues));
+  // Highest value of the year shown, flagged values left out (legend).
+  const maxShown = useMemo(() => {
+    let m: number | null = null;
+    for (const r of valueByPcode.values()) {
+      if (r.value != null && !(r.kind === "observed" && r.note) && (m == null || r.value > m)) m = r.value;
+    }
+    return m;
+  }, [valueByPcode]);
   const levelsWord = t(`niveaux.${level}`);
-  const top3 = ranked.slice(0, 3);
+  const top3 = ranked.filter((r) => !r.unranked && (showFlagged || !isFlagged(r.row))).slice(0, 3);
   const neutral = isNeutral(indicator);
 
   const bodyClass = [
@@ -580,6 +645,7 @@ export default function Atlas({
       isForecastView={isForecastView}
       rankRanges={isForecastView ? rankRanges : null}
       unpublished={!!unpublished}
+      pending={pending}
     />
   );
   const unitNode = selectedRaw ? (
@@ -596,7 +662,9 @@ export default function Atlas({
     />
   ) : null;
 
-  const mapTitle = indicator
+  const mapTitle = pending
+    ? tc("etat.chargement")
+    : indicator
     ? t(isForecastView ? "carte.titre_prevision" : "carte.titre", {
         indicateur: indicator.label,
         niveau: levelsWord.toLowerCase(),
@@ -608,7 +676,7 @@ export default function Atlas({
 
   const masthead = (
     <header className={s.masthead}>
-      <h1>{t("titre")}</h1>
+      <h1>{tc("app.nom")}</h1>
       <span className={s.sub}>{t("sous_titre")}</span>
       <span className={s.spacer} />
       {demo && (
@@ -709,12 +777,25 @@ export default function Atlas({
                 </button>
               </div>
             )}
-            <button type="button" className={s.tool} onClick={copyLink} aria-live="polite">
-              {copied ? tc("action.lien_copie") : tc("action.copier_lien")}
-            </button>
-            <button type="button" className={s.tool} onClick={downloadCsv} disabled={!indicator || ranked.length === 0}>
-              {t("action.csv")}
-            </button>
+            <span className={s.toolsInline}>
+              <button type="button" className={s.tool} onClick={copyLink} aria-live="polite">
+                {copied ? tc("action.lien_copie") : tc("action.copier_lien")}
+              </button>
+              <button type="button" className={s.tool} onClick={downloadCsv} disabled={!indicator || ranked.length === 0}>
+                {t("action.csv")}
+              </button>
+            </span>
+            <details className={s.toolsMenu}>
+              <summary>{t("outils.menu")}</summary>
+              <div className={s.toolsMenuList}>
+                <button type="button" className={s.tool} onClick={copyLink} aria-live="polite">
+                  {copied ? tc("action.lien_copie") : tc("action.copier_lien")}
+                </button>
+                <button type="button" className={s.tool} onClick={downloadCsv} disabled={!indicator || ranked.length === 0}>
+                  {t("action.csv")}
+                </button>
+              </div>
+            </details>
           </div>
         </div>
         {top3.length > 0 && (
@@ -726,7 +807,7 @@ export default function Atlas({
               })}
               {"\u00a0: "}
               {top3.map((r, i) => (
-                <span key={r.pcode}>
+                <span key={r.pcode} className={s.topItem}>
                   <button
                     type="button"
                     className={s.topLink}
@@ -735,12 +816,20 @@ export default function Atlas({
                     onMouseLeave={() => setHovered(null)}
                   >
                     {r.name}
-                  </button>{" "}
+                  </button>
+                  {"\u00a0"}
                   <span className={s.topValue}>{fmt(r.value, indicator?.unit)}</span>
+                  {isFlagged(r.row) ? <>{"\u00a0"}{t("top.signalee")}</> : null}
                   {r.row.is_estimated ? (
                     <>
-                      {" "}
+                      {"\u00a0"}
                       <span className="badge-estime">{tc("mention.estimee")}</span>
+                    </>
+                  ) : null}
+                  {r.row.instable ? (
+                    <>
+                      {"\u00a0"}
+                      <span className="badge-instable">{tc("mention.instable")}</span>
                     </>
                   ) : null}
                   {i < top3.length - 1 ? ", " : ""}
@@ -777,10 +866,25 @@ export default function Atlas({
           fitTo={highlightedHere.map((u) => u.pcode)}
           labels={labels}
           showFlagged={showFlagged}
+          pending={pending}
           padLeft={legendW ? legendW + 16 : 0}
+          basket={mapState.basket}
         />
-        {(highlightedHere.length > 0 || mapState.basket.length > 0) && (
+        {(highlightedHere.length > 0 || mapState.basket.length > 0 || !!mapState.filter) && (
           <div className={s.chips}>
+            {mapState.filter && (
+              <p className={s.chip} role="status">
+                <span>
+                  {t(filterForecast && forecastYear != null ? "filtre.chip_prevision" : "filtre.chip", {
+                    nom: filterName,
+                    annee: schoolYear(forecastYear),
+                  })}
+                </span>
+                <button type="button" onClick={() => bus.apply({ type: "clear", cible: "filter" })}>
+                  {t("filtre.retirer")}
+                </button>
+              </p>
+            )}
             {highlightedHere.length > 0 && (
               <p className={s.chip} role="status">
                 <span>
@@ -803,7 +907,7 @@ export default function Atlas({
             )}
           </div>
         )}
-        <div className={s.legendOverlay} ref={legendRef}>
+        <div className={s.legendOverlay} ref={legendRef} hidden={pending}>
           <Legend
             indicator={indicator}
             classes={classes}
@@ -811,9 +915,18 @@ export default function Atlas({
             hasFlagged={hasFlagged && !showFlagged}
             hasUnevaluable={unevaluable.size > 0}
             hasDimmed={dimmed.size > 0}
+            maxShown={maxShown}
+            yearLabel={schoolYear(year)}
           />
         </div>
-        {loading && <p className={s.mapStatus}>{t("carte.chargement")}</p>}
+        {(loading || pending) && (
+          <p className={s.mapStatus} role="status">
+            {t("carte.chargement")}
+          </p>
+        )}
+        <p className="visually-hidden" role="status" aria-live="polite">
+          {announce}
+        </p>
       </div>
       <div className={s.strip}>
         <YearStrip
@@ -830,6 +943,7 @@ export default function Atlas({
           showFlagged={showFlagged}
           hasFlagged={hasFlagged}
           onShowFlagged={(v) => set({ signalees: v ? "1" : null })}
+          loading={pending}
         />
         <p className={s.attribution}>{t("attribution")}</p>
       </div>

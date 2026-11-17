@@ -127,18 +127,17 @@ export type BottomEntry =
   | { id: "decider"; labelKey: string; icon: IconName; opens: SectionId }
   | { id: "assistant"; labelKey: string; icon: IconName; target: NavTarget }
   | { id: "fiches"; labelKey: string; icon: IconName; target: NavTarget }
+  | { id: "methode"; labelKey: string; icon: IconName; target: NavTarget }
   | { id: "plus"; labelKey: string; icon: IconName; opens: null };
 
+/**
+ * Mobile bottom bar: pages only. The panels of the atlas (Classement, Unité, Sélection,
+ * Assistant) are the tabs of the bottom sheet, so no destination appears twice.
+ */
 export const BOTTOM_BAR: readonly BottomEntry[] = [
   { id: "carte", labelKey: "bas.carte", icon: "carte", target: { path: "/", bus: { outil: null } } },
-  { id: "decider", labelKey: "bas.decider", icon: "decider", opens: "decider" },
-  {
-    id: "assistant",
-    labelKey: "bas.assistant",
-    icon: "assistant",
-    target: { path: "/", bus: { onglet: "assistant" } },
-  },
   { id: "fiches", labelKey: "bas.fiches", icon: "fiches", target: { path: "/fiches" } },
+  { id: "methode", labelKey: "bas.methode", icon: "methode", target: { path: "/methode" } },
   { id: "plus", labelKey: "bas.plus", icon: "plus", opens: null },
 ];
 

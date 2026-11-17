@@ -69,6 +69,10 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
   const composer = useRef<ComposerHandle>(null);
   const threadRef = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
+  // Said once to screen readers at the end of an answer (the thread itself is not live: it
+  // would be read token by token).
+  const [announce, setAnnounce] = useState("");
+  const said = useRef(new Map<string, { text: string; zones: number }>());
   // Zone of the last question: its guided questions are not offered again.
   const [askedFor, setAskedFor] = useState<string | null>(null);
 
@@ -168,9 +172,25 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
       context: context(),
     };
 
+    said.current.set(id, { text: "", zones: 0 });
     streamChat(req, {
       signal: ctrl.signal,
       onEvent: (ev) => {
+        const acc = said.current.get(id);
+        if (acc && ev.event === "delta") acc.text += ev.text;
+        if (acc && ev.event === "ui" && ev.action.type === "highlight") acc.zones = ev.action.pcodes.length;
+        if (acc && ev.event === "done") {
+          const text = acc.text.trim();
+          setAnnounce(
+            [
+              text ? `${t("annonce.reponse")}\u00a0: ${text.length > 200 ? `${text.slice(0, 200)}…` : text}` : t("annonce.fin"),
+              acc.zones ? t("annonce.carte", { count: acc.zones }) : "",
+            ]
+              .filter(Boolean)
+              .join(" "),
+          );
+          said.current.delete(id);
+        }
         if (ev.event === "ui") {
           // Applied once, outside the state updater (which React may call twice).
           const action = ev.action.type === "highlight" && ev.action.label ? { ...ev.action, label: tidyDashes(ev.action.label) } : ev.action;
@@ -307,6 +327,7 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
               onUndo={() => undo(m)}
               onRetry={() => retry(m)}
               onTranslate={() => translate(m)}
+              canTranslate={(service.kind === "online" || service.kind === "guide") && !!service.status?.translate}
             />
           ),
         )}
@@ -314,6 +335,10 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
         {showUnitQuestions && <SuggestedQuestions target={target} onAsk={(q) => ask(q)} disabled={streaming} />}
         {messages.length === 0 && <SuggestedQuestions target={null} onAsk={(q) => ask(q)} disabled={streaming} />}
       </div>
+
+      <p className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
+        {announce}
+      </p>
 
       <Composer
         ref={composer}

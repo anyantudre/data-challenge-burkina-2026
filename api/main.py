@@ -106,7 +106,7 @@ NOTE_TAP_BREAK = (
 # enrolment accounting (pupils coming back); its change from one year to the next means nothing.
 DROPOUT_NEAR_ZERO = 1.0
 NOTE_NEAR_ZERO = (
-    "Taux presque nul (moins de 1 %) juste après un taux écrêté à 0 : même effet de calcul "
+    "Taux presque nul (moins de 1\u00a0%) juste après un taux écrêté à 0\u00a0: même effet de calcul "
     "(retours d'élèves), à ne pas comparer aux autres années."
 )
 

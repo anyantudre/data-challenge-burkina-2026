@@ -45,7 +45,7 @@
   "critere.prevision": "prévision {annee}",
 
   "panier.titre": "Comparer la sélection",
-  "panier.vide": "Ajoutez de 2 à 4 zones : Maj + clic sur la carte, ou les listes ci-dessous.",
+  "panier.vide": "Ajoutez de 2 à 4 zones\u00a0: touchez une zone puis « Ajouter à la sélection » dans sa fiche, ou Maj et clic sur la carte.",
   "panier.un": "Ajoutez au moins une autre zone pour comparer.",
   "panier.ajouter_province": "Ajouter une province",
   "panier.ajouter_region": "Ajouter les provinces d'une région",
@@ -125,5 +125,11 @@
 
   "commun.source": "Source : API de l'atlas, DGESS, INSD, CONASUR.",
   "commun.demo": "Données de démonstration (API injoignable).",
-  "commun.selectionner": "Ouvrir la fiche de {nom}"
+  "commun.selectionner": "Ouvrir la fiche de {nom}",
+  "sim.base_estimee": "Pas d'effectif publié\u00a0: population de 5 à 14 ans convertie en effectif attendu.",
+  "sim.note_base_one": "{count} province sans effectif publié\u00a0: la population de 5 à 14 ans est multipliée par {ratio}, rapport médian effectif sur population des provinces qui ont les deux chiffres. Volume estimé.",
+  "sim.note_base_other": "{count} provinces sans effectif publié\u00a0: la population de 5 à 14 ans est multipliée par {ratio}, rapport médian effectif sur population des provinces qui ont les deux chiffres. Volumes estimés.",
+  "filtre.preset_actif": "Requête prédéfinie active",
+  "filtre.modifier_criteres": "Modifier les critères",
+  "panier.ajout_rapide": "Comparer {noms}"
 }

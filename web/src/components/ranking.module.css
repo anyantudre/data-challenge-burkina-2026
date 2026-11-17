@@ -1,6 +1,6 @@
 /* Ranking of units (direction A), right column. */
 .ranking {
-  --wash: #eaf0f6;
+  --wash: var(--tint-accent);
   padding-top: 16px;
   font-variant-numeric: tabular-nums;
 }
@@ -229,4 +229,13 @@
   .bar i {
     transition: none;
   }
+}
+
+/* Flagged values listed after the ranking, without a rank. */
+.groupTitle {
+  margin: 16px 0 4px;
+  font-family: var(--font-sans-stack);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-2);
 }
