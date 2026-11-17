@@ -1,7 +1,10 @@
 // Illustrations of the Méthode page that carry no measured value: periods and levels of the
 // sources, class thresholds, schemas of the 2025 division, of the clipping and of the warehouse.
 // Each plays once when it comes into view (Reveal); the motion lives in methode.module.css.
+// Texts: messages/<lang>/methode.json (the arrays below hold catalogue keys).
+"use client";
 import type { CSSProperties } from "react";
+import { useT } from "@/lib/i18n";
 import Reveal from "./Reveal";
 import m from "./methode.module.css";
 
@@ -12,47 +15,47 @@ const vi = (i: number) => ({ "--i": i }) as CSSProperties;
 type Kind = "concours" | "ouverte" | "autre";
 const COVERAGE: { what: string; who: string; from: number; to: number; kind: Kind; lic?: string }[] = [
   {
-    what: "Taux d'abandon et de redoublement",
-    who: "DGESS, annuaires du primaire",
+    what: "couverture.abandon.quoi",
+    who: "couverture.abandon.qui",
     from: 2016,
     to: 2023,
     kind: "concours",
   },
   {
-    what: "Effectifs, admission, achèvement, CEP",
-    who: "DGESS, fichier du concours",
+    what: "couverture.effectifs.quoi",
+    who: "couverture.effectifs.qui",
     from: 2015,
     to: 2024,
     kind: "concours",
   },
   {
-    what: "Achèvement, enseignants, écoles fermées",
-    who: "INSD, annuaires régionaux 2024",
+    what: "couverture.insd.quoi",
+    who: "couverture.insd.qui",
     from: 2013,
     to: 2023,
     kind: "concours",
   },
   {
-    what: "Contours administratifs",
-    who: "OCHA HDX, COD-AB v03",
+    what: "couverture.contours.quoi",
+    who: "couverture.contours.qui",
     from: 2025,
     to: 2025,
     kind: "ouverte",
     lic: "CC BY-IGO",
   },
   {
-    what: "Population de 5 à 14 ans",
-    who: "OCHA HDX, COD-PS ; WorldPop",
+    what: "couverture.population.quoi",
+    who: "couverture.population.qui",
     from: 2020,
     to: 2026,
     kind: "ouverte",
     lic: "CC BY 4.0",
   },
-  { what: "Personnes déplacées internes", who: "CONASUR, via OCHA HDX", from: 2019, to: 2023, kind: "autre" },
-  { what: "Incidence de la pauvreté", who: "INSD, profils régionaux", from: 2019, to: 2019, kind: "autre" },
+  { what: "couverture.deplaces.quoi", who: "couverture.deplaces.qui", from: 2019, to: 2023, kind: "autre" },
+  { what: "couverture.pauvrete.quoi", who: "couverture.pauvrete.qui", from: 2019, to: 2019, kind: "autre" },
   {
-    what: "Variables d'environnement",
-    who: "AlphaEarth, Google Earth Engine",
+    what: "couverture.environnement.quoi",
+    who: "couverture.environnement.qui",
     from: 2017,
     to: 2025,
     kind: "ouverte",
@@ -64,13 +67,12 @@ const Y1 = 2026;
 const NY = Y1 - Y0 + 1;
 
 export function SourceCoverage() {
+  const t = useT("methode");
   return (
     <Reveal as="figure" className={m.fig}>
       <figcaption>
-        <b>Couverture dans le temps des huit sources</b>
-        <span>
-          de {Y0} à {Y1}
-        </span>
+        <b>{t("couverture.titre")}</b>
+        <span>{t("couverture.periode", { debut: Y0, fin: Y1 })}</span>
       </figcaption>
       <div className={m.cov} style={{ "--ny": NY } as CSSProperties}>
         <span className={m.covCorner} aria-hidden="true" />
@@ -84,9 +86,9 @@ export function SourceCoverage() {
           return (
             <div key={s.what} className={m.covRow}>
               <p className={m.covLab}>
-                <b>{s.what}</b>
+                <b>{t(s.what)}</b>
                 <small>
-                  {s.who}
+                  {t(s.who)}
                   {s.lic ? `, ${s.lic}` : ""}
                 </small>
               </p>
@@ -97,7 +99,7 @@ export function SourceCoverage() {
                   data-one={one ? "" : undefined}
                   style={{ ...vi(i), "--a": s.from - Y0, "--b": s.to - Y0 + 1 } as CSSProperties}
                 />
-                <span className={m.srOnly}>{one ? `${s.from}` : `${s.from} à ${s.to}`}</span>
+                <span className={m.srOnly}>{one ? `${s.from}` : t("couverture.de_a", { debut: s.from, fin: s.to })}</span>
               </div>
             </div>
           );
@@ -106,15 +108,15 @@ export function SourceCoverage() {
       <p className={m.covKey}>
         <span>
           <i data-kind="concours" aria-hidden="true" />
-          fichiers du concours et annuaires, usage réservé au concours
+          {t("couverture.cle_concours")}
         </span>
         <span>
           <i data-kind="ouverte" aria-hidden="true" />
-          sources publiques sous licence ouverte
+          {t("couverture.cle_ouverte")}
         </span>
         <span>
           <i data-kind="autre" aria-hidden="true" />
-          autres publications officielles
+          {t("couverture.cle_autre")}
         </span>
       </p>
     </Reveal>
@@ -124,41 +126,42 @@ export function SourceCoverage() {
 // ---------- what the atlas shows: levels and classes ----------
 
 const LEVELS: [number, string][] = [
-  [17, "régions 2025"],
-  [13, "régions avant 2025"],
-  [47, "provinces"],
-  [351, "communes"],
+  [17, "niveaux.regions_2025"],
+  [13, "niveaux.regions_avant_2025"],
+  [47, "niveaux.provinces"],
+  [351, "niveaux.communes"],
 ];
 const CLASSES: [string, string][] = [
-  ["très élevé", "20 % et plus"],
-  ["élevé", "10 à 20 %"],
-  ["modéré", "5 à 10 %"],
-  ["faible", "moins de 5 %"],
+  ["classes.tres_eleve", "classes.tres_eleve.plage"],
+  ["classes.eleve", "classes.eleve.plage"],
+  ["classes.modere", "classes.modere.plage"],
+  ["classes.faible", "classes.faible.plage"],
 ];
 
 export function LevelsAndClasses() {
+  const t = useT("methode");
   return (
     <Reveal as="figure" className={`${m.fig} ${m.wide}`}>
       <figcaption>
-        <b>Quatre niveaux, quatre classes de risque</b>
-        <span>bleu observé, orange prévu</span>
+        <b>{t("niveaux.titre")}</b>
+        <span>{t("niveaux.sous_titre")}</span>
       </figcaption>
       <div className={m.lvlRow}>
         <ul className={m.levels}>
           {LEVELS.map(([n, label], i) => (
             <li key={label} style={vi(i)}>
               <b>{n}</b>
-              {label}
+              {t(label)}
             </li>
           ))}
         </ul>
         <table className={m.classes}>
           <thead>
             <tr>
-              <th scope="col">Obs.</th>
-              <th scope="col">Prévu</th>
-              <th scope="col">Classe</th>
-              <th scope="col">Taux d&apos;abandon</th>
+              <th scope="col">{t("classes.col_obs")}</th>
+              <th scope="col">{t("classes.col_prevu")}</th>
+              <th scope="col">{t("classes.col_classe")}</th>
+              <th scope="col">{t("classes.col_taux")}</th>
             </tr>
           </thead>
           <tbody>
@@ -170,16 +173,16 @@ export function LevelsAndClasses() {
                 <td>
                   <i className={m.sw} style={{ background: `var(--fc-${4 - i})` }} />
                 </td>
-                <th scope="row">{name}</th>
-                <td>{range}</td>
+                <th scope="row">{t(name)}</th>
+                <td>{t(range)}</td>
               </tr>
             ))}
             <tr>
               <td colSpan={2}>
                 <i className={`${m.sw} ${m.swHatch}`} />
               </td>
-              <th scope="row">pas de donnée</th>
-              <td>hachures grises</td>
+              <th scope="row">{t("classes.sans_donnee")}</th>
+              <td>{t("classes.hachures")}</td>
             </tr>
           </tbody>
         </table>
@@ -191,34 +194,31 @@ export function LevelsAndClasses() {
 // ---------- 2025 division ----------
 
 export function SplitSchema() {
-  const rows: [string, string][] = [
-    ["Soum", "ancienne province"],
-    ["Tapoa", "ancienne province"],
-  ];
+  const t = useT("methode");
+  const rows = ["Soum", "Tapoa"];
   return (
     <Reveal as="figure" className={m.fig}>
       <figcaption>
-        <b>Deux provinces scindées en 2025</b>
-        <span>schéma</span>
+        <b>{t("scission.titre")}</b>
+        <span>{t("scission.schema")}</span>
       </figcaption>
       <div className={m.splitRows}>
-        {rows.map(([name, kind], r) => (
+        {rows.map((name, r) => (
           <div key={name} className={m.splitRow} style={vi(r)}>
             <span className={m.splitOld}>
               <b>{name}</b>
-              <small>{kind}, une série</small>
+              <small>{t("scission.ancienne")}</small>
             </span>
             <span className={m.splitArrow} aria-hidden="true" />
             <span className={m.splitNew}>
-              <span>province estimée</span>
-              <span>province estimée</span>
+              <span>{t("scission.estimee")}</span>
+              <span>{t("scission.estimee")}</span>
             </span>
           </div>
         ))}
       </div>
       <p className={m.small}>
-        Contour en pointillé sur la carte, comme ici. Même taux que l&apos;ancienne province&nbsp;; effectifs répartis
-        selon la population de 5 à 14 ans.
+        {t("scission.note")}
       </p>
     </Reveal>
   );
@@ -227,41 +227,41 @@ export function SplitSchema() {
 // ---------- clipping at 0 ----------
 
 export function ClipSchema() {
+  const t = useT("methode");
   return (
     <Reveal as="figure" className={m.fig}>
       <figcaption>
-        <b>Abandon = 100 moins promus moins redoublants</b>
-        <span>schéma, sans valeurs</span>
+        <b>{t("ecretage_schema.titre")}</b>
+        <span>{t("ecretage_schema.sous_titre")}</span>
       </figcaption>
       <div className={m.stack}>
-        <p className={m.small}>Cas courant&nbsp;: le reste est l&apos;abandon.</p>
-        <div className={m.bar100} role="img" aria-label="Promus, redoublants, puis abandon pour le reste">
+        <p className={m.small}>{t("ecretage_schema.courant")}</p>
+        <div className={m.bar100} role="img" aria-label={t("ecretage_schema.aria_courant")}>
           <span data-k="p" style={{ ...vi(0), flexBasis: "56%" }}>
-            promus
+            {t("ecretage_schema.promus")}
           </span>
           <span data-k="r" style={{ ...vi(1), flexBasis: "24%" }}>
-            redoublants
+            {t("ecretage_schema.redoublants")}
           </span>
           <span data-k="a" style={{ ...vi(2), flexBasis: "20%" }}>
-            abandon
+            {t("ecretage_schema.abandon")}
           </span>
         </div>
         <p className={m.small}>
-          Plus d&apos;entrées que de sorties&nbsp;: le reste est négatif, l&apos;annuaire publie 0 et l&apos;atlas
-          affiche une note.
+          {t("ecretage_schema.negatif")}
         </p>
         <div
           className={`${m.bar100} ${m.over}`}
           role="img"
-          aria-label="Promus et redoublants dépassent 100, taux publié à 0"
+          aria-label={t("ecretage_schema.aria_negatif")}
         >
           <span data-k="p" style={{ ...vi(3), flexBasis: "70%" }}>
-            promus
+            {t("ecretage_schema.promus")}
           </span>
           <span data-k="r" style={{ ...vi(4), flexBasis: "30%" }}>
-            redoublants
+            {t("ecretage_schema.redoublants")}
           </span>
-          <b className={m.zero}>publié 0</b>
+          <b className={m.zero}>{t("ecretage_schema.publie_0")}</b>
         </div>
       </div>
     </Reveal>
@@ -271,18 +271,19 @@ export function ClipSchema() {
 // ---------- warehouse ----------
 
 const LAYERS: [string, string, string][] = [
-  ["bronze", "Bronze", "fichiers d'origine et manifeste (adresse, empreinte SHA-256, licence)"],
-  ["silver", "Silver", "Parquet nettoyé, découpage d'origine, journal de nettoyage"],
-  ["gold", "Gold", "dbt et DuckDB : schéma en étoile, indicateurs, table de travail du modèle"],
+  ["bronze", "Bronze", "couches.bronze"],
+  ["silver", "Silver", "couches.silver"],
+  ["gold", "Gold", "couches.gold"],
 ];
 
 export function Layers() {
+  const t = useT("methode");
   return (
     <Reveal as="ol" className={m.layers}>
       {LAYERS.map(([k, name, what], i) => (
         <li key={k} data-k={k} style={vi(i)}>
           <b>{name}</b>
-          <span>{what}</span>
+          <span>{t(what)}</span>
         </li>
       ))}
     </Reveal>
@@ -290,34 +291,35 @@ export function Layers() {
 }
 
 export function StarSchema() {
+  const t = useT("methode");
   const tables: { x: number; y: number; name: string; what: string; core?: boolean }[] = [
-    { x: 10, y: 20, name: "dim_province", what: "45 anciennes provinces" },
-    { x: 150, y: 104, name: "fct_flux_scolaire", what: "taux par classe et sexe", core: true },
-    { x: 290, y: 20, name: "mart_abandon_province", what: "taux d'abandon par province" },
-    { x: 290, y: 188, name: "feat_province_annee", what: "table de travail du modèle" },
+    { x: 10, y: 20, name: "dim_province", what: "etoile.dim_province" },
+    { x: 150, y: 104, name: "fct_flux_scolaire", what: "etoile.fct_flux_scolaire", core: true },
+    { x: 290, y: 20, name: "mart_abandon_province", what: "etoile.mart_abandon_province" },
+    { x: 290, y: 188, name: "feat_province_annee", what: "etoile.feat_province_annee" },
   ];
   return (
     <Reveal as="figure" className={`${m.fig} ${m.star}`}>
       <figcaption>
-        <b>Schéma en étoile, simplifié</b>
-        <span>dbt et DuckDB</span>
+        <b>{t("etoile.titre")}</b>
+        <span>{t("etoile.sous_titre")}</span>
       </figcaption>
       <svg
         viewBox="0 0 470 250"
         role="img"
-        aria-label="La table de faits fct_flux_scolaire, décrite par dim_province, alimente mart_abandon_province, qui alimente la table de travail du modèle feat_province_annee."
+        aria-label={t("etoile.aria")}
       >
         <path className={m.edge} style={vi(0)} d="M180 46 C 235 46, 235 70, 235 104" />
         <path className={m.edge} style={vi(1)} d="M235 104 C 235 70, 250 46, 290 46" />
         <path className={m.edge} style={vi(2)} d="M375 72 L 375 188" />
-        {tables.map((t, i) => (
-          <g key={t.name} className={m.tblNode} data-core={t.core ? "" : undefined} style={vi(i)}>
-            <rect x={t.x} y={t.y} width={170} height={52} rx={10} />
-            <text x={t.x + 12} y={t.y + 22} className={m.tblName}>
-              {t.name}
+        {tables.map((tb, i) => (
+          <g key={tb.name} className={m.tblNode} data-core={tb.core ? "" : undefined} style={vi(i)}>
+            <rect x={tb.x} y={tb.y} width={170} height={52} rx={10} />
+            <text x={tb.x + 12} y={tb.y + 22} className={m.tblName}>
+              {tb.name}
             </text>
-            <text x={t.x + 12} y={t.y + 40} className={m.tblWhat}>
-              {t.what}
+            <text x={tb.x + 12} y={tb.y + 40} className={m.tblWhat}>
+              {t(tb.what)}
             </text>
           </g>
         ))}

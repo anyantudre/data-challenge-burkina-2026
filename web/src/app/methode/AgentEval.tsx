@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { API_URL } from "@/lib/api";
 import { fmt1 } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import m from "./methode.module.css";
 
 interface AgentEvalResult {
@@ -21,6 +22,7 @@ const isEval = (x: unknown): x is AgentEvalResult =>
   (x as AgentEvalResult).total > 0;
 
 export default function AgentEval() {
+  const t = useT("methode");
   const [res, setRes] = useState<AgentEvalResult | null | undefined>(undefined);
   useEffect(() => {
     const ctrl = new AbortController();
@@ -39,22 +41,17 @@ export default function AgentEval() {
   if (res === undefined) return null;
   if (!res) {
     return (
-      <>
-        L&apos;assistant est évalué sur un jeu de questions types dont la réponse attendue est connue (chiffres, unités
-        citées, actions sur la carte, refus du hors-sujet). Le taux de réussite sera publié ici avec le rendu final.
-      </>
+      <>{t("eval.sans_resultat")}</>
     );
   }
   return (
     <>
-      <span className={m.evalbar} role="img" aria-label={`${res.reussies} questions réussies sur ${res.total}`}>
+      <span className={m.evalbar} role="img" aria-label={t("eval.barre", { n: res.reussies, total: res.total })}>
         {Array.from({ length: res.total }, (_, i) => (
           <i key={i} data-ok={i < res.reussies ? "" : undefined} />
         ))}
       </span>
-      L&apos;assistant est évalué sur un jeu de questions types dont la réponse attendue est connue (chiffres, unités
-      citées, actions sur la carte, refus du hors-sujet)&nbsp;: {res.reussies} réussies sur {res.total}, soit{" "}
-      {fmt1((res.reussies / res.total) * 100)}&nbsp;%.
+      {t("eval.resultat", { n: res.reussies, total: res.total, taux: fmt1((res.reussies / res.total) * 100) })}
     </>
   );
 }
