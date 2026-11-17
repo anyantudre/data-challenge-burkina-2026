@@ -17,10 +17,14 @@ REPO = "/opt/decrochage-bf"
 PY = "python -m"
 DBT = "cd dbt && dbt build --profiles-dir ."
 
-# source -> module; downloads are independent, the DGESS parsers need the crosswalk first
+# source -> module; the boundaries (COD-AB) come first: the crosswalk and the communes of the
+# other sources come from them. WorldPop is summed over the COD-AB communes and compared with
+# COD-PS, so it runs after both.
 DOWNLOADS = {
     "hdx_codab": "pipeline.ingest.hdx_codab",
     "hdx_codps": "pipeline.ingest.hdx_codps",
+}
+AFTER_BOUNDARIES_AND_CODPS = {
     "worldpop": "pipeline.ingest.worldpop",
 }
 NEEDS_CROSSWALK = {
@@ -51,7 +55,8 @@ def decrochage_pipeline():
         return BashOperator(task_id=name, bash_command=f"cd {REPO} && {cmd}")
 
     boundaries = task("ingest_hdx_codab", f"{PY} {DOWNLOADS['hdx_codab']}")
-    others = [task(f"ingest_{k}", f"{PY} {m}") for k, m in DOWNLOADS.items() if k != "hdx_codab"]
+    codps = task("ingest_hdx_codps", f"{PY} {DOWNLOADS['hdx_codps']}")
+    population = [task(f"ingest_{k}", f"{PY} {m}") for k, m in AFTER_BOUNDARIES_AND_CODPS.items()]
     dependent = [task(f"ingest_{k}", f"{PY} {m}") for k, m in NEEDS_CROSSWALK.items()]
     parsers = [task(f"ingest_{k}", f"{PY} {m}") for k, m in SEQUENTIAL.items()]
     features = task("features_alphaearth_pca",
@@ -68,7 +73,9 @@ def decrochage_pipeline():
     tests = task("python_tests", f"{PY} pytest -q tests")
 
     boundaries >> dependent
-    [*others, *dependent] >> parsers[0]
+    for t in population:
+        [boundaries, codps] >> t
+    [codps, *population, *dependent] >> parsers[0]
     chain(*parsers, features, forecast_before, transform, feat, model, forecast, transform_forecast,
           residus, tests)
 
