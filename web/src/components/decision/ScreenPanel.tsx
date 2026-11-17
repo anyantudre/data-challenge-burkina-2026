@@ -10,6 +10,8 @@ import { numberFormat, schoolYear } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { coverage, type Coverage, type ScreenTable } from "@/lib/screen";
 import { useProvinceTable, useScreen, yearLabel, type ProvinceTableData } from "@/lib/useProvinceTable";
+import { Icon } from "@/components/shell/icons";
+import { buttonClass } from "@/components/ui/Button";
 import AllPupilsNote, { useShownView } from "./AllPupilsNote";
 import s from "./decision.module.css";
 
@@ -252,15 +254,21 @@ export default function ScreenPanel({ bus = mapBus, hideTitle }: ScreenPanelProp
             </button>
           ))}
         </div>
-        <p className={s.verify}>{t("filtre.a_verifier")}</p>
+        <p className={s.verify}>
+          <Icon name="methode.limites" size="sm" className={s.verifyIcon} />
+          <span>{t("filtre.a_verifier")}</span>
+        </p>
       </div>
 
       <div className={s.counter} role="status" aria-live="polite">
         {result ? (
           <>
             <p className={s.counterMain}>
-              {t("filtre.compteur", { count: result.retenues.length })},{" "}
-              <span title={nf0.format(result.enfants5_14)}>{t("filtre.enfants", { n: roughCount(result.enfants5_14) })}</span>
+              <span className={s.big}>{nf0.format(result.retenues.length)}</span>{" "}
+              <span>
+                {t("filtre.compteur_mot", { count: result.retenues.length })},{" "}
+                <span title={nf0.format(result.enfants5_14)}>{t("filtre.enfants", { n: roughCount(result.enfants5_14) })}</span>
+              </span>
             </p>
             <p className={s.counterSub}>
               {t("filtre.detail", { exclues: result.exclues.length, nonEval: result.nonEvaluables.length })}
@@ -283,7 +291,7 @@ export default function ScreenPanel({ bus = mapBus, hideTitle }: ScreenPanelProp
                 {t(`filtre.${preset}_regle`, { annee: schoolYear(fy), debut: schoolYear(fy - 3), fin: schoolYear(fy - 1) })}
               </span>
             </p>
-            <button type="button" className={s.buttonQuiet} onClick={() => togglePreset(preset)}>
+            <button type="button" className={buttonClass({ variant: "ghost", size: "sm" })} onClick={() => togglePreset(preset)}>
               {t("filtre.modifier_criteres")}
             </button>
           </div>
@@ -414,7 +422,7 @@ export default function ScreenPanel({ bus = mapBus, hideTitle }: ScreenPanelProp
           <div className={s.actions}>
             <button
               type="button"
-              className={s.button}
+              className={buttonClass({ variant: "primary", size: "sm" })}
               disabled={!result.retenues.length}
               onClick={() =>
                 bus.apply({
@@ -425,15 +433,17 @@ export default function ScreenPanel({ bus = mapBus, hideTitle }: ScreenPanelProp
                 })
               }
             >
+              <Icon name="carte" size="sm" />
               {t("filtre.surligner")}
             </button>
             {result.retenues.length > 0 && (
               // The kept provinces as the A4 list of /rapport (same values, intervals and mentions).
-              <a className={s.button} href={`/rapport?liste=${result.retenues.join(",")}`} target="_blank" rel="noopener">
+              <a className={buttonClass({ size: "sm" })} href={`/rapport?liste=${result.retenues.join(",")}`} target="_blank" rel="noopener">
+                <Icon name="print" size="sm" />
                 {t("filtre.imprimer")}
               </a>
             )}
-            <button type="button" className={s.buttonQuiet} onClick={() => emit(null)}>
+            <button type="button" className={buttonClass({ variant: "ghost", size: "sm" })} onClick={() => emit(null)}>
               {t("filtre.effacer")}
             </button>
           </div>

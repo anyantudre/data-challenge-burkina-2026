@@ -6,6 +6,8 @@
 import { useSearchParams } from "next/navigation";
 import { useT } from "@/lib/i18n";
 import { mapBus } from "@/lib/mapBus";
+import { Icon } from "@/components/shell/icons";
+import { buttonClass } from "@/components/ui/Button";
 import s from "./decision.module.css";
 
 /** Indicator and level shown by the atlas (URL), null when absent. */
@@ -22,8 +24,9 @@ export default function AllPupilsNote() {
   if (!m) return null;
   return (
     <div className={s.warnBox} role="note">
+      <Icon name="methode.limites" size="sm" className={s.verifyIcon} />
       <p>{t(m[1] === "filles" ? "commun.tous_eleves_filles" : "commun.tous_eleves_garcons")}</p>
-      <button type="button" className={s.buttonQuiet} onClick={() => mapBus.apply({ type: "set_view", ind: "abandon_primaire", ...(year ? { year } : {}) })}>
+      <button type="button" className={buttonClass({ size: "sm" })} onClick={() => mapBus.apply({ type: "set_view", ind: "abandon_primaire", ...(year ? { year } : {}) })}>
         {t("commun.voir_tous_eleves")}
       </button>
     </div>
