@@ -824,7 +824,7 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
-  height: 36px;
+  height: 44px;
   padding-left: 10px;
   border: 1px solid var(--rule-strong);
   background: var(--tint);
@@ -848,19 +848,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 42px;
   border: 0;
+  border-left: 1px solid var(--rule);
   border-radius: 0;
   background: none;
   color: var(--ink-2);
   cursor: pointer;
-}
-/* 44 px hit area around the 34 px button. */
-.chipRemove::after {
-  content: "";
-  position: absolute;
-  inset: -5px;
 }
 .chipRemove:hover {
   color: var(--ink);
