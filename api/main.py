@@ -36,6 +36,19 @@ app.add_middleware(
     allow_methods=["GET", "POST"],  # POST: assistant routes (api.agent), when installed
     allow_headers=["Content-Type"],
 )
+# Read-only data that changes only with a new build of the warehouse: one hour in the browser.
+CACHED_PREFIXES = ("/geo/", "/indicators", "/model")
+
+
+@app.middleware("http")
+async def cache_headers(request, call_next):
+    response = await call_next(request)
+    if (request.method == "GET" and response.status_code == 200
+            and request.url.path.startswith(CACHED_PREFIXES)):
+        response.headers.setdefault("Cache-Control", "public, max-age=3600")
+    return response
+
+
 AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/audio", StaticFiles(directory=AUDIO_DIR), name="audio")
 
@@ -89,12 +102,38 @@ NOTE_TAP_BREAK = (
 )
 
 
+# Dropout rate: a value just above 0 right after a value clipped to 0 comes from the same
+# enrolment accounting (pupils coming back); its change from one year to the next means nothing.
+DROPOUT_NEAR_ZERO = 1.0
+NOTE_NEAR_ZERO = (
+    "Taux presque nul (moins de 1 %) juste après un taux écrêté à 0 : même effet de calcul "
+    "(retours d'élèves), à ne pas comparer aux autres années."
+)
+
+
+def _plausibilite_abandon(rows: list[dict]) -> None:
+    """Flag observed dropout rates below 1 % that follow a rate clipped to 0 (rows of ONE unit)."""
+    prev: dict | None = None
+    for r in rows:
+        if r.get("kind") != "observed" or r.get("value") is None:
+            continue
+        v = r["value"]
+        if (prev is not None and r["year"] - prev["year"] == 1 and prev["value"] == 0
+                and 0 < v < DROPOUT_NEAR_ZERO and r.get("note") is None):
+            r["note"] = NOTE_NEAR_ZERO
+        prev = r
+
+
 def _plausibilite(indicator_id: str, rows: list[dict]) -> None:
     """Add a note to implausible observed completion rates of ONE unit (rows sorted by year).
 
     A value is flagged when it is below 10 %, or when it moves by more than 50 % from the
     previous year's value; a flagged year is not used as the reference of the next one, so the
     return to a normal level after an outlier is not flagged too. Existing notes are kept."""
+    if indicator_id.startswith(DROPOUT_PREFIX):
+        _plausibilite_abandon(rows)
+        _stabilite(rows)
+        return
     if not indicator_id.startswith(TAP_PREFIX):
         return
     prev: tuple[int, float] | None = None  # (year, value) of the last plausible observation
@@ -122,6 +161,17 @@ INSTABLE_MIN = 2
 def _annees_signalees(rows: list[dict]) -> list[int]:
     """Years of the observed rows that carry a note."""
     return [r["year"] for r in rows if r.get("kind") == "observed" and r.get("note")]
+
+
+def _stabilite(rows: list[dict]) -> None:
+    """Forecast rows of ONE unit's dropout series: flagged years of the series and `instable`.
+
+    The interface must not rank on a forecast that rests on flagged values without saying so."""
+    flagged = _annees_signalees(rows)
+    for r in rows:
+        if r.get("kind") == "forecast":
+            r["annees_signalees"] = flagged
+            r["instable"] = len(flagged) >= INSTABLE_MIN
 
 
 # Risk classes of the forecast dropout rate (%), thresholds proposed with the model:

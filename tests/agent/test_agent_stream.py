@@ -137,26 +137,65 @@ def test_provider_failure_before_any_answer_falls_back_to_guided_mode(client):
     assert evs[-1] == {"event": "done", "reason": "end"}
 
 
-def test_provider_failure_after_tools_ends_with_error(client):
+def test_provider_failure_after_tools_falls_back_to_guided_mode(client):
     use_chain(FakeChain([{"tools": [("find_units", {"query": "Nabri"})]},
                          ProviderError("provider", "groq: 503", None, "groq")]))
-    _, evs = chat(client, "Nabri")
+    _, evs = chat(client, "Profil de Nabri")
+    _check_order(evs)
+    text = "".join(e["text"] for e in evs if e["event"] == "delta")
+    assert "mode guidé" in text and "Nabri" in text
+    assert [e["event"] for e in evs][-2:] == ["error", "done"] and evs[-1]["reason"] == "end"
+
+
+def test_provider_failure_after_text_ends_with_error(client):
+    from api.agent import loop
+
+    async def broken(req, chain):
+        yield S.EvMeta(session_id=req.session_id, mode="llm", provider="groq", model="m", lang="fr")
+        yield S.EvDelta(text="Début. ")
+        raise ProviderError("provider", "groq: 503", None, "groq")
+
+    import api.agent.loop as L
+    orig = L.run_llm
+    L.run_llm = broken
+    try:
+        use_chain(FakeChain([]))
+        _, evs = chat(client, "Nabri")
+    finally:
+        L.run_llm = orig
     assert [e["event"] for e in evs][-2:] == ["error", "done"] and evs[-1]["reason"] == "error"
+    assert loop is L
 
 
 def test_rate_limit_per_ip(client, monkeypatch):
     monkeypatch.setenv("AGENT_RATE_BURST", "2")
     monkeypatch.setenv("AGENT_RATE_PER_MIN", "1")
+    monkeypatch.setenv("AGENT_TRUSTED_HOPS", "1")
     use_chain(FakeChain([{"text": "Un."}, {"text": "Deux."}, {"text": "Trois."}]))
     body = {"session_id": "session-test-01", "messages": [{"role": "user", "content": "Question"}]}
-    h = {"X-Forwarded-For": "203.0.113.7, 10.0.0.1"}
+    # The client writes the first address itself; the trusted proxy appends the real one last.
     for i in range(2):
         body["messages"][0]["content"] = f"Question {i}"
+        h = {"X-Forwarded-For": f"10.9.0.{i}, 203.0.113.7"}
         assert parse_sse(client.post("/agent/chat", json=body, headers=h).text)[-1]["reason"] == "end"
-    evs = parse_sse(client.post("/agent/chat", json=body, headers=h).text)
-    assert evs[1]["code"] == "quota" and evs[1]["retry_after"] >= 1
+    evs = parse_sse(client.post("/agent/chat", json=body, headers={"X-Forwarded-For": "10.9.9.9, 203.0.113.7"}).text)
+    err = next(e for e in evs if e["event"] == "error")
+    assert err["code"] == "quota" and err["retry_after"] >= 1
+    assert evs[0]["mode"] == "guide" and any(e["event"] == "delta" for e in evs)  # guided answer anyway
     other = parse_sse(client.post("/agent/chat", json=body, headers={"X-Forwarded-For": "198.51.100.2"}).text)
     assert other[-1]["reason"] == "end"
+
+
+def test_forwarded_for_is_ignored_without_a_trusted_proxy(client, monkeypatch):
+    monkeypatch.setenv("AGENT_RATE_BURST", "1")
+    monkeypatch.setenv("AGENT_RATE_PER_MIN", "1")
+    monkeypatch.setenv("AGENT_TRUSTED_HOPS", "0")
+    use_chain(FakeChain([{"text": "Un."}, {"text": "Deux."}]))
+    body = {"session_id": "session-test-02", "messages": [{"role": "user", "content": "Question A"}]}
+    client.post("/agent/chat", json=body, headers={"X-Forwarded-For": "10.0.0.1"})
+    body["messages"][0]["content"] = "Question B"
+    evs = parse_sse(client.post("/agent/chat", json=body, headers={"X-Forwarded-For": "10.0.0.2"}).text)
+    assert any(e["event"] == "error" and e["code"] == "quota" for e in evs)
 
 
 def test_daily_token_cap_switches_to_guided_mode(client, monkeypatch):

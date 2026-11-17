@@ -18,6 +18,11 @@ services:
         value: https://atlas-decrochage.onrender.com
       - key: AGENT_PROVIDERS
         value: groq
+      # Render adds one proxy: the client is the last address of X-Forwarded-For.
+      - key: AGENT_TRUSTED_HOPS
+        value: "1"
+      - key: ENV
+        value: production
       - key: GROQ_API_KEY
         sync: false
       - key: GEMINI_API_KEY

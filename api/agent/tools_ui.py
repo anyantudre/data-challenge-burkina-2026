@@ -74,12 +74,36 @@ def ui_highlight(a: S.UiHighlightArgs) -> Output:
     all_units = _check_units(a.pcodes)
     pcodes = list(dict.fromkeys(a.pcodes))
     label = clean(a.label) if a.label else None
+    label = _honest_label(label, [all_units[p] for p in pcodes])
     action = S.UiHighlight(pcodes=pcodes, mode=a.mode, label=label, recadrer=a.recadrer)
     levels = {all_units[p]["level"] for p in pcodes}
     noun = LEVEL_FR[levels.pop()] if len(levels) == 1 else "unité"
     many = {"ancienne région": "anciennes régions"}.get(noun, noun + "s")
     summary = f"{_plural(len(pcodes), noun, many)} en surbrillance"
-    return Output([S.EvUi(action=action)], {"ok": True, "applied": summary, "n": len(pcodes)}, summary)
+    return Output([S.EvUi(action=action)], {"ok": True, "applied": summary, "n": len(pcodes),
+                                            "unites": _named([all_units[p] for p in pcodes])}, summary)
+
+
+def _named(us: list[dict]) -> list[dict]:
+    """Names and levels given back to the model, so it can see a wrong pcode."""
+    return [{"nom": clean(u["name"]), "niveau": LEVEL_FR.get(u["level"], u["level"])} for u in us[:12]]
+
+
+def _honest_label(label: str | None, us: list[dict]) -> str | None:
+    """A label that names a place the highlighted units do not belong to (« Yagha » over the
+    former region Nord) is replaced by their names."""
+    if not label:
+        return label
+    from api.agent.tools_data import fold
+
+    f = f" {fold(label)} "
+    own = {fold(u.get(k) or "") for u in us for k in ("name", "region_name", "former_region_name", "province_name")}
+    named = {fold(u["name"] or "") for u in units().values()}
+    foreign = [n for n in named if len(n) >= 4 and n not in own and f" {n} " in f
+               and not any(n in o for o in own)]
+    if not foreign:
+        return label
+    return clean(", ".join(u["name"] for u in us[:3]) + (" et autres" if len(us) > 3 else ""))
 
 
 def ui_select_unit(a: S.UiSelectUnitArgs) -> Output:
@@ -97,10 +121,11 @@ def ui_set_filter(a: S.UiSetFilterArgs) -> Output:
 
 
 def ui_add_to_basket(a: S.UiAddToBasketArgs) -> Output:
-    _check_units(a.pcodes)
+    all_units = _check_units(a.pcodes)
     action = S.UiAddToBasket(pcodes=list(dict.fromkeys(a.pcodes)))
     summary = f"{_plural(len(action.pcodes), 'unité ajoutée', 'unités ajoutées')} à la sélection"
-    return Output([S.EvUi(action=action)], {"ok": True, "applied": summary}, summary)
+    return Output([S.EvUi(action=action)], {"ok": True, "applied": summary,
+                                            "unites": _named([all_units[p] for p in action.pcodes])}, summary)
 
 
 def ui_clear(a: S.UiClearArgs) -> Output:
@@ -150,7 +175,7 @@ def make_chart(a: S.MakeChartArgs) -> Output:
 
 
 def make_report(a: S.MakeReportArgs) -> Output:
-    _check_units(a.pcodes)
+    all_units = _check_units(a.pcodes)
     inds = indicators()
     for i in a.inds:
         indicator_or_fail(i, inds)
@@ -158,7 +183,8 @@ def make_report(a: S.MakeReportArgs) -> Output:
     title = clean(a.title) if a.title else "Rapport de comparaison"
     spec = S.ReportSpec(title=title, href=S.report_href(pcodes, ids, title), pcodes=pcodes, inds=ids)
     return Output([S.EvReport(report=spec)],
-                  {"ok": True, "applied": "lien du rapport affiché sous la réponse"},
+                  {"ok": True, "applied": "lien du rapport affiché sous la réponse",
+                   "unites": _named([all_units[p] for p in pcodes])},
                   f"Rapport : {_plural(len(pcodes), 'unité', 'unités')}")
 
 
@@ -175,7 +201,8 @@ def moore_audio(a: S.MooreAudioArgs) -> Output:
     spec = S.AudioSpec(pcode=a.pcode, url=f"/audio/{f}", text_fr=clean(info.get("text_fr"), 2000),
                        text_mos=clean(info.get("text_mos"), 2000))
     return Output([S.EvAudio(audio=spec)],
-                  {"ok": True, "applied": "lecteur audio en mooré affiché (voix de synthèse)"},
+                  {"ok": True, "applied": "lecteur audio en mooré affiché (voix de synthèse)",
+                   "unite": _named([u])[0]},
                   f"Audio en mooré : {clean(u['name'])}")
 
 

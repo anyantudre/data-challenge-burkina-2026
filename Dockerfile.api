@@ -18,8 +18,11 @@ WORKDIR /app
 COPY requirements-serve.txt .
 RUN pip install -r requirements-serve.txt
 
-# Code: the API package only (the pipeline is not needed to serve).
+# Code: the API package, plus the dependency-free hidden-note check it imports.
 COPY api/ api/
+COPY pipeline/__init__.py pipeline/__init__.py
+COPY pipeline/common/__init__.py pipeline/common/__init__.py
+COPY pipeline/common/empreintes.py pipeline/common/empreintes.py
 
 # Data: the serving package (DuckDB with 3 tables, GeoJSON, audio, model summaries, corpus).
 COPY data/serving/ /data/
@@ -28,7 +31,8 @@ ENV WAREHOUSE_PATH=/data/serving.duckdb \
     GEO_DIR=/data/geo \
     AUDIO_DIR=/data/audio \
     MODEL_DIR=/data/model \
-    CORPUS_PATH=/data/assistant/corpus.jsonl \
+    ASSISTANT_CORPUS=/data/assistant/corpus.jsonl \
+    AGENT_TRUSTED_HOPS=1 \
     MOORE_MT_URL= \
     PORT=8000
 

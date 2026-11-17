@@ -60,7 +60,11 @@ def lower_ascii(text: str) -> str:
 def fmt(v: float | None, unit: str | None = "%", d: int = 1) -> str:
     if v is None:
         return "n.d."
-    s = f"{v:,.{d}f}".replace(",", " ").replace(".", ",").replace(" ", NB)
+    from decimal import ROUND_HALF_UP, Decimal
+
+    # Half up, like the interface (Intl): 27,25 -> 27,3.
+    q = Decimal(str(v)).quantize(Decimal(1).scaleb(-d), rounding=ROUND_HALF_UP)
+    s = f"{q:,.{d}f}".replace(",", " ").replace(".", ",").replace(" ", NB)
     return f"{s}{NB}{unit}" if unit == "%" else (f"{s} {unit}" if unit else s)
 
 
@@ -72,9 +76,21 @@ def quote(s: str) -> str:
     return f"«{NB}{s}{NB}»"
 
 
-def detect_units(q: str, all_units: dict[str, dict]) -> list[dict]:
+# Unit names that are also common French words (« quel est », « au nord de »): read only with
+# their capital in the original question, or after « région », « l' » or « de l' ».
+COMMON_WORDS = {"est", "nord", "centre", "ouest", "sud"}
+
+
+def _named_in_original(name: str, original: str) -> bool:
+    if re.search(rf"(?<![\w-]){re.escape(name)}\b(?!-ce)", original):
+        return True
+    return bool(re.search(rf"(r[ée]gion (de l'|du |de la |de |d')?|\bl'){re.escape(name)}\b", original, re.I))
+
+
+def detect_units(q: str, all_units: dict[str, dict], original: str | None = None) -> list[dict]:
     """Units named in the folded question, longest names first, no overlap. Communes only when
-    the word appears; on a shared name the province wins unless « région » is written."""
+    the word appears; on a shared name the province wins unless « région » is written. A name that
+    is also a common word (Est, Nord, Centre) needs its capital in `original`."""
     want_commune = "commune" in q
     want_region = "region" in q
     pri = {"province": 0, "region": 1, "region13": 2, "commune": 3}
@@ -86,6 +102,8 @@ def detect_units(q: str, all_units: dict[str, dict]) -> list[dict]:
             continue
         name = fold(u["name"] or "")
         if len(name) < 3:
+            continue
+        if name in COMMON_WORDS and original is not None and not _named_in_original(u["name"], original):
             continue
         for m in re.finditer(rf"\b{re.escape(name)}\b", q):
             cands.append((m.start(), m.end(), pri[u["level"]], u))
@@ -216,7 +234,14 @@ def intent_top(run: Runner, q: str, found: list[dict]) -> str:
     txt = (f"{out['indicateur']['libelle']}, {kind} {school_year(out['annee'])}, valeurs {sens}{_in(parent)}{NB}: "
            f"{lst}. Médiane sur {out['stats']['n']} {LEVEL_FR[level]}s{NB}: {fmt(out['stats'].get('mediane'), unit)}.")
     if out["type"] == "forecast":
+        unstable = [i["nom"] for i in items if i.get("instable")]
+        if unstable:
+            txt += (f" Prévision instable (au moins deux années signalées dans la série){NB}: "
+                    + ", ".join(unstable) + ".")
         txt += " L'intervalle de prévision est large{nb}: lisez ces rangs comme des ordres de grandeur.".format(nb=NB)
+    groups = {tuple(i["groupe_estime"]["noms"]) for i in items if i.get("groupe_estime")}
+    for g in groups:
+        txt += f" {' et '.join(g)} partagent la valeur de leur ancienne province (valeurs estimées)."
     return txt
 
 
@@ -250,7 +275,7 @@ def intent_profile(run: Runner, q: str, u: dict) -> str:
     if has_dropout:
         run("make_chart", {"kind": "line", "ind": "abandon_primaire", "pcodes": [u["pcode"]]})
     un = out["unite"]
-    head = f"{un['nom']} ({un['niveau']}" + (f", région {un['region']}" if un.get("region") else "") + ")"
+    head = f"{un['nom']} ({LEVEL_FR.get(un['niveau'], un['niveau'])}" + (f", région {un['region']}" if un.get("region") else "") + ")"
     txt = [head + NB + ":"]
     for e in out["indicateurs"]:
         if e["indicateur"] != "abandon_primaire":
@@ -262,8 +287,13 @@ def intent_profile(run: Runner, q: str, u: dict) -> str:
             txt.append(f"taux d'abandon observé de {fmt(o['valeur'])} en {school_year(o['annee'])}"
                        + (" (valeur signalée)" if o.get("signalee") else "") + ".")
         if fc:
-            txt.append(f"Prévision {school_year(fc['annee'])}{NB}: {fmt(fc['valeur'])}, intervalle à 80{NB}% de "
-                       f"{fmt(fc.get('bas'), None)} à {fmt(fc.get('haut'))}.")
+            line = f"Prévision {school_year(fc['annee'])}{NB}: {fmt(fc['valeur'])}"
+            if fc.get("bas") is not None and fc.get("haut") is not None:
+                if fc.get("borne_haute_ecretee"):
+                    line += f", intervalle de prévision à 80{NB}%{NB}: plus de {fmt(fc['bas'])} (borne haute écrêtée à 100{NB}%)"
+                else:
+                    line += f", intervalle de prévision à 80{NB}% de {fmt(fc['bas'], None)} à {fmt(fc['haut'])}"
+            txt.append(line + ".")
     f = out.get("fiche_prevision")
     if f:
         txt.append(f"Classe {quote(f['classe_risque'])}, rang {f['rang']} sur {f['sur']}.")
@@ -281,7 +311,7 @@ def intent_profile(run: Runner, q: str, u: dict) -> str:
         else:
             txt.append(f"{e['libelle']}{NB}: {fmt(o['valeur'], e['unite'])} en {school_year(o['annee'])}"
                        + (" (valeur signalée)" if o.get("signalee") else "") + ".")
-    if out.get("estimee"):
+    if out.get("estimee") and un["niveau"] == "province":
         txt.append("Certaines valeurs sont estimées (province créée en 2025).")
     return " ".join(txt)
 
@@ -290,9 +320,23 @@ def intent_method(run: Runner, q: str, text: str) -> str:
     out = run("search_docs", {"query": text[:200], "k": 2})
     if not out or not out["passages"]:
         return "Je n'ai pas trouvé de passage de la méthode sur ce point. Voir la page Méthode."
-    p = out["passages"][0]
-    excerpt = p["texte"][:420].rsplit(" ", 1)[0]
-    return f"D'après {quote(p['titre'])}{NB}: {excerpt}…"
+    words = {w for w in fold(text).split() if len(w) > 3}
+    # The passage whose title shares the most words with the question, else the first hit.
+    p = max(out["passages"], key=lambda h: len(words & set(fold(h.get("titre") or "").split())))
+    body = p["texte"]
+    title = (p.get("titre") or "").strip()
+    short = title.split(", ", 1)[-1]
+    for part in [title, short]:  # titles glued at the start of the text
+        if part and body.startswith(part):
+            body = body[len(part):].lstrip(" :.\n")
+    sentences = re.findall(r"[^.!?]+[.!?]", body)
+    excerpt = ""
+    for sent in sentences:
+        if len(excerpt) + len(sent) > 480 and excerpt:
+            break
+        excerpt += sent
+    excerpt = (excerpt or body[:420]).strip()
+    return f"D'après {quote(short or 'la méthode')}{NB}: {excerpt}"
 
 
 CLEAR_RE = re.compile(r"\b(efface[rz]?|reinitialise[rz]?|enleve[rz]? la surbrillance|retire[rz]? (la|le|les))\b")
@@ -344,13 +388,26 @@ def intent_view(run: Runner, q: str) -> str:
     level = ("region13" if "ancienne" in q else "region" if "region" in q
              else "commune" if "commune" in q else "province")
     ind = detect_ind(q)
-    out = run("ui_set_view", {"ind": ind, "level": level})
+    args: dict[str, Any] = {"ind": ind, "level": level}
+    year = None
+    if ind == "abandon_primaire" and wants_forecast(q):
+        from api.agent.tools_data import forecast_year
+
+        year = forecast_year(ind)
+        if year is not None:
+            args["year"] = year
+    out = run("ui_set_view", args)
     if out is None:
         out = run("ui_set_view", {"level": level})
         if out is None:
             return "Je n'ai pas pu changer la vue de la carte."
         return f"Carte au niveau {LEVEL_FR[level]}{NB}: cet indicateur n'existe pas à ce niveau."
-    return f"Carte au niveau {LEVEL_FR[level]}, indicateur {ind}."
+    from api.agent.tools_data import indicators
+
+    label = (indicators().get(ind) or {}).get("label") or ind
+    label = label[:1].lower() + label[1:]
+    when = f", prévision {school_year(year)}" if year else ""
+    return f"Carte au niveau {LEVEL_FR[level]}{NB}: {label}{when}."
 
 
 async def answer(req: S.ChatRequest) -> AsyncIterator[BaseModel]:
@@ -364,7 +421,7 @@ async def answer(req: S.ChatRequest) -> AsyncIterator[BaseModel]:
     run = Runner(req)
     try:
         all_units = units()
-        found = detect_units(q, all_units)
+        found = detect_units(q, all_units, text)
         if not found and req.context.unit and re.search(r"\b(ici|cette|celle ci|ce)\b", q):
             found = [all_units[req.context.unit]] if req.context.unit in all_units else []
         if OFF.search(q):

@@ -3,7 +3,7 @@
 The files checked are the ones `git archive` ships: tracked files without the `export-ignore`
 attribute (.gitattributes). Markers are recognised by fingerprint (pipeline/common/clean.py);
 names come from DEPOT_MOTS_INTERDITS (environment, a CI secret, or the git-ignored .env), so the
-check never writes them. Without the variable only the markers are checked.
+check never writes them. Without the variable the name check is skipped, and says so.
 """
 
 import subprocess
@@ -58,8 +58,19 @@ def test_challenge_analysis_is_not_shipped():
     assert "pipeline/common/clean.py" in names
 
 
+def test_no_marker_in_the_code_archive():
+    hits = []
+    for path in shipped_files():
+        text = _text(path)
+        if text is not None and contains_marker(text):
+            hits.append(f"{path.relative_to(ROOT).as_posix()} : marqueur de note cachée")
+    assert not hits, hits
+
+
 def test_no_marker_and_no_name_in_the_code_archive():
     words = [w.lower() for w in forbidden_words()]
+    if not words:
+        pytest.skip("DEPOT_MOTS_INTERDITS absente : contrôle des noms NON fait (ajoutez-la à .env)")
     hits = []
     for path in shipped_files():
         text = _text(path)

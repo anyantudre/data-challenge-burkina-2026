@@ -45,7 +45,7 @@ def clean(text: Any, limit: int = MAX_TEXT) -> str | None:
         return None
     s = _CTRL.sub(" ", str(text))
     s = re.sub(r"\s+", " ", s).strip()
-    from pipeline.common.clean import contains_marker
+    from pipeline.common.empreintes import contains_marker
 
     if contains_marker(s):
         return "[texte retiré]"
@@ -164,7 +164,43 @@ def point(r: dict) -> dict:
         out["note"] = clean(r["note"])
     if r.get("risk_class"):
         out["classe_risque"] = r["risk_class"]
+    out.update(_bounds_flags(r))
+    if r.get("instable"):
+        out["instable"] = True
+        out["annees_signalees"] = r.get("annees_signalees", [])
     return out
+
+
+def _bounds_flags(r: dict) -> dict:
+    """Forecast bounds clipped by the rate range (0 or 100 %): not a bound of the model."""
+    out: dict[str, Any] = {}
+    if r.get("kind") == "forecast":
+        if r.get("hi") is not None and r["hi"] >= 100:
+            out["borne_haute_ecretee"] = True
+        if r.get("lo") is not None and r["lo"] <= 0:
+            out["borne_basse_ecretee"] = True
+    return out
+
+
+def _estimated_groups(items: list[dict]) -> None:
+    """Estimated units sharing one value (the two halves of a former province) get `groupe_estime`."""
+    by: dict[Any, list[dict]] = {}
+    for it in items:
+        if it.get("estimee"):
+            by.setdefault(it.get("valeur"), []).append(it)
+    for group in by.values():
+        if len(group) > 1:
+            names = [g["nom"] for g in group]
+            for g in group:
+                g["groupe_estime"] = {"noms": names, "lecture": "valeur commune de l'ancienne province"}
+
+
+def _keep_ties(items: list[dict], n: int) -> list[dict]:
+    """The first n items, plus every item tied with the n-th (same rank)."""
+    if len(items) <= n:
+        return items
+    last = items[n - 1]["rang"]
+    return [it for it in items if it["rang"] <= last]
 
 
 # --------------------------------------------------------------------------- tools
@@ -302,8 +338,11 @@ def rank_units(a: S.RankUnitsArgs) -> dict:
            "type": sel[0]["kind"] if sel else None, "ordre": a.order,
            "parent": unit_brief(all_units[a.parent]) if a.parent else None,
            "stats": _quantiles([r["value"] for r in sel]),
-           "unites": ranked[: a.n], "signalees": sum(1 for r in sel if r.get("note")),
+           "unites": _keep_ties(ranked, a.n), "signalees": sum(1 for r in sel if r.get("note")),
            "sources": [src_ind(a.ind), SRC_UNITS]}
+    out["n_classees"] = len(sel)
+    out["n_affichees"] = len(out["unites"])
+    _estimated_groups(out["unites"])
     if a.ind.startswith(CLOSED_PREFIX):
         out["lecture"] = "l'année A compte les écoles fermées pendant l'année A-1"
     return out
@@ -443,6 +482,9 @@ def screen_units(a: S.ScreenUnitsArgs) -> dict:
     out = {"filtre": a.filtre.model_dump(), "annee_prevision": y,
            "parent": unit_brief(all_units[a.parent]) if a.parent else None,
            "n_provinces": len(provinces),
+           "n_retenues": len(res["retenues"]),
+           "n_non_evaluables": len(res["non_evaluables"]),
+           "lecture": f"{len(res['retenues'])} province(s) retenue(s) sur {len(provinces)}",
            "retenues": [brief(p) for p in res["retenues"]],
            "exclues": res["exclues"],
            "non_evaluables": res["non_evaluables"],
@@ -465,7 +507,13 @@ def model_quality() -> dict | None:
            "spearman_test": None if t.get("spearman") is None else round(t["spearman"], 3),
            "provinces_test": t.get("n"),
            "couverture_intervalle_test": r2(100 * it["couverture_test"]) if it.get("couverture_test") is not None else None,
-           "niveau_intervalle": 80}
+           "niveau_intervalle": 80,
+           # The test year is calm; the backtest years (2020/21 to 2022/23) carry the shocks.
+           "mae_backtest": r2((ev.get("selection_mae_backtest") or {}).get(best)),
+           "annees_backtest": [school_year(y) for y in ev.get("annees_backtest", [])],
+           "largeur_mediane_intervalle": r2((ev.get("intervalle_prevision") or {}).get("largeur_mediane")),
+           "lecture": "erreur du test sur une seule année calme ; l'erreur du backtest et la largeur "
+                      "de l'intervalle à 80 % sont les mesures à retenir"}
     if t.get("rappel_top10") is not None:
         out["top10_retrouvees"] = f"{round(t['rappel_top10'] * 10)}/10"
         out["top10_retrouvees_n"] = round(t["rappel_top10"] * 10)
@@ -494,10 +542,16 @@ def forecast(a: S.ForecastArgs) -> dict:
         u = all_units.get(r["pcode"], {})
         items.append({"pcode": r["pcode"], "nom": clean(u.get("name")), "valeur": r2(r["value"]),
                       "bas": r2(r["lo"]), "haut": r2(r["hi"]), "classe_risque": r["risk_class"],
-                      "rang": ranks[r["pcode"]], **({"estimee": True} if r.get("is_estimated") else {})})
+                      "rang": ranks[r["pcode"]], **({"estimee": True} if r.get("is_estimated") else {}),
+                      "instable": bool(r.get("instable")), "annees_signalees": r.get("annees_signalees", []),
+                      **_bounds_flags(r)})
+    _estimated_groups(items)
     return {"indicateur": m.DROPOUT_PREFIX, "annee": y, "annee_scolaire": school_year(y),
             "niveau": a.level, "sur": len(rows),
-            "intervalle": "80 %", "previsions": items,
+            "intervalle": "intervalle de prévision à 80 % (jamais « intervalle de confiance »)",
+            "lecture": "instable = au moins 2 années signalées dans la série : à dire ; "
+                       "borne écrêtée = limite de 0 ou 100 %, pas une borne du modèle",
+            "previsions": items,
             "classes": "faible < 5, modéré 5 à 10, élevé 10 à 20, très élevé 20 et plus",
             "qualite_modele": model_quality(),
             "sources": [src_ind(m.DROPOUT_PREFIX), SRC_UNITS, SRC_MODEL]}

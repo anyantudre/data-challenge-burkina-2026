@@ -148,7 +148,8 @@ def test_ui_highlight_validates_pcodes_and_the_limit():
     out = U.ui_highlight(S.UiHighlightArgs(pcodes=["BF9101", "BF9101", "BF9102"], label="Nord"))
     ev = out.events[0]
     assert ev.event == "ui" and ev.action.type == "highlight" and ev.action.pcodes == ["BF9101", "BF9102"]
-    assert out.result == {"ok": True, "applied": "2 provinces en surbrillance", "n": 2}
+    assert out.result == {"ok": True, "applied": "2 provinces en surbrillance", "n": 2,
+                          "unites": [{"nom": "Nabri", "niveau": "province"}, {"nom": "Tolga", "niveau": "province"}]}
 
 
 def test_ui_set_view_checks_level_and_year():

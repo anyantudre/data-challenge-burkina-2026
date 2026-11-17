@@ -1,7 +1,9 @@
 """Limits of the assistant: a token bucket per client IP and a cap of LLM tokens per day.
 
 - AGENT_RATE_BURST (default 8) requests at once, refilled at AGENT_RATE_PER_MIN (default 6) per
-  minute, per IP. Behind the proxy the IP is the first address of X-Forwarded-For.
+  minute, per IP. X-Forwarded-For is read only behind a proxy (AGENT_TRUSTED_HOPS, default 0 in
+  local runs, 1 on the host): the address added by the last trusted proxy, never the first
+  address, which the client writes itself.
 - AGENT_DAILY_TOKENS (default 300000): above it the assistant answers in guided mode until the
   next UTC day.
 In memory, per process: enough for one small instance; a restart resets the counters.
@@ -30,16 +32,20 @@ def _num(name: str, default: float) -> float:
 
 
 def client_ip(request: Request) -> str:
+    peer = request.client.host if request.client else "inconnu"
+    hops = int(_num("AGENT_TRUSTED_HOPS", 0))
     fwd = request.headers.get("x-forwarded-for")
-    if fwd:
-        return fwd.split(",")[0].strip()[:64]
-    return request.client.host if request.client else "inconnu"
+    if hops <= 0 or not fwd:
+        return peer[:64]
+    chain = [a.strip() for a in fwd.split(",") if a.strip()]
+    # Each trusted proxy appends the address it saw: the hops-th entry from the end is the client.
+    return (chain[-hops] if len(chain) >= hops else chain[0])[:64]
 
 
-def take(ip: str) -> int | None:
+def take(ip: str, burst_factor: float = 1.0) -> int | None:
     """None when the request may go, else the seconds to wait."""
-    burst = _num("AGENT_RATE_BURST", 8)
-    rate = _num("AGENT_RATE_PER_MIN", 6) / 60.0
+    burst = _num("AGENT_RATE_BURST", 8) * burst_factor
+    rate = _num("AGENT_RATE_PER_MIN", 6) * burst_factor / 60.0
     now = time.monotonic()
     with _lock:
         tokens, last = _buckets.get(ip, (burst, now))

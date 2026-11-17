@@ -119,10 +119,136 @@ def citations(sources: Iterable[str], docs: dict[str, S.Citation], ind_labels: d
     return list(out.values())[: S.LIMITS["citations"]]
 
 
+# --------------------------------------------------------------------------- counts
+
+_COUNT = re.compile(r"(?<![\d,.])(\d{1,3})\s+(provinces?|unit\u00e9s?|r\u00e9gions?|communes?)\b", re.I)
+_SCREEN_WORDS = re.compile(r"vigilance|priorit|retenu|filtr|crit\u00e8re|d\u00e9pass|rempliss|seuil", re.I)
+_SENTENCE = re.compile(r"[^.!?\n]+[.!?\n]*")
+
+
+def wrong_counts(text: str, n_kept: int | None, n_unevaluable: int | None = None) -> list[str]:
+    """Counts \u00ab N provinces \u00bb said of a filter result that are not the number of kept (or not
+    evaluable) units. Only sentences that speak of the filter are read; \u00ab sur N \u00bb is the total."""
+    if n_kept is None:
+        return []
+    ok = {n_kept} | ({n_unevaluable} if n_unevaluable is not None else set())
+    out: list[str] = []
+    for sent in _SENTENCE.findall(text):
+        if not _SCREEN_WORDS.search(sent):
+            continue
+        for m in _COUNT.finditer(sent):
+            if int(m.group(1)) in ok or m.group(0) in out:
+                continue
+            if sent[: m.start()].rstrip().endswith("sur"):
+                continue
+            out.append(m.group(0))
+    return out
+
+
+# --------------------------------------------------------------------------- content filters
+
+# <co(1 :[0])>, </co : 1 :[0]>, <br>, <b>... : markup of a model never reaches the reader.
+_TAG = re.compile(r"</?[A-Za-z][\w-]*[^<>\n]{0,60}>")
+_QUOTED = re.compile(r"\u00ab\s*([^\u00ab\u00bb]{12,}?)\s*\u00bb|\u201c([^\u201c\u201d]{12,}?)\u201d|\"([^\"]{12,}?)\"")
+_QUOTE_WORDS = re.compile(
+    r"\b(citation|proverbe|comme (le )?disait|disait|a (dit|\u00e9crit)|selon l'auteur|\u00e9crivain|philosophe|"
+    r"po\u00e8te|maxime|adage)\b", re.I)
+_CONFIDENCE = re.compile(r"(intervalles?) de confiance", re.I)
+
+
+def strip_tags(text: str) -> str:
+    return re.sub(r"[ \t]{2,}", " ", _TAG.sub(" ", text))
+
+
+def _fold(s: str) -> str:
+    import unicodedata
+
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", " ", s).strip()
+
+
+def strip_quotes(text: str, tool_texts: Iterable[str] = ()) -> tuple[str, bool]:
+    """Remove the sentences that quote a text no tool gave (a famous author, a proverb), and the
+    sentence that follows a removed quotation when it is only a name. Returns (text, removed)."""
+    pool = " ".join(_fold(t) for t in tool_texts)
+    removed = False
+
+    def cut(m: re.Match) -> str:
+        nonlocal removed
+        q = _fold(next(g for g in m.groups() if g))
+        if q and q not in pool:
+            removed = True
+            return "\u0000"
+        return m.group(0)
+
+    t = _QUOTED.sub(cut, text)
+    # The attribution left after a removed quotation: \u00ab ... \u00bb Victor Hugo. / (Victor Hugo)
+    t = re.sub(r"\u0000[ ,\u00a0]*(?:[-\u2013\u2014][ \u00a0]*)?\(?(?:[A-Z\u00c0-\u00dd][\w'\u2019-]*[ \u00a0]?){1,4}\)?[ \u00a0]*[.,;]?",
+               "\u0000", t)
+    kept = []
+    for sent in _SENTENCE.findall(t):
+        if "\u0000" in sent or _QUOTE_WORDS.search(sent):
+            removed = True
+            rest = sent.replace("\u0000", "").strip()
+            # Keep what follows a removed quotation in the same sentence when it holds data.
+            if "\u0000" in sent and re.search(r"\d", rest) and not _QUOTE_WORDS.search(rest):
+                kept.append(" " + rest + " ")
+            continue
+        kept.append(sent)
+    return re.sub(r"[ \t]{2,}", " ", "".join(kept)).strip(), removed
+
+
+def tool_strings(o: Any) -> list[str]:
+    """Every string of a tool output (recursively)."""
+    out: list[str] = []
+
+    def walk(x: Any) -> None:
+        if isinstance(x, str):
+            out.append(x)
+        elif isinstance(x, dict):
+            for v in x.values():
+                walk(v)
+        elif isinstance(x, (list, tuple)):
+            for v in x:
+                walk(v)
+
+    walk(o)
+    return out
+
+
+def plain_names(text: str, unit_names: dict[str, str], ind_labels: dict[str, str]) -> str:
+    """Technical ids out of the text: pcodes become names, indicator ids become labels."""
+    t = re.sub(r"\s*\((?:BF\d{2,8}|R13_BF\d{2})\)", "", text)
+    t = re.sub(r"\b(BF\d{2,8}|R13_BF\d{2})\b", lambda m: unit_names.get(m.group(1), m.group(1)), t)
+    for ind in sorted(ind_labels, key=len, reverse=True):
+        if "_" in ind and ind in t:
+            lab = ind_labels[ind]
+            t = re.sub(rf"\b{re.escape(ind)}\b", lab[:1].lower() + lab[1:], t)
+    return t
+
+
 # --------------------------------------------------------------------------- typography
 
+def _half_up(raw: str) -> str:
+    from decimal import ROUND_HALF_UP, Decimal
+
+    v = Decimal(raw.replace(",", "."))
+    return f"{v.quantize(Decimal('0.1'), rounding=ROUND_HALF_UP)}".replace(".", ",")
+
+
+def _school_year(m: re.Match) -> str:
+    a, b = m.group(1), m.group(2) or m.group(3)
+    return f"{a}/{b}" if int(b) == (int(a) + 1) % 100 else m.group(0)
+
+
 def typo_fr(text: str) -> str:
-    t = text.replace("\u2014", ",").replace("\u2015", ",").replace("\u2013", "-")
+    t = strip_tags(text)
+    # One decimal for a rate, half up like the interface: 27,25 % -> 27,3 %.
+    t = re.sub(r"(?<![\d,.])(\d+,\d{2,})(?=[ \u00a0\u202f]?%)", lambda m: _half_up(m.group(1)), t)
+    # School years: 2018-2019, 2018/2019 or 2018-19 -> 2018/19.
+    t = re.sub(r"\b((?:19|20)\d{2})\s*[-/\u2013]\s*(?:(?:19|20)(\d{2})|(\d{2}))\b", _school_year, t)
+    t = _CONFIDENCE.sub(lambda m: f"{m.group(1)} de pr\u00e9vision \u00e0 80\u00a0%", t)
+    t = t.replace("\u2014", ",").replace("\u2015", ",").replace("\u2013", "-")
     t = re.sub(r"[\u2010-\u2012\u2212]", "-", t)  # hyphen variants (Karo-Peli), minus sign
     t = re.sub(r"[\u200b-\u200f\u2060\ufeff]", "", t)
     t = re.sub(r"[ \t]+,", ",", t)

@@ -18,11 +18,13 @@ from typing import Any, AsyncIterator
 from pydantic import BaseModel, ValidationError
 
 from api.agent import schemas as S
-from api.agent.guard import allowed_numbers, citations, typo_fr, unverified
+from api.agent.guard import (
+    allowed_numbers, citations, plain_names, strip_quotes, tool_strings, typo_fr, unverified, wrong_counts,
+)
 from api.agent.llm import LLMChain, ProviderError
 from api.agent.prompts import RETRY, system_prompt
 from api.agent.ratelimit import budget_left, seconds_to_tomorrow, spend
-from api.agent.tools_data import DATA_TOOLS, ToolError, clean, indicators
+from api.agent.tools_data import DATA_TOOLS, ToolError, clean, indicators, units
 from api.agent.tools_ui import UI_TOOLS
 
 log = logging.getLogger("api.agent.loop")
@@ -152,8 +154,14 @@ class Turn:
     """What the tools of the turn produced: numbers, sources, flagged values, document hits."""
 
     def __init__(self, req: S.ChatRequest):
-        self.allowed = allowed_numbers([m.content for m in req.messages if m.role == "user"],
-                                       req.context.model_dump())
+        # Numbers written by the user (or carried by a shared link, sel_label) prove nothing:
+        # only the years of the question and the size of the current selection are allowed.
+        years = [float(y) for m in req.messages if m.role == "user"
+                 for y in re.findall(r"\b(?:19|20)\d{2}\b", m.content)]
+        ctx = req.context
+        self.allowed = allowed_numbers(years, ctx.year, len(ctx.sel or []))
+        self.texts: list[str] = []  # strings of the tool outputs (quotations check)
+        self.screen: tuple[int, int, str] | None = None  # kept, not evaluable, reading of the filter
         self.sources: list[str] = []
         self.docs: dict[str, S.Citation] = {}
         self.flagged = False
@@ -171,6 +179,10 @@ class Turn:
             self.listed = ([u["pcode"] for u in run.full["unites"]], "Classement de l'assistant")
         if not run.ok:
             return
+        if run.name == "screen_units" and "n_retenues" in run.full:
+            self.screen = (run.full["n_retenues"], run.full.get("n_non_evaluables", 0),
+                           run.full.get("lecture", ""))
+        self.texts += tool_strings(run.full)
         self.allowed |= allowed_numbers(run.full)
         self.sources += [s for s in run.sources if s not in self.sources]
         if '"signalee": true' in json.dumps(run.full, ensure_ascii=False):
@@ -185,6 +197,34 @@ class Turn:
         labels = {k: clean(v["label"]) or k for k, v in indicators().items()} if any(
             s.startswith("fct_indicator:") for s in self.sources) else {}
         return S.EvCitations(citations=citations(self.sources, self.docs, labels, self.flagged))
+
+
+def check(text: str, turn: Turn) -> list[str]:
+    """Numbers no tool explains, and filter counts that are not the filter's result."""
+    bad = unverified(text, turn.allowed)
+    if turn.screen:
+        bad += [c for c in wrong_counts(text, turn.screen[0], turn.screen[1]) if c not in bad]
+    return bad
+
+
+def polish(text: str, turn: Turn) -> str:
+    """Last pass on the model's text: quotations no tool gave, technical ids, wrong filter counts."""
+    text, _ = strip_quotes(text, turn.texts)
+    try:
+        names = {p: clean(u["name"]) or p for p, u in units().items()}
+        labels = {k: clean(v["label"]) or k for k, v in indicators().items()}
+        text = plain_names(text, names, labels)
+    except Exception:  # noqa: BLE001 - names are a nicety, never a failure
+        log.exception("noms des unités indisponibles")
+    if turn.screen and wrong_counts(text, turn.screen[0], turn.screen[1]):
+        from api.agent.guard import _SENTENCE
+
+        keep = [s for s in _SENTENCE.findall(text) if not wrong_counts(s, turn.screen[0], turn.screen[1])]
+        text = (turn.screen[2] + ". " + "".join(keep)).strip()
+    if not text.strip():
+        text = ("Je m'en tiens aux données de l'atlas et à sa méthode. Posez une question sur une "
+                "province, une région ou un indicateur.")
+    return text
 
 
 async def final_events(text: str, turn: Turn, bad: list[str]) -> AsyncIterator[BaseModel]:
@@ -244,16 +284,20 @@ async def run_llm(req: S.ChatRequest, chain: LLMChain) -> AsyncIterator[BaseMode
         yield S.EvCheck(status="ok")
         yield S.EvDone(reason="tool_limit")
         return
-    bad = unverified(text, turn.allowed)
+    text = polish(text, turn)
+    bad = check(text, turn)
     if bad:
         yield S.EvCheck(status="retry", unverified=bad)
         messages += [{"role": "assistant", "content": text},
                      {"role": "user", "content": RETRY.format(nums=", ".join(bad))}]
-        reply = await chain.complete(messages, None, MAX_TOKENS)
-        spend(reply.tokens)
-        if reply.content.strip():
-            text = reply.content.strip()
-        bad = unverified(text, turn.allowed)
+        try:
+            reply = await chain.complete(messages, None, MAX_TOKENS)
+            spend(reply.tokens)
+            if reply.content.strip():
+                text = polish(reply.content.strip(), turn)
+        except ProviderError:  # keep the first text, marked unverified
+            log.warning("nouvel essai impossible, réponse gardée avec ses nombres non vérifiés")
+        bad = check(text, turn)
     if not turn.ui and turn.listed:  # the units of the answer are shown on the map, always
         pcodes, label = turn.listed
         run = run_tool("ui_highlight", {"pcodes": pcodes[: S.LIMITS["sel"]], "label": label}, "auto_highlight")
@@ -280,15 +324,22 @@ async def run_chat(req: S.ChatRequest, chain: LLMChain) -> AsyncIterator[BaseMod
         yield _error(code, None if code == "no_key" else seconds_to_tomorrow())
         yield S.EvDone(reason="end")
         return
-    started = False
+    started = False  # meta sent
+    texted = False  # a delta sent
     try:
         async for ev in run_llm(req, chain):
             started = True
+            if ev.event == "delta":
+                texted = True
             yield ev
     except ProviderError as exc:
         code = exc.code if exc.code in ("quota", "timeout", "provider") else "provider"
-        if not started:  # nothing sent yet: the guided mode answers
+        if not texted:  # no text yet (even after tool calls): the guided mode answers
+            if started:
+                yield S.EvDelta(text="Le service de langage ne répond plus\u00a0: réponse en mode guidé. ")
             async for ev in guided.answer(req):
+                if started and ev.event == "meta":  # one meta per answer
+                    continue
                 yield ev
             yield _error(code, exc.retry_after)
             yield S.EvDone(reason="end")

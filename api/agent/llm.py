@@ -81,6 +81,17 @@ class Provider:
         return bool(self.key)
 
 
+def _production() -> bool:
+    return bool(os.environ.get("RENDER")) or setting("ENV").lower() in ("production", "prod")
+
+
+def _local(url: str) -> bool:
+    from urllib.parse import urlparse
+
+    host = (urlparse(url).hostname or "").lower()
+    return host in ("localhost", "127.0.0.1", "::1") or host.endswith(".localhost")
+
+
 def provider_order() -> list[str]:
     raw = setting("AGENT_PROVIDERS", "groq")
     names = [n.strip().lower() for n in raw.split(",") if n.strip()]
@@ -90,6 +101,12 @@ def provider_order() -> list[str]:
             continue
         if n == "gemini" and setting("AGENT_GEMINI") != "1":
             continue
+        if n == "free":
+            # A relay to free third-party services: local tests only, never in production.
+            base = setting(DEFAULTS["free"]["base_var"], DEFAULTS["free"]["base"])
+            if _production() or not _local(base):
+                log.warning("fournisseur free ignoré : usage local seulement")
+                continue
         out.append(n)
     return out
 
@@ -243,6 +260,11 @@ class OpenAICompat:
 
 # Providers set aside after a 429 with Retry-After: name -> monotonic time when usable again.
 _cooldown: dict[str, float] = {}
+
+
+def cooling(name: str) -> bool:
+    """The provider is kept aside after a 429 or a 5xx (Retry-After not over)."""
+    return _cooldown.get(name, 0) > time.monotonic()
 
 
 class LLMChain:

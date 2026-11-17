@@ -132,8 +132,21 @@ async def _frames(req: S.ChatRequest, chain: LLMChain) -> AsyncIterator[str]:
 
 @router.post("/chat")
 async def chat(req: S.ChatRequest, request: Request, chain: LLMChain = Depends(get_chain)) -> StreamingResponse:
-    wait = take(client_ip(request))
+    ip = client_ip(request)
+    wait = take(ip)
     if wait is not None:
+        # The guided mode costs nothing: it answers, within a wider bucket of its own.
+        if take("guide:" + ip, burst_factor=4) is None:
+            async def guided_only() -> AsyncIterator[str]:
+                from api.agent import guided
+
+                async for ev in guided.answer(req):
+                    yield S.sse(ev)
+                yield S.sse(S.EvError(code="quota", message=S.ERROR_MESSAGES_FR["quota"], retry_after=wait))
+                yield S.sse(S.EvDone(reason="end"))
+
+            return StreamingResponse(guided_only(), media_type="text/event-stream", headers=SSE_HEADERS)
+
         async def refused() -> AsyncIterator[str]:
             yield S.sse(S.EvMeta(session_id=req.session_id, mode="guide", lang=req.lang))
             yield S.sse(S.EvError(code="quota", message=S.ERROR_MESSAGES_FR["quota"], retry_after=wait))
@@ -151,7 +164,10 @@ def status() -> S.AgentStatus:
         p = make_provider(name)
         provs.append(S.ProviderStatus(name=name, configured=name in order and p.configured,
                                       model=p.model if name in order and p.configured else None))
-    llm = any(p.configured for p in provs) and budget_left()
+    # A provider kept aside after a 429 does not count until its pause is over.
+    from api.agent.llm import cooling
+
+    llm = any(p.configured and not cooling(p.name) for p in provs) and budget_left()
     return S.AgentStatus(mode="llm" if llm else "guide", providers=provs, translate=service_up())
 
 

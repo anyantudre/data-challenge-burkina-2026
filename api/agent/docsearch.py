@@ -8,6 +8,7 @@ same whitelist. No reranker.
 from __future__ import annotations
 
 import json
+import logging
 import math
 import os
 import re
@@ -76,7 +77,8 @@ class Index:
 
 
 def corpus_path() -> Path:
-    return Path(os.environ.get("ASSISTANT_CORPUS", ROOT / "data" / "gold" / "assistant" / "corpus.jsonl"))
+    v = os.environ.get("ASSISTANT_CORPUS") or os.environ.get("CORPUS_PATH")
+    return Path(v) if v else ROOT / "data" / "gold" / "assistant" / "corpus.jsonl"
 
 
 @lru_cache(maxsize=1)
@@ -84,10 +86,13 @@ def index() -> Index:
     p = corpus_path()
     if p.is_file():
         docs = [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines() if line.strip()]
-    else:
+        return Index(docs)
+    try:  # local runs: build it from the sources (the served image has no pipeline package)
         from pipeline.assistant.construire_corpus import build
-
-        docs, _ = build()
+    except ImportError:
+        logging.getLogger("api.agent.docsearch").warning("corpus absent (%s) : recherche vide", p)
+        return Index([])
+    docs, _ = build()
     return Index(docs)
 
 

@@ -47,14 +47,14 @@ def sha256(path: Path) -> str:
 
 def _checks():
     """Marker test and forbidden names; the names never leave the environment."""
-    from pipeline.common.clean import contains_marker
+    from pipeline.common.empreintes import contains_marker
+    from pipeline.export_depots import forbidden_words
 
-    try:
-        from pipeline.export_depots import forbidden_words
-
-        words = tuple(w.casefold() for w in forbidden_words())
-    except Exception:  # noqa: BLE001 (optional: without the variable only markers are checked)
-        words = ()
+    words = tuple(w.casefold() for w in forbidden_words())
+    if not words and os.environ.get("ANONYMAT_SANS_NOMS") != "1":
+        # No silent pass: without the names the check would find nothing and say nothing.
+        raise SystemExit("DEPOT_MOTS_INTERDITS absente (.env ou environnement) : contrôle des noms "
+                         "impossible. Ajoutez-la, ou ANONYMAT_SANS_NOMS=1 pour ne contrôler que les marqueurs.")
     return contains_marker, words
 
 
@@ -128,11 +128,11 @@ def build(warehouse: Path, gold: Path, out: Path, corpus: Path | None) -> dict:
             shutil.copy2(gold / name, out / "model" / name)
         else:
             print(f"attention : {name} absent (make model, make residus)", file=sys.stderr)
-    if corpus and corpus.is_file():
-        (out / "assistant").mkdir()
-        shutil.copy2(corpus, out / "assistant" / "corpus.jsonl")
-    else:
-        print("attention : corpus de l'assistant absent (make corpus)", file=sys.stderr)
+    if not (corpus and corpus.is_file()):
+        shutil.rmtree(out)
+        raise SystemExit("corpus de l'assistant absent : lancez make corpus avant l'export")
+    (out / "assistant").mkdir()
+    shutil.copy2(corpus, out / "assistant" / "corpus.jsonl")
 
     hits = scan(out)
     if hits:
