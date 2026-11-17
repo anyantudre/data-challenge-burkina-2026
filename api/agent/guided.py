@@ -240,7 +240,9 @@ def intent_top(run: Runner, q: str, found: list[dict]) -> str:
         run("ui_set_view", {"ind": ind, "level": level, "year": out["annee"]})
         when = f" en {school_year(out['annee'])}" + (" (prévision)" if out["type"] == "forecast" else "")
         run("ui_highlight", {"pcodes": [i["pcode"] for i in items], "label": f"Top {len(items)}{_in(parent)}{when}"[:120]})
-        run("make_chart", {"kind": "bar", "ind": ind, "pcodes": [i["pcode"] for i in items][:20]})
+        # Bars of the year quoted (the forecast would be the latest point otherwise).
+        run("make_chart", {"kind": "bar", "ind": ind, "pcodes": [i["pcode"] for i in items][:20],
+                           "year_to": out["annee"]})
     unit = out["indicateur"]["unite"]
     kind = "prévision" if out["type"] == "forecast" else "valeur observée"
     lst = ", ".join(f"{i['nom']} ({fmt(i['valeur'], unit)}{', signalée' if i.get('signalee') else ''})" for i in items)

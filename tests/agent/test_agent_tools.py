@@ -132,7 +132,7 @@ def test_forecast_carries_model_quality():
     p = out["previsions"][0]
     assert (p["valeur"], p["bas"], p["haut"], p["rang"], p["classe_risque"]) == (24.6, 12.1, 40.2, 1, "très élevé")
     q = out["qualite_modele"]
-    assert q["mae_test"] == 3.21 and q["spearman_test"] == 0.612 and q["top10_retrouvees"] == "7/10"
+    assert q["mae_test"] == 3.2 and q["spearman_test"] == 0.612 and q["top10_retrouvees"] == "7/10"
 
 
 def test_texts_are_one_short_line_without_control_characters():

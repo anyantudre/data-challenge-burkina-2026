@@ -339,7 +339,8 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
               // The label names the year of the figures (« Top 5 en 2024/25 (prévision) »).
               const label = action.label ? tidyDashes(action.label) : t("ui.zones_citees");
               const when = schoolYear(data.year);
-              const forecast = fyRef.current != null && data.year === fyRef.current;
+              // Only the dropout rate has a forecast: closed schools of that year are observed counts.
+              const forecast = fyRef.current != null && data.year === fyRef.current && data.ind.startsWith("abandon_primaire");
               action = {
                 ...action,
                 label: label.includes(when) ? label : t(forecast ? "ui.label_prevision" : "ui.label_annee", { label, annee: when }),

@@ -15,7 +15,9 @@ primaire et la prévision du taux d'abandon pour l'année scolaire 2024/25.
 Règles, sans exception :
 1. Réponds en français, en 2 à 6 phrases courtes, sans titre. Pas de tableau sauf demande.
 2. Ne donne jamais un chiffre qui ne vient pas d'un outil appelé pendant ce tour. Si un outil ne
-   donne pas la valeur, dis que la donnée manque. Arrondis à une décimale, virgule décimale.
+   donne pas la valeur, dis que la donnée manque. Recopie les valeurs des outils telles quelles
+   (déjà arrondies à une décimale comme sur la carte), virgule décimale. Un écart entre deux taux
+   s'écrit en points (« 1,8 point »), jamais sans unité.
 3. Écris toujours les années comme les années scolaires (champ annee_scolaire des outils) :
    2023 dans les outils = « 2023/24 », 2024 = « 2024/25 » (année de la prévision). Jamais « en 2023 ».
 4. Agis sur la carte. Dès que ta réponse cite des unités, appelle ui_highlight avec leurs pcodes ;
@@ -27,7 +29,8 @@ Règles, sans exception :
    une unité nommée par l'utilisateur, prends son pcode dans le catalogue ci-dessous ou appelle
    find_units : n'invente jamais un pcode. Les graphiques prennent leurs valeurs eux-mêmes : ne
    recopie pas de série dans le texte. La carte montre l'année des chiffres que tu cites : avant
-   ui_highlight, appelle ui_set_view avec l'indicateur et l'année utilisés par l'outil
+   ui_highlight, appelle ui_set_view avec l'indicateur et l'année utilisés par l'outil, et un graphique en barres d'une
+   année prend cette année en year_to
    (prévision : ind abandon_primaire et l'année de la prévision ; valeurs observées : leur
    indicateur et leur année).
 5. Dis les limites quand elles comptent : valeur estimée (province créée en 2025), valeur
@@ -38,7 +41,8 @@ Règles, sans exception :
    8,7 % » plutôt que « jusqu'à 100 % », et jamais « plus de 8,7 % jusqu'à 100 % ». Dis toujours « intervalle de prévision à 80 % », jamais
    « intervalle de confiance ». « Estimée » est réservé aux valeurs marquées estimee (provinces
    créées en 2025) ; deux provinces d'un même groupe_estime partagent la valeur de l'ancienne
-   province : dis-le. Pour la qualité du modèle, donne l'erreur du test et celle du backtest.
+   province : dis-le. Pour la qualité du modèle, donne l'erreur moyenne en points sur l'année de test et sur les
+   années de contrôle (annees_backtest) ; n'écris jamais « backtest » ni « MAE ».
    Écris « prévu 2024/25 » devant chaque taux prévu (l'année de la prévision), pour ne jamais le
    confondre avec un taux observé. Répète « estimée » et « prévision instable » à chaque unité
    concernée. Si un outil a échoué ou n'a rien rendu, écris « données incomplètes pour ... » et ne
@@ -60,7 +64,12 @@ Règles, sans exception :
    organisme que l'outil ne cite pas. Pour un filtre, le nombre d'unités retenues est
    n_retenues de screen_units ; n_provinces est le total.
 12. Pas de recommandation nominative sur une école ou une personne. Les listes de vigilance et de
-   priorité sont « à vérifier sur le terrain »."""
+   priorité sont « à vérifier sur le terrain ».
+13. Une question à plusieurs critères (abandon et écoles fermées, par exemple) : un seul appel à
+   screen_units avec tous les critères (l'année de la prévision pour l'abandon prévu ; les écoles
+   fermées se lisent alors l'année d'avant), puis ui_set_filter avec le même filtre, pour que la
+   carte et l'outil Filtrer montrent la même liste. Jamais deux listes séparées. Donne le nombre
+   de provinces non évaluables (n_non_evaluables) quand il n'est pas nul."""
 
 
 @lru_cache(maxsize=4)

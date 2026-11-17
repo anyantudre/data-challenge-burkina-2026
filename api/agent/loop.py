@@ -405,5 +405,12 @@ async def run_chat(req: S.ChatRequest, chain: LLMChain) -> AsyncIterator[BaseMod
             yield _error(code, exc.retry_after)
             yield S.EvDone(reason="end")
         else:
+            # Cut in the middle of a sentence: say so, then give the facts of the guided mode
+            # (from the warehouse), so the reader never leaves with a half figure only.
+            yield S.EvDelta(text=" [réponse interrompue]" + chr(10) + chr(10))
+            async for ev in guided.answer(req):
+                if ev.event == "meta":
+                    continue
+                yield ev
             yield _error(code, exc.retry_after)
-            yield S.EvDone(reason="error")
+            yield S.EvDone(reason="end")

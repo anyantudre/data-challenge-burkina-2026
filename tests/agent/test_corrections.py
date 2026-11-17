@@ -70,7 +70,7 @@ def test_rank_keeps_ties_and_forecast_says_unstable_and_both_errors():
     assert by["BF9101"]["instable"] is False and by["BF9101"]["annees_signalees"] == [2021]
     assert "intervalle de prévision" in fc["intervalle"]
     q = fc["qualite_modele"]
-    assert q["mae_test"] == 3.21 and q["mae_backtest"] == 9.5
+    assert q["mae_test"] == 3.2 and q["mae_backtest"] == 9.5
 
 
 def test_keep_ties_helper():

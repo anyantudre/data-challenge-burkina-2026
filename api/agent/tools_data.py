@@ -64,7 +64,9 @@ def school_year(y: int | None) -> str | None:
 
 
 def r2(x: float | None) -> float | None:
-    return None if x is None else round(float(x), 2)
+    """Value as the interface shows it: one decimal, half up (api.main._round1), so that the
+    assistant quotes 12,3 % where the map shows 12,3 % (12.25 would read 12,2 otherwise)."""
+    return None if x is None else M()._round1(float(x))
 
 
 def src_ind(ind: str) -> str:

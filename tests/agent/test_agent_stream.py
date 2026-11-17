@@ -202,7 +202,10 @@ def test_provider_failure_after_text_ends_with_error(client):
         _, evs = chat(client, "Nabri")
     finally:
         L.run_llm = orig
-    assert [e["event"] for e in evs][-2:] == ["error", "done"] and evs[-1]["reason"] == "error"
+    assert [e["event"] for e in evs][-2:] == ["error", "done"] and evs[-1]["reason"] == "end"
+    text = "".join(e["text"] for e in evs if e["event"] == "delta")
+    assert text.startswith("Début.") and "[réponse interrompue]" in text and "Nabri" in text  # guided facts follow
+    assert sum(e["event"] == "meta" for e in evs) == 1
     assert loop is L
 
 

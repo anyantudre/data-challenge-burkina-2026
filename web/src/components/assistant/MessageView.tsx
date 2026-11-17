@@ -144,7 +144,8 @@ export function AnswerView({
   const unverified = turn.check?.status === "unverified" ? turn.check.unverified : [];
   const changed = turn.ui.filter((c) => c.changed);
   const working = streaming && !turn.text && !turn.error;
-  const failed = streaming ? 0 : turn.tools.filter((x) => x.status === "error").length;
+  const failedSteps = streaming ? [] : turn.tools.filter((x) => x.status === "error");
+  const failed = failedSteps.length;
   const citations = publicCitations(turn.citations, t("sources.donnees"));
   const thin = !streaming && (!turn.error || turn.error.code === "no_key") && turn.done !== null && isThinAnswer(turn.text);
   const err = turn.error;
@@ -239,7 +240,17 @@ export function AnswerView({
 
       {unverified.length > 0 && <p className={s.checkNote}>{t("check.non_verifie")}</p>}
 
-      {failed > 0 && <p className={s.note}>{t("trace.incomplet", { count: failed })}</p>}
+      {failed > 0 && (
+        // Says which data could not be read, and offers to ask again (kept in every case).
+        <p className={s.note}>
+          {t("trace.incomplet", { count: failed, etapes: [...new Set(failedSteps.map((x) => x.label))].join(", ") })}{" "}
+          {!err && (
+            <button type="button" className={s.linkBtn} onClick={onRetry}>
+              {t("reessayer")}
+            </button>
+          )}
+        </p>
+      )}
 
       {citations.length > 0 && (
         <div className={s.cites}>
@@ -260,7 +271,18 @@ export function AnswerView({
 
       {!streaming && <ToolTrace tools={turn.tools} />}
 
-      {err && (
+      {/* A backup answer was served: the service problem is a discreet line, not an alert box. */}
+      {err && turn.text && (
+        <p className={s.note}>
+          {errorText}{" "}
+          {err.code !== "no_key" && err.code !== "invalid" && !streaming && (
+            <button type="button" className={s.linkBtn} onClick={onRetry}>
+              {t("reessayer")}
+            </button>
+          )}
+        </p>
+      )}
+      {err && !turn.text && (
         <div className={s.error} role="alert">
           <p>{errorText}</p>
           {err.code !== "no_key" && err.code !== "invalid" && !streaming && (
@@ -274,10 +296,11 @@ export function AnswerView({
       {turn.done === "tool_limit" && <p className={s.note}>{t("fin.tool_limit")}</p>}
       {turn.done === null && !streaming && <p className={s.note}>{t("fin.arretee")}</p>}
 
-      {turn.text && !streaming && !canTranslate && !guided && translation.status === "idle" && (
+      {/* No translation service: no button that would only say "unavailable" (guided answers too). */}
+      {turn.text && !streaming && !canTranslate && translation.status === "idle" && (
         <p className={s.note}>{t("traduction.non_disponible_libre")}</p>
       )}
-      {turn.text && !streaming && (canTranslate || guided || translation.status !== "idle") && (
+      {turn.text && !streaming && (canTranslate || translation.status !== "idle") && (
         <div className={s.translate}>
           {translation.status === "idle" && (
             <button type="button" className={s.ghostBtn} onClick={onTranslate}>
