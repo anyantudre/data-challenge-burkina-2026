@@ -168,6 +168,7 @@ export default function AtlasDashboard() {
                     ind: c.indicator?.id ?? null,
                     level: c.level,
                     year: c.year,
+                    forecast: c.isForecastView,
                     unit: c.unit,
                     unitName: c.unitName,
                     unitLevel: c.unitName ? c.level : null,

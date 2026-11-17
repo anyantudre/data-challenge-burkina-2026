@@ -210,13 +210,18 @@
 
 /* ---------- messages ---------- */
 .msgUser {
+  /* Night blue of the logo in light, the ink in dark (as the main buttons). */
+  --ink-fill: color-mix(in srgb, var(--obs-4) 46%, var(--ink));
   align-self: flex-end;
   max-width: 88%;
   padding: 10px 14px;
   border-radius: var(--r-3) var(--r-3) 4px var(--r-3);
-  background: var(--ink);
+  background: var(--ink-fill);
   color: var(--on-ink);
   animation: rise var(--d-3) var(--ease-out);
+}
+:global(:root[data-theme="dark"]) .msgUser {
+  --ink-fill: var(--ink);
 }
 .userText {
   margin: 0;
@@ -1042,6 +1047,30 @@
 
 /* Phones and zoomed screens: the panel is a sheet whose bottom can sit below the screen, so the
    line « L'assistant peut se tromper » moves under the title, where the sheet always shows it. */
+/* What the assistant sees of the map: zone and year, as quiet pills under the status. */
+.scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.scope li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-pill);
+  font-size: 12.5px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.scope li[data-forecast] svg {
+  color: var(--fc-4);
+}
 .mentionTop {
   display: none;
   margin: 4px 0 0;
