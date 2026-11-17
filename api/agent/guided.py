@@ -14,7 +14,7 @@ from typing import Any, AsyncIterator
 from pydantic import BaseModel
 
 from api.agent import schemas as S
-from api.agent.tools_data import LEVEL_FR, M, fold, units
+from api.agent.tools_data import CLOSED_PREFIX, COUNT_UNITS, LEVEL_FR, M, fold, units
 
 NB = "\u00a0"
 
@@ -59,9 +59,13 @@ def lower_ascii(text: str) -> str:
 
 
 def fmt(v: float | None, unit: str | None = "%", d: int = 1) -> str:
+    """French number: one decimal for a rate, none for a count (384 écoles, never 384,0)."""
     if v is None:
         return "n.d."
     from decimal import ROUND_HALF_UP, Decimal
+
+    if (unit or "").strip().lower() in COUNT_UNITS:
+        d = 0
 
     # Half up, like the interface (Intl): 27,25 -> 27,3.
     q = Decimal(str(v)).quantize(Decimal(1).scaleb(-d), rounding=ROUND_HALF_UP)
@@ -120,11 +124,55 @@ def detect_units(q: str, all_units: dict[str, dict], original: str | None = None
     return [u for _, u in out]
 
 
-def detect_ind(q: str) -> str:
+DROPOUT_RE = re.compile(r"abandon|decroch")
+
+
+def _gender(ind: str, q: str) -> str:
+    """The girls' or boys' indicator when the question names that group and it exists."""
+    suffix = "_filles" if re.search(r"\bfilles?\b", q) else "_garcons" if re.search(r"\bgarcons?\b", q) else ""
+    if not suffix:
+        return ind
+    try:
+        from api.agent.tools_data import indicators
+
+        return ind + suffix if ind + suffix in indicators() else ind
+    except Exception:  # noqa: BLE001 - the plain indicator is always a valid answer
+        return ind
+
+
+def detect_inds(q: str) -> list[str]:
+    """Indicators named in the question, the dropout rate first when it is named, then in the
+    order of the question. The girls' or boys' indicator when the group is named."""
+    hits: list[tuple[int, str]] = []
+    if DROPOUT_RE.search(q):
+        hits.append((-1, "abandon_primaire"))
     for pat, ind in IND_WORDS:
-        if re.search(pat, q):
-            return ind
-    return "abandon_primaire"
+        if (m := re.search(pat, q)) and ind not in [h[1] for h in hits]:
+            hits.append((m.start(), ind))
+    hits.sort()
+    out = [_gender(ind, q) for _, ind in hits] or [_gender("abandon_primaire", q)]
+    return list(dict.fromkeys(out))
+
+
+def detect_ind(q: str) -> str:
+    return detect_inds(q)[0]
+
+
+def ind_label(ind: str) -> str:
+    """Label of an indicator, lower case first letter, for a sentence (never the id)."""
+    try:
+        from api.agent.tools_data import clean, indicators
+
+        lab = clean((indicators().get(ind) or {}).get("label")) or ind
+    except Exception:  # noqa: BLE001
+        lab = ind
+    return lab[:1].lower() + lab[1:]
+
+
+def latest_observed(ind: str, level: str) -> int | None:
+    rows = M()._query("select max(year) as y from fct_indicator where indicator_id = ? and level = ? "
+                      "and kind = 'observed' and value is not null", [ind, level])
+    return rows[0]["y"] if rows else None
 
 
 def wants_forecast(q: str) -> bool:
@@ -200,7 +248,7 @@ def intent_screen(run: Runner, q: str, found: list[dict], preset: str | None, te
         c = filtre["criteres"][0]
         sign = "au moins" if c["op"] == ">=" else "au plus"
         when = f"prévision {school_year(c['annee'])}" if c["annee"] else "dernière année observée"
-        what = f"avec {sign} {fmt(c['seuil'])} ({c['indicateur']}, {when})"
+        what = f"avec {sign} {fmt(c['seuil'])} ({ind_label(c['indicateur'])}, {when})"
     head = f"{len(kept)} province(s){_in(parent)} sur {out['n_provinces']} {what}"
     if kept:
         def one(k: dict) -> str:
@@ -218,9 +266,44 @@ def intent_screen(run: Runner, q: str, found: list[dict], preset: str | None, te
     return head + " Les provinces sont surlignées sur la carte."
 
 
+def _when(ind: str, year: int, kind: str | None) -> str:
+    """« prévision 2024/25 », « valeur observée 2023/24 », or for closed schools (year A counts the
+    closures of A-1) « fermetures pendant 2023/24, relevé 2024/25 » (the map shows 2024/25)."""
+    if ind.startswith(CLOSED_PREFIX):
+        return f"fermetures pendant {school_year(year - 1)}, relevé {school_year(year)}"
+    return ("prévision " if kind == "forecast" else "valeur observée ") + school_year(year)
+
+
+def _also(run: Runner, others: list[str], level: str, parent: dict | None) -> str:
+    """One sentence on the other criteria of the question, never ignored in silence: the guided
+    mode ranks on one indicator, the crossing is the filter of the Decide tab."""
+    from api.agent.tools_data import children, level_total
+
+    total = level_total(level, parent["pcode"] if parent else None)
+    keep = children(parent, level, units()) if parent else None
+    bits = []
+    for ind in others[:2]:
+        bit = re.sub(r"\s*\((province|commune|région)\)$", "", ind_label(ind))
+        y = latest_observed(ind, level)
+        if y is not None:
+            rows = M()._query("select pcode from fct_indicator where indicator_id = ? and level = ? and year = ? "
+                              "and value is not null", [ind, level, y])
+            n = len([r for r in rows if keep is None or r["pcode"] in keep])
+            run.turn.allowed |= {float(n), float(total)}
+            if n < total:
+                bit += (f" (données disponibles pour {n} {LEVEL_FR[level]}{'s' if n > 1 else ''} sur {total} "
+                        f"seulement, {_when(ind, y, 'observed')})")
+        bits.append(bit)
+    one = len(bits) == 1
+    head = "Autre critère de la question" if one else "Autres critères de la question"
+    return (f" {head}{NB}: {' ; '.join(bits).replace(' ;', NB + ';')}, non croisé{'' if one else 's'} ici. "
+            "Le croisement des critères se fait dans Décider > Filtrer les provinces.")
+
+
 def intent_top(run: Runner, q: str, found: list[dict]) -> str:
     parent = _parent(found)
-    ind = detect_ind(q)
+    inds = detect_inds(q)
+    ind, others = inds[0], inds[1:]
     level = "region" if re.search(r"\bregions\b", q) and "province" not in q else "province"
     # « 2024/25 » folds to « 2024 25 »: a school year is not the length of the list.
     nums = [int(x) for x in re.findall(r"\b(\d{1,2})\b", re.sub(r"\b20\d{2}( \d{2})?\b", " ", q)) if 1 <= int(x) <= 60]
@@ -229,26 +312,45 @@ def intent_top(run: Runner, q: str, found: list[dict]) -> str:
     args: dict[str, Any] = {"ind": ind, "level": level, "order": order, "n": n}
     if parent:
         args["parent"] = parent["pcode"]
-    if not wants_forecast(q) and ind == "abandon_primaire" and re.search(r"\b20(1\d|2[0-3])\b", q):
+    if not wants_forecast(q) and ind.startswith("abandon_primaire") and re.search(r"\b20(1\d|2[0-3])\b", q):
         args["year"] = int(re.search(r"\b(20(1\d|2[0-3]))\b", q).group(1))
+    elif others and not wants_forecast(q):
+        # Several criteria and no forecast asked: the latest observed year of the main one.
+        y = latest_observed(ind, level)
+        if y is not None:
+            args["year"] = y
     out = run("rank_units", args)
     if out is None:
         return "Je n'ai pas pu établir ce classement. " + HELP
     items = out["unites"]
+    when = _when(ind, out["annee"], out["type"])
     if items:
         # The map shows the indicator and the year of the figures quoted, then the units.
         run("ui_set_view", {"ind": ind, "level": level, "year": out["annee"]})
-        when = f" en {school_year(out['annee'])}" + (" (prévision)" if out["type"] == "forecast" else "")
-        run("ui_highlight", {"pcodes": [i["pcode"] for i in items], "label": f"Top {len(items)}{_in(parent)}{when}"[:120]})
+        label = f" en {school_year(out['annee'])}" + (" (prévision)" if out["type"] == "forecast" else "")
+        if ind.startswith(CLOSED_PREFIX):
+            label = ", " + when
+        run("ui_highlight", {"pcodes": [i["pcode"] for i in items],
+                             "label": f"Top {len(items)}{_in(parent)}{label}"[:120]})
         # Bars of the year quoted (the forecast would be the latest point otherwise).
         run("make_chart", {"kind": "bar", "ind": ind, "pcodes": [i["pcode"] for i in items][:20],
                            "year_to": out["annee"]})
     unit = out["indicateur"]["unite"]
-    kind = "prévision" if out["type"] == "forecast" else "valeur observée"
     lst = ", ".join(f"{i['nom']} ({fmt(i['valeur'], unit)}{', signalée' if i.get('signalee') else ''})" for i in items)
     sens = "les plus élevées" if order == "desc" else "les plus faibles"
-    txt = (f"{out['indicateur']['libelle']}, {kind} {school_year(out['annee'])}, valeurs {sens}{_in(parent)}{NB}: "
-           f"{lst}. Médiane sur {out['stats']['n']} {LEVEL_FR[level]}s{NB}: {fmt(out['stats'].get('mediane'), unit)}.")
+    plural = LEVEL_FR[level] + "s"
+    n_ok, n_all = out.get("n_classees", out["stats"]["n"]), out.get("n_total") or 0
+    if n_all and n_ok < n_all:
+        # A partial coverage is said first: the list is not a ranking of every unit.
+        scope = f"de toutes les {plural}{_in(parent)}" if parent else "national"
+        txt = (f"{out['indicateur']['libelle']}, {when}{NB}: données disponibles pour {n_ok} "
+               f"{LEVEL_FR[level]}{'s' if n_ok > 1 else ''} sur {n_all} seulement, ce n'est pas un classement "
+               f"{scope}. Valeurs {sens} parmi elles{NB}: {lst}.")
+        if n_ok >= 3:
+            txt += f" Médiane sur ces {n_ok} {plural}{NB}: {fmt(out['stats'].get('mediane'), unit)}."
+    else:
+        txt = (f"{out['indicateur']['libelle']}, {when}, valeurs {sens}{_in(parent)}{NB}: "
+               f"{lst}. Médiane sur {out['stats']['n']} {plural}{NB}: {fmt(out['stats'].get('mediane'), unit)}.")
     if out["type"] == "forecast":
         unstable = [i["nom"] for i in items if i.get("instable")]
         if unstable:
@@ -258,27 +360,59 @@ def intent_top(run: Runner, q: str, found: list[dict]) -> str:
     groups = {tuple(i["groupe_estime"]["noms"]) for i in items if i.get("groupe_estime")}
     for g in groups:
         txt += f" {' et '.join(g)} partagent la valeur de leur ancienne province (valeurs estimées)."
+    if others:
+        txt += _also(run, others, level, parent)
     return txt
 
 
-def intent_compare(run: Runner, q: str, found: list[dict]) -> str:
+def _start_year(text: str) -> int | None:
+    """First year asked: « depuis 2016/17 », « de 2016 à 2023 », « entre 2017 et ... »."""
+    m = re.search(r"\b(?:depuis|de|entre|à partir de|a partir de)\s+(?:l'ann[ée]e\s+)?((?:19|20)\d{2})", text, re.I)
+    return int(m.group(1)) if m else None
+
+
+def intent_compare(run: Runner, q: str, found: list[dict], text: str = "") -> str:
     us = [u for u in found if u["level"] in ("province", "region", "region13", "commune")][:4]
     ind = detect_ind(q)
-    out = run("compare_units", {"pcodes": [u["pcode"] for u in us], "inds": [ind]})
+    pcodes = [u["pcode"] for u in us]
+    out = run("compare_units", {"pcodes": pcodes, "inds": [ind]})
     if out is None:
         return "Je n'ai pas pu comparer ces unités. " + HELP
-    run("ui_add_to_basket", {"pcodes": [u["pcode"] for u in us]})
-    run("ui_highlight", {"pcodes": [u["pcode"] for u in us], "label": "Comparaison"})
-    run("make_chart", {"kind": "line", "ind": ind, "pcodes": [u["pcode"] for u in us]})
+    # « depuis 2016/17 »: the first year asked too, when the series has it (no table).
+    first: dict[str, dict] = {}
+    y0 = _start_year(text)
+    if y0 is not None:
+        seen = [p["annee"] for v in out["comparaison"][0]["valeurs"] for p in v["points"] if p["type"] == "observed"]
+        if seen and y0 < min(seen):
+            old = run("compare_units", {"pcodes": pcodes, "inds": [ind], "year": y0})
+            for v in (old or {}).get("comparaison", [{}])[0].get("valeurs", []):
+                pt = next((p for p in v["points"] if p["valeur"] is not None and p["type"] == "observed"), None)
+                if pt:
+                    first[v["pcode"]] = pt
+    run("ui_add_to_basket", {"pcodes": pcodes})
+    if len({u["level"] for u in us}) == 1:  # the map shows the indicator compared (latest observed year)
+        run("ui_set_view", {"ind": ind, "level": us[0]["level"]})
+    run("ui_highlight", {"pcodes": pcodes, "label": "Comparaison"})
+    run("make_chart", {"kind": "line", "ind": ind, "pcodes": pcodes})
     line = out["comparaison"][0]
+
+    def one(p: dict, tag: str = "") -> str:
+        return (f"{fmt(p['valeur'], line['unite'])} en {school_year(p['annee'])}" + tag
+                + (" (prévision)" if p["type"] == "forecast" else "")
+                + (" (valeur signalée)" if p.get("signalee") else ""))
+
     parts = []
     for v in line["valeurs"]:
-        pts = v["points"]
-        bits = [f"{fmt(p['valeur'], line['unite'])} en {school_year(p['annee'])}"
-                + (" (prévision)" if p["type"] == "forecast" else "") + (" (signalée)" if p.get("signalee") else "")
-                for p in pts]
+        bits = [one(first[v["pcode"]])] if v["pcode"] in first else []
+        for p in v["points"]:
+            bits.append(one(p, " (dernière année observée)" if first and p["type"] == "observed" else ""))
         parts.append(f"{v['nom']}{NB}: " + (", ".join(bits) if bits else "n.d."))
-    return f"{line['libelle']}. " + " ; ".join(parts).replace(" ;", NB + ";") + ". Les unités sont ajoutées à la sélection."
+    txt = f"{line['libelle']}. " + " ; ".join(parts).replace(" ;", NB + ";") + "."
+    if first:
+        txt += " L'évolution année par année est sur le graphique."
+    elif y0 is not None and seen and y0 < min(seen):
+        txt += f" Pas de valeur pour {school_year(y0)} dans l'atlas pour ces unités."
+    return txt + " Les unités sont ajoutées à la sélection."
 
 
 def intent_profile(run: Runner, q: str, u: dict) -> str:
@@ -506,7 +640,7 @@ async def answer(req: S.ChatRequest) -> AsyncIterator[BaseModel]:
                                   and len([u for u in found if u["level"] == "province"]) == 0):
             reply = intent_top(run, q, found)
         elif len(found) >= 2:
-            reply = intent_compare(run, q, found)
+            reply = intent_compare(run, q, found, text)
         elif found and not METHOD_RE.search(q):
             reply = intent_profile(run, q, found[0])
         elif METHOD_RE.search(q) or re.search(r"\b(taux|indicateur)\b", q):

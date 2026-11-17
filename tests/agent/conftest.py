@@ -30,7 +30,8 @@ DROPOUT = {
     "BF9302": ([15.0, 16.0, 17.0, 18.0, 19.0], (21.7, 10.0, 38.0)),
 }
 COMPLETION = {"BF9101": [55.0, 60.0, 1.8, 58.0, 59.5], "BF9102": [70.0, 71.0, 72.0, 73.0, 74.0]}
-CLOSED = {"BF9101": [10, 40, 35], "BF9102": [0, 5, 3]}  # 2022 to 2024
+CLOSED = {"BF9101": [10, 40, 35], "BF9102": [0, 5, 3]}  # 2022 to 2024, 2 provinces of 6 only
+GIRLS = {"BF9101": 19.5, "BF9102": 12.25, "BF9201": 6.5, "BF9202": 9.75, "BF9301": 3.0, "BF9302": 20.5}  # 2023
 POP = {"BF9101": 50000, "BF9102": 40000, "BF9201": 30000, "BF9202": 20000, "BF9301": 10000, "BF9302": 5000}
 FAKE_KEY = "sk-test-NEPASFUIR-1234567890"
 
@@ -53,6 +54,7 @@ def build_warehouse(path) -> None:
     con.executemany("insert into dim_indicator values (?, ?, ?, ?, ?, ?)", [
         ("abandon_primaire", "Taux d'abandon au primaire", "%", "Annuaires synthétiques", True, "x"),
         ("taux_achevement_primaire", "Taux d'achèvement du primaire", "%", "Annuaires synthétiques", False, "x"),
+        ("abandon_primaire_filles", "Taux d'abandon au primaire (filles)", "%", "Annuaires synthétiques", True, "x"),
         ("ecoles_fermees_primaire_province", "Écoles primaires fermées (province)", "écoles",
          "Relevés synthétiques", True, "x"),
         ("pop_5_14", "Population de 5 à 14 ans", "habitants", "Recensement synthétique", False, "x"),
@@ -78,6 +80,8 @@ def build_warehouse(path) -> None:
     for p, vals in CLOSED.items():
         for y, x in zip(range(2022, 2025), vals):
             rows.append(("province", p, y, "ecoles_fermees_primaire_province", x, None, None, "observed", False))
+    for p, x in GIRLS.items():
+        rows.append(("province", p, 2023, "abandon_primaire_filles", x, None, None, "observed", False))
     for p, x in POP.items():
         rows.append(("province", p, 2023, "pop_5_14", x, None, None, "observed", False))
     con.executemany("insert into fct_indicator values (?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)

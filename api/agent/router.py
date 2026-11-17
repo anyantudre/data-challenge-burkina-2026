@@ -22,7 +22,7 @@ from fastapi.responses import StreamingResponse
 
 from api.agent import schemas as S
 from api.agent.llm import KNOWN, LLMChain, make_provider, provider_order
-from api.agent.loop import run_chat
+from api.agent.loop import UNUSABLE_PREFIX, run_chat
 from api.agent.ratelimit import budget_left, client_ip, take
 from api.agent.tools_ui import service_up, translate as mt_translate
 
@@ -83,8 +83,10 @@ async def _frames(req: S.ChatRequest, chain: LLMChain) -> AsyncIterator[str]:
                     state["meta"] = True
                 if ev.event == "done":
                     state["done"] = True
-                    state["ok"] = ev.reason == "end"
+                    state["ok"] = state["ok"] and ev.reason == "end"  # an earlier error stays
                 if ev.event in ("error",) or (ev.event == "check" and ev.status != "ok"):
+                    state["ok"] = False
+                if ev.event == "delta" and ev.text == UNUSABLE_PREFIX:  # a later try may get a model answer
                     state["ok"] = False
                 await queue.put(S.sse(ev))
         except Exception:  # noqa: BLE001 - always close the stream with done

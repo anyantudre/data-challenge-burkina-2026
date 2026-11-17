@@ -3,7 +3,9 @@
 
 `run_chat` yields contract events (api/agent/schemas.py). The router adds the SSE framing, the
 15 s ping and the 45 s total deadline. Without a provider, or when every provider failed before
-the first answer, or above the daily token cap, the guided mode answers instead.
+the first answer, or above the daily token cap, the guided mode answers instead. So does it when
+the model's final text is unreadable (JSON or markup residue, technical keys, no sentence), with
+a notice of its own.
 """
 
 from __future__ import annotations
@@ -19,7 +21,8 @@ from pydantic import BaseModel, ValidationError
 
 from api.agent import schemas as S
 from api.agent.guard import (
-    allowed_numbers, citations, plain_names, strip_quotes, tool_strings, typo_fr, unverified, wrong_counts,
+    allowed_numbers, citations, plain_names, plain_text, residue, strip_quotes, tool_strings, typo_fr, unusable,
+    unverified, wrong_counts,
 )
 from api.agent.llm import LLMChain, ProviderError
 from api.agent.prompts import RETRY, system_prompt
@@ -32,6 +35,18 @@ log = logging.getLogger("api.agent.loop")
 MAX_TOKENS = 700
 TOOL_OUTPUT_CHARS = 6000  # about 1 500 tokens
 MAX_CALLS_PER_ROUND = 8
+UNUSABLE_PREFIX = "Réponse du modèle inutilisable\u00a0: réponse en mode guidé. "
+
+
+class UnusableAnswer(Exception):
+    """The model's final text is not readable (JSON or markup residue, technical keys, no
+    sentence): nothing was sent yet, the guided mode answers instead."""
+
+    def __init__(self, reasons: list[str]):
+        super().__init__(", ".join(reasons))
+        self.reasons = reasons
+
+
 # translate_moore is not offered: the model never writes or relays Mooré (POST /agent/translate).
 OFFERED = [n for n in S.TOOL_ARGS if n != "translate_moore"]
 
@@ -75,7 +90,9 @@ def _summary(name: str, out: dict) -> str:
                 s += f", prévision {out['fiche_prevision']['annee']}/{(out['fiche_prevision']['annee'] + 1) % 100:02d}"
             return s
         if name == "rank_units":
-            return (f"{len(out['unites'])} unité(s) sur {out['stats']['n']}, "
+            n, total = out["stats"]["n"], out.get("n_total") or 0
+            base = f"données pour {n} sur {total}" if total > n else f"sur {n}"
+            return (f"{len(out['unites'])} unité(s) {base}, "
                     f"{out['indicateur']['libelle']}, {out['annee_scolaire']}")
         if name == "compare_units":
             return f"{len(out['unites'])} unités, {len(out['comparaison'])} indicateur(s)"
@@ -258,7 +275,7 @@ def check(text: str, turn: Turn) -> list[str]:
 
 def polish(text: str, turn: Turn) -> str:
     """Last pass on the model's text: quotations no tool gave, technical ids, wrong filter counts."""
-    text, _ = strip_quotes(text, turn.texts)
+    text, _ = strip_quotes(plain_text(text), turn.texts)
     try:
         names = {p: clean(u["name"]) or p for p, u in units().items()}
         labels = {k: clean(v["label"]) or k for k, v in indicators().items()}
@@ -337,7 +354,12 @@ async def run_llm(req: S.ChatRequest, chain: LLMChain) -> AsyncIterator[BaseMode
         yield S.EvCheck(status="ok")
         yield S.EvDone(reason="tool_limit")
         return
-    text = polish(text, turn)
+    raw, text = text, polish(text, turn)
+    # Checked after polish, and on the raw text for JSON or markup that polish would only cut.
+    why = unusable(text) or (["résidu de JSON ou de balise"] if residue(raw) else [])
+    if why:  # nothing sent yet: the guided mode answers, with an honest notice
+        log.warning("réponse du modèle inutilisable (%s) : %r", ", ".join(why), raw[:160])
+        raise UnusableAnswer(why)
     bad = check(text, turn)
     if bad:
         yield S.EvCheck(status="retry", unverified=bad)
@@ -346,8 +368,10 @@ async def run_llm(req: S.ChatRequest, chain: LLMChain) -> AsyncIterator[BaseMode
         try:
             reply = await chain.complete(messages, None, MAX_TOKENS)
             spend(reply.tokens)
-            if reply.content.strip():
-                text = polish(reply.content.strip(), turn)
+            # An unreadable new attempt keeps the first text (readable, marked unverified).
+            again = polish(reply.content.strip(), turn) if reply.content.strip() else ""
+            if again and not unusable(again) and not residue(reply.content):
+                text = again
         except ProviderError:  # keep the first text, marked unverified
             log.warning("nouvel essai impossible, réponse gardée avec ses nombres non vérifiés")
         bad = check(text, turn)
@@ -393,6 +417,15 @@ async def run_chat(req: S.ChatRequest, chain: LLMChain) -> AsyncIterator[BaseMod
             if ev.event == "delta":
                 texted = True
             yield ev
+    except UnusableAnswer:
+        # Raised before any delta: a notice distinct from a provider failure, then the guided
+        # answer (its figures come from the warehouse), one meta per answer.
+        yield S.EvDelta(text=UNUSABLE_PREFIX)
+        async for ev in guided.answer(req):
+            if ev.event == "meta":
+                continue
+            yield ev
+        yield S.EvDone(reason="end")
     except ProviderError as exc:
         code = exc.code if exc.code in ("quota", "timeout", "provider") else "provider"
         if not texted:  # no text yet (even after tool calls): the guided mode answers
