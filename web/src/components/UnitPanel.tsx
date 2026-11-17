@@ -596,7 +596,14 @@ function Loaded({
           type="button"
           className={s.button}
           aria-pressed={inBasket}
-          onClick={() => mapBus.apply({ type: "toggle_basket", pcode: card.pcode })}
+          onClick={() => {
+            mapBus.apply({ type: "toggle_basket", pcode: card.pcode });
+            // Adding opens the comparison at once, where the next zone is picked at the same level.
+            if (!inBasket) {
+              mapBus.apply({ type: "set_onglet", onglet: "selection" });
+              mapBus.apply({ type: "set_outil", outil: "comparer" });
+            }
+          }}
         >
           {inBasket ? t("unite.retirer_selection") : t("unite.ajouter_selection")}
         </button>

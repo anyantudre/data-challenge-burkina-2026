@@ -141,5 +141,6 @@
   "critere.abandon_primaire_filles": "Abandon prévu, filles",
   "critere.abandon_primaire_garcons": "Abandon prévu, garçons",
   "panier.tableau_defilable": "Tableau comparatif, défilable",
-  "filtre.imprimer": "Imprimer cette liste"
+  "filtre.imprimer": "Imprimer cette liste",
+  "panier.ajouter_region_seule": "Ajouter une région"
 }

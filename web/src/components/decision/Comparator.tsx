@@ -4,6 +4,7 @@
 // (regions: the API forecast, without interval) and rank interval (provinces only), latest value of the other indicators with its year, total
 // 5 to 14 population and a population weighted rate marked "approximation", CSV export.
 // Every figure comes from GET /units/{pcode} or the province table; nothing is computed by a model.
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "@/lib/api";
@@ -169,6 +170,8 @@ export default function Comparator({ bus = mapBus, hideTitle, suggestions = [] }
   const model = useModelInfo();
   const cards = useCards(basket);
   const [notice, setNotice] = useState<string | null>(null);
+  // Map shown at the 2025 regions: regions are added as such, at the level the reader is looking at.
+  const regionLevel = useSearchParams()?.get("level") === "region";
 
   const ready = basket.map((p) => cards[p]).filter((c): c is { status: "ready"; card: UnitCard } => c?.status === "ready");
   const zoneCards = ready.map((c) => c.card);
@@ -364,6 +367,21 @@ export default function Comparator({ bus = mapBus, hideTitle, suggestions = [] }
 
       {basket.length < LIMITS.basket && data && (
         <div className={s.adders}>
+          {regionLevel && (
+            <label className={s.field}>
+              {t("panier.ajouter_region_seule")}
+              <select className={s.select} value="" onChange={(e) => addProvince(e.target.value)}>
+                <option value="">{t("panier.choisir")}</option>
+                {regions
+                  .filter((r) => !basket.includes(r.pcode))
+                  .map((r) => (
+                    <option key={r.pcode} value={r.pcode}>
+                      {r.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
           <label className={s.field}>
             {t("panier.ajouter_province")}
             <select className={s.select} value="" onChange={(e) => addProvince(e.target.value)}>
