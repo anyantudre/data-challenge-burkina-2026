@@ -24,7 +24,9 @@
     "traduction.mention",
     "source.*",
     "*.unite",
-    "*.sigle"
+    "*.sigle",
+    "legende.de_a",
+    "unite.intervalle_valeur"
   ],
   "groupes_distincts": [
     ["risque.faible", "risque.modere", "risque.eleve", "risque.tres_eleve"]
