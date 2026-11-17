@@ -16,8 +16,14 @@ import { colorFor, FLAGGED_FILL, isRiskIndicator, NO_DATA_FILL, PENDING_FILL, RI
 import { fmt, schoolYear } from "@/lib/format";
 import { useT, type Translator } from "@/lib/i18n";
 import { fitCountry, scanRasterize, shapeFrom, type FitShape, type Rasterize, type Rect as FitRect } from "@/lib/mapFit";
+import { fitPadding, onSheetChange, revealAboveSheet, sheetCover } from "@/lib/sheet";
 import type { GeoLevel, Indicator, Level, UnitProperties, ValueRow } from "@/lib/types";
 import s from "./map.module.css";
+
+// Phones: pixels of map to keep above the bottom sheet for a framing (chips 64 + 96 + margin 24)
+// and for a selected unit (margins 40 + 96 + 40), else the page scrolls to the map.
+const FOCUS_NEED = 184;
+const SELECT_NEED = 176;
 
 export interface ChoroplethMapProps {
   geo: GeoLevel | null;
@@ -500,7 +506,10 @@ function Layer(props: ChoroplethMapProps) {
     // data-map-avoid by the page, never covers a unit) and the zoom buttons (avoided when it costs
     // little zoom). Outside the box (legend under the map on narrow screens), they are ignored.
     const avoidEls = () => [...(el.parentElement?.querySelectorAll("[data-map-avoid]") ?? [])];
-    const fit = () => {
+    const fit = (reveal = false) => {
+      // Phones: before framing units, the page scrolls so enough of the map is seen above the
+      // bottom sheet (new framing or sheet moved; never on a mere resize, not to fight the reader).
+      if (reveal && focus && autoFit.current) revealAboveSheet(el, FOCUS_NEED);
       // The bounds held on the map are released during a fit: on a size change, Leaflet would pan
       // back inside them with an animation that outlives the new view and shifts the country
       // sideways (47 px at 1024 px with the panel folded). They are set again at the end.
@@ -537,7 +546,9 @@ function Layer(props: ChoroplethMapProps) {
         // only when the map stays wide enough beside it.
         const legendRight = Math.max(0, ...hard.filter((r) => r.x0 < W / 2).map((r) => r.x1));
         const left = legendRight > 0 && W - legendRight > 420 ? legendRight + 16 : 24;
-        map.fitBounds(focus, { maxZoom: 7.5, paddingTopLeft: [left, 64], paddingBottomRight: [64, 24], animate: false });
+        // Phones: the part of the map under the bottom sheet does not count.
+        const pad = fitPadding(H, 64, 24, sheetCover(box), 48);
+        map.fitBounds(focus, { maxZoom: 7.5, paddingTopLeft: [left, pad.top], paddingBottomRight: [64, pad.bottom], animate: false });
       } else {
         const res = fitCountry({
           shape,
@@ -565,17 +576,26 @@ function Layer(props: ChoroplethMapProps) {
     };
     // One fit per frame while a column folds or the legend changes size.
     let frame = 0;
+    let reveal = false;
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(() => {
         frame = 0;
-        fit();
+        fit(reveal);
+        reveal = false;
       });
     };
     autoFit.current = true;
-    fit();
+    fit(true);
     const ro = new ResizeObserver(schedule);
     ro.observe(el);
     for (const a of avoidEls()) ro.observe(a);
+    // Phones: a framing follows the height of the bottom sheet (it is lowered to mid height
+    // after a highlight, raised or lowered by hand).
+    const offSheet = onSheetChange(() => {
+      if (!focus) return;
+      reveal = true;
+      schedule();
+    });
     // After a zoom or pan by the user, keep their view on resize (no refit).
     const onUser = () => {
       if (!fitting.current) autoFit.current = false;
@@ -584,6 +604,7 @@ function Layer(props: ChoroplethMapProps) {
     return () => {
       cancelAnimationFrame(frame);
       ro.disconnect();
+      offSheet();
       map.off("zoomstart dragstart", onUser);
     };
   }, [map, bounds, shape, focus]);
@@ -595,10 +616,34 @@ function Layer(props: ChoroplethMapProps) {
     const f = selected ? byPcode.get(selected) : undefined;
     if (!f) return;
     const b = L.geoJSON(f).getBounds();
-    if (b.isValid() && !map.getBounds().contains(b)) {
+    if (!b.isValid()) return;
+    const show = (canScroll: boolean) => {
+      const el = map.getContainer();
+      // Phones: the part of the map under the bottom sheet does not count as visible; when too
+      // little of the map is left above it, the page scrolls first.
+      const size = map.getSize();
+      const pad = fitPadding(size.y, 40, 40, sheetCover(el.getBoundingClientRect()), 48);
+      const seen = L.latLngBounds(
+        map.containerPointToLatLng([0, 0]),
+        map.containerPointToLatLng([size.x, size.y - (pad.bottom - 40)]),
+      );
+      if (seen.contains(b)) return;
+      if (canScroll && revealAboveSheet(el, SELECT_NEED)) {
+        show(false);
+        return;
+      }
       autoFit.current = false;
-      map.fitBounds(b, { maxZoom: 9, padding: [40, 40], animate: !reduceMotion() });
-    }
+      map.fitBounds(b, { maxZoom: 9, paddingTopLeft: [40, pad.top], paddingBottomRight: [40, pad.bottom], animate: !reduceMotion() });
+    };
+    show(true);
+    // Phones: choosing a unit raises the sheet (RightTabs) after this check; check again when it
+    // moves shortly after, not later (the reader may have moved the map since).
+    const off = onSheetChange(() => show(true));
+    const stop = window.setTimeout(off, 2000);
+    return () => {
+      window.clearTimeout(stop);
+      off();
+    };
   }, [map, selected, byPcode]);
 
   // Accessible name of the map region: a short title; the keyboard help is its description.

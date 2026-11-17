@@ -4,6 +4,11 @@
 .shell {
   --bottombar-h: 56px;
   --sheet-peek: 108px;
+  /* Mid height: half the sheet, but at least this much on short screens (the assistant's header,
+     a few lines of its thread and its question field); never more than the high height. */
+  --sheet-mid-min: 380px;
+  /* High height: this much of the sheet stays below its anchor, so its top keeps under the page title. */
+  --sheet-high-gap: 48px;
   --motion: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
   /* Left column of a page with view settings, navigation folded. */
   --ctx-w: 256px;
@@ -710,21 +715,38 @@
     bottom: var(--bottombar-h);
     z-index: calc(var(--z-overlay) + 1);
     width: auto;
+    /* One height for the three states: they differ only by the transform, so the sheet never
+       jumps when it changes height (lib/sheet.ts reads the same sizes). */
     height: calc(100dvh - var(--bottombar-h) - 48px);
     border-left: 0;
     border-top: 1px solid var(--ink);
+    --sheet-mid: max(50%, min(var(--sheet-mid-min), 100% - var(--sheet-high-gap)));
     transform: translateY(calc(100% - var(--sheet-peek)));
   }
+  /* The content keeps to the part of the sheet on screen, so a panel scrolls within what can be
+     seen and the assistant's question field stays at its bottom. */
+  .right .rightInner {
+    flex: 0 0 100%;
+  }
   .right[data-sheet="moitie"] {
-    transform: translateY(50%);
+    transform: translateY(calc(100% - var(--sheet-mid)));
+  }
+  .right[data-sheet="moitie"] .rightInner {
+    flex-basis: var(--sheet-mid);
   }
   .right[data-sheet="haute"] {
-    transform: none;
     /* Below the page title, never across it. */
-    height: calc(100dvh - var(--bottombar-h) - 96px);
+    transform: translateY(var(--sheet-high-gap));
   }
+  .right[data-sheet="haute"] .rightInner {
+    flex-basis: calc(100% - var(--sheet-high-gap));
+  }
+  /* Same timing for both: the content's bottom edge stays on the bottom bar during the move. */
   .right[data-animate] {
     transition: transform var(--motion);
+  }
+  .right[data-animate] .rightInner {
+    transition: flex-basis var(--motion);
   }
   .handle {
     display: flex;
@@ -755,7 +777,8 @@
   .shell[data-animate] .navPanel[data-mobile-open="true"] {
     animation: none;
   }
-  .right[data-animate] {
+  .right[data-animate],
+  .right[data-animate] .rightInner {
     transition: none;
   }
 }

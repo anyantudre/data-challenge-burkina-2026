@@ -39,6 +39,9 @@ import { AnswerView, ERROR_KEYS, QuestionView, type AssistantMessage, type Messa
 import SuggestedQuestions, { type QuestionTarget } from "./SuggestedQuestions";
 import s from "./assistant.module.css";
 
+// Below this height (pixels) the thread shows the start of a long answer once it is over.
+const SHORT_THREAD = 240;
+
 /** What the atlas shows when the question is asked (owned by the atlas, read here). */
 export interface AssistantView {
   ind?: string | null;
@@ -458,6 +461,39 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
     const el = threadRef.current;
     if (el) stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
   };
+
+  // A short thread (phone, sheet at mid height): once an answer is over, its start rather than its
+  // last lines; the thread also keeps to its bottom when it changes height (sheet moved).
+  const streamingNow = streamingId !== null;
+  const settle = useCallback(() => {
+    const el = threadRef.current;
+    if (!el || !stick.current) return;
+    const answers = el.querySelectorAll(`.${s.msgAssistant}`);
+    const last = answers[answers.length - 1];
+    if (!streamingNow && last && el.clientHeight < SHORT_THREAD) {
+      const top = el.scrollTop + last.getBoundingClientRect().top - el.getBoundingClientRect().top - 8;
+      if (last.getBoundingClientRect().height > el.clientHeight - 16 && top < el.scrollTop) {
+        el.scrollTop = top;
+        return;
+      }
+    }
+    el.scrollTop = el.scrollHeight;
+  }, [streamingNow]);
+  useEffect(() => {
+    if (!streamingNow) settle();
+  }, [streamingNow, settle]);
+  useEffect(() => {
+    const el = threadRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let h = el.clientHeight;
+    const ro = new ResizeObserver(() => {
+      if (el.clientHeight === h) return;
+      h = el.clientHeight;
+      settle();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [settle]);
 
   // ---------- render ----------
   const streaming = streamingId !== null;

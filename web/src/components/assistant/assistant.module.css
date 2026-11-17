@@ -1014,4 +1014,26 @@
   .mention {
     display: none;
   }
+  /* A compact header, so a few lines of the thread stay seen at mid height: title, status and the
+     « Nouvelle » button on one line, the mention across the whole width below them. */
+  .head {
+    flex-wrap: wrap;
+    gap: 0 10px;
+    padding: 6px 16px;
+  }
+  .headMain {
+    display: contents;
+  }
+  .status {
+    flex: 1 1 auto;
+    margin: 0;
+  }
+  .headBtn {
+    margin-left: auto;
+  }
+  .mentionTop {
+    order: 1;
+    flex: 1 0 100%;
+    margin: 2px 0 0;
+  }
 }

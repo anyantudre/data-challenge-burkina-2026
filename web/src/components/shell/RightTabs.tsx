@@ -17,6 +17,7 @@ import {
 import type { Onglet } from "@/lib/agentTypes";
 import { useT } from "@/lib/i18n";
 import { mapBus as defaultBus, useMapState, type MapBus } from "@/lib/mapBus";
+import type { SheetHeight } from "@/lib/sheet";
 import { Icon } from "./icons";
 import s from "./shell.module.css";
 
@@ -29,7 +30,7 @@ export interface RightTab {
   badge?: ReactNode;
 }
 
-export type SheetHeight = "basse" | "moitie" | "haute";
+export type { SheetHeight };
 const HEIGHTS: SheetHeight[] = ["basse", "moitie", "haute"];
 
 export interface RightTabsProps {
