@@ -32,6 +32,7 @@ WORK = DATA / "work" / "moore"
 NB = " "  # espace insécable avant % : ; ! ?
 DROPOUT = "abandon_primaire"
 DROPOUT_HIGH = 50.0
+DROPOUT_NEAR_ZERO = 1.0
 # Risk classes of the forecast rate, same thresholds as the API (api/main.py).
 RISK_CLASSES = [(5.0, "faible"), (10.0, "modere"), (20.0, "eleve")]
 RISK_LABEL = {"faible": "faible", "modere": "modéré", "eleve": "élevé", "tres_eleve": "très élevé"}
@@ -137,8 +138,10 @@ def par_cent(v: float) -> int:
 
 
 def fiable(v: float | None) -> bool:
-    """Observed dropout rates published at 0 (clipped) or at 50 % and more are flagged, as in the API."""
-    return v is not None and 0 < v < DROPOUT_HIGH
+    """Observed dropout rates published at 0 (clipped) or at 50 % and more are flagged, as in the API;
+    a rate below 1 % is left out of any comparison too (the API flags it after a 0: same effect of
+    pupils coming back), so the summary never compares with a value the screen calls flagged."""
+    return v is not None and DROPOUT_NEAR_ZERO <= v < DROPOUT_HIGH
 
 
 def risque(v: float) -> str:

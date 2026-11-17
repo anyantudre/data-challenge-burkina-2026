@@ -74,11 +74,10 @@ describe("LangProvider, useLang, useT", () => {
     const root = createRoot(document.createElement("div"));
     await act(async () => root.render(createElement(LangProvider, null, createElement(Probe))));
     expect(api!.lang).toBe("mos");
-    // <html lang> stays French: each Mooré text carries its own lang="mos".
-    expect(document.documentElement.lang).toBe("fr");
-    // Key without a Mooré message: French text, no Mooré attributes.
+    // <html lang> follows the interface; a French fallback is marked lang="fr".
+    expect(document.documentElement.lang).toBe("mos");
     expect(label).toBe(FR.common[absent]);
-    expect(attrs).toEqual({});
+    expect(attrs).toEqual({ lang: "fr" });
 
     await act(async () => api!.setLang("fr"));
     expect(document.documentElement.lang).toBe("fr");

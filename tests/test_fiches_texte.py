@@ -100,3 +100,9 @@ def test_fiches_generees():
         assert "model" not in f
     files = {p.suffix for p in AUDIO.iterdir()}
     assert files <= {".json", ".mp3"}
+
+
+def test_pas_de_comparaison_avec_un_taux_presque_nul():
+    # Loroum: 0,7 % in 2022/23 just after a 0: flagged on screen, never compared in the summary.
+    t = _fr(abandon_prev=0.69)
+    assert "non fiable" in t and "0,7" not in t

@@ -147,14 +147,23 @@ const LangOverride = createContext<Lang | null>(null);
 
 /**
  * Language of a subtree. `lang` forces a language (tests, a printable page that stays in French).
- * <html lang> stays "fr": in Mooré, data, indicator labels and untranslated texts remain French,
- * and every Mooré text carries its own lang="mos" (t.attrs), so a screen reader switches voice
- * on the Mooré texts only.
+ * <html lang> follows the interface language (WCAG 3.1.1): "mos" when the interface is in Mooré,
+ * and t.attrs marks the texts left in French with lang="fr". A page that forces French keeps
+ * <html lang="fr"> (data-lang-force, set by the inner provider whose effect runs first).
  */
 export function LangProvider({ children, lang }: { children?: React.ReactNode; lang?: Lang }) {
+  const stored = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   useEffect(() => {
-    if (!lang && document.documentElement.lang !== "fr") document.documentElement.lang = "fr";
-  }, [lang]);
+    const root = document.documentElement;
+    if (lang) {
+      root.dataset.langForce = lang;
+      root.lang = lang;
+      return () => {
+        delete root.dataset.langForce;
+      };
+    }
+    root.lang = root.dataset.langForce ?? stored;
+  }, [lang, stored]);
   return <LangOverride.Provider value={lang ?? null}>{children}</LangOverride.Provider>;
 }
 
@@ -181,7 +190,8 @@ export function useT(ns: Namespace): Translator {
     t.get = (key, vars) => translate(lang, ns, key, vars);
     t.attrs = (key, vars) => {
       const r = translate(lang, ns, key, vars);
-      return r.lang === "mos" ? { lang: "mos", title: r.fr ?? undefined } : {};
+      if (r.lang === "mos") return { lang: "mos", title: r.fr ?? undefined };
+      return lang === "mos" ? { lang: "fr" } : {}; // French fallback inside a Mooré page
     };
     t.lang = lang;
     return t;
