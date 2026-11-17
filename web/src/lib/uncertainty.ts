@@ -28,7 +28,7 @@ export interface RankRangeResult {
   pcode: string;
   /** Rank of the forecast itself (1 = highest rate; ties share the rank). */
   rank: number;
-  /** 10th and 90th percentiles of the drawn ranks (p10 <= p90). */
+  /** 10th and 90th percentiles of the drawn ranks, widened to contain the rank: p10 <= rank <= p90. */
   p10: number;
   p90: number;
   /** Number of ranked units. */
@@ -147,7 +147,14 @@ export function rankRanges(
   }
   valid.forEach((it, i) => {
     const s = drawn[i].sort((a, b) => a - b);
-    out[it.pcode] = { pcode: it.pcode, rank: point[i], p10: percentile(s, 0.1), p90: percentile(s, 0.9), n: valid.length };
+    // The interval is widened to contain the rank of the forecast itself. Under independent draws
+    // with a heavy left tail of residuals, the provinces at the ends of the ranking regress towards
+    // the middle: on the 2024/25 forecast, the three lowest provinces (about 5 to 6 %) drew ranks
+    // whose p90 stayed below their own rank (Kadiogo: rank 46, drawn 17 to 44). Centring the
+    // residuals does not change it; the rank shown must lie inside its own interval.
+    const p10 = percentile(s, 0.1);
+    const p90 = percentile(s, 0.9);
+    out[it.pcode] = { pcode: it.pcode, rank: point[i], p10: Math.min(p10, point[i]), p90: Math.max(p90, point[i]), n: valid.length };
   });
   return out;
 }

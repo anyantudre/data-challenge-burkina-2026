@@ -65,6 +65,20 @@ describe("uncertainty", () => {
     expect(r.BF0003.p90).toBe(r.BF0004.p90);
   });
 
+  it("every rank lies inside its own interval, the ends of a long ranking included", () => {
+    // 47 provinces, a dense cluster of low rates (as in 2024/25) and residuals with a heavy left
+    // tail: without the widening, the lowest provinces drew p90 below their own rank (46, 17 to 44).
+    const heavy = {
+      probs: [0, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1],
+      quantiles: [-4, -2.1, -1.4, -0.4, -0.16, -0.02, 0.07, 0.18, 0.33, 0.52, 1.02, 1.44, 2.8],
+    };
+    const many: RankItem[] = Array.from({ length: 47 }, (_, i) => ({ pcode: `BF${String(1000 + i)}`, value: 5 + i * i * 0.016 }));
+    for (const x of Object.values(rankRanges(many, heavy))) {
+      expect(x.p10).toBeLessThanOrEqual(x.rank);
+      expect(x.rank).toBeLessThanOrEqual(x.p90);
+    }
+  });
+
   it("fallback quantiles come from lo and hi", () => {
     const q = fallbackQuantiles(10, 2, 30);
     expect(quantileAt(q.probs, q.quantiles, 0.1)).toBeCloseTo(Math.log1p(2) - Math.log1p(10));

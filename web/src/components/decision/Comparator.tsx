@@ -1,7 +1,7 @@
 "use client";
 // Comparator of the basket (Sélection tab): 2 to 4 zones from mapBus.basket. Dropout curves
 // 2016/17 to the latest observed year (flagged values hollow), forecast with its 80 % interval
-// and rank interval (provinces only), latest value of the other indicators with its year, total
+// (regions: the API forecast, without interval) and rank interval (provinces only), latest value of the other indicators with its year, total
 // 5 to 14 population and a population weighted rate marked "approximation", CSV export.
 // Every figure comes from GET /units/{pcode} or the province table; nothing is computed by a model.
 import { useEffect, useMemo, useState } from "react";
@@ -17,6 +17,7 @@ import { chartScale } from "@/lib/series";
 import { rankRanges, type RankRangeResult } from "@/lib/uncertainty";
 import { fmtRate, rankItems, useModelInfo, useProvinceTable, yearLabel } from "@/lib/useProvinceTable";
 import type { UnitCard } from "@/lib/types";
+import AllPupilsNote from "./AllPupilsNote";
 import RankRange from "./RankRange";
 import s from "./decision.module.css";
 
@@ -227,8 +228,9 @@ export default function Comparator({ bus = mapBus, hideTitle, suggestions = [] }
     return out;
   }, [zoneCards, lastObs]);
 
+  // The forecast of a region is the one of the API (same source as the Unité panel), never recomputed.
   const forecasts = zoneCards.map((c) =>
-    fy == null || c.level !== "province" ? null : ((c.series[DROPOUT] ?? []).find((p) => p.kind === "forecast" && p.year === fy) ?? null),
+    fy == null ? null : ((c.series[DROPOUT] ?? []).find((p) => p.kind === "forecast" && p.year === fy) ?? null),
   );
 
   const allValues: number[] = [];
@@ -292,6 +294,10 @@ export default function Comparator({ bus = mapBus, hideTitle, suggestions = [] }
     return v === k ? (data?.indicators[id]?.label ?? id) : v;
   };
 
+  // Rows where no zone has a value are left out of the table and named in one line.
+  const shownIndicators = OTHER_INDICATORS.filter((ind) => zoneCards.some((c) => latestObserved(c.series[ind] ?? [])?.value != null));
+  const emptyIndicators = OTHER_INDICATORS.filter((ind) => !shownIndicators.includes(ind));
+
   const exportCsv = () => download("comparaison-zones.csv", toCsv(zoneCards, [DROPOUT, ...OTHER_INDICATORS]));
 
   const hoverProps = (p: string) => ({
@@ -306,6 +312,8 @@ export default function Comparator({ bus = mapBus, hideTitle, suggestions = [] }
           {t("panier.titre")}
         </h2>
       )}
+
+      <AllPupilsNote />
 
       {basket.length > 0 && (
         <ul className={s.basketList}>
@@ -557,8 +565,15 @@ export default function Comparator({ bus = mapBus, hideTitle, suggestions = [] }
                       return (
                         <td key={c.pcode}>
                           {fmtRate(f.value)}
-                          {f.lo != null && f.hi != null && (
+                          {f.lo != null && f.hi != null ? (
                             <span className={s.cellYear}>{t("panier.intervalle", { lo: fmtRate(f.lo), hi: fmtRate(f.hi) })}</span>
+                          ) : c.level !== "province" ? (
+                            <span className={s.cellYear}>{t("panier.intervalle_region")}</span>
+                          ) : null}
+                          {f.instable && (
+                            <span className={s.cellYear}>
+                              <span className="badge-instable">{tc("mention.instable")}</span>
+                            </span>
                           )}
                           {risk && (
                             <span className={s.cellYear} title={f.is_estimated ? tc("mention.estimee_detail") : undefined}>
@@ -572,7 +587,7 @@ export default function Comparator({ bus = mapBus, hideTitle, suggestions = [] }
                     })}
                   </tr>
                 )}
-                {OTHER_INDICATORS.map((ind) => (
+                {shownIndicators.map((ind) => (
                   <tr key={ind}>
                     <th scope="row">{indLabel(ind)}</th>
                     {zoneCards.map((c) => (
@@ -583,6 +598,9 @@ export default function Comparator({ bus = mapBus, hideTitle, suggestions = [] }
               </tbody>
             </table>
           </div>
+          {emptyIndicators.length > 0 && (
+            <p className={`${s.small} ${s.muted}`}>{t("panier.sans_donnee", { indicateurs: emptyIndicators.map(indLabel).join(", ") })}</p>
+          )}
 
           {Object.keys(ranks).length > 0 && forecasts.some(Boolean) && (
             <div className={s.section}>

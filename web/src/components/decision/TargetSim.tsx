@@ -9,6 +9,7 @@ import { useT } from "@/lib/i18n";
 import { mapBus, useMapState, type MapBus } from "@/lib/mapBus";
 import { fmtRate, useModelInfo, useProvinceTable } from "@/lib/useProvinceTable";
 import { expectedDropouts, targetSim } from "@/lib/volume";
+import AllPupilsNote from "./AllPupilsNote";
 import s from "./decision.module.css";
 
 const nfPct = numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -68,11 +69,19 @@ export default function TargetSim({ bus = mapBus, hideTitle }: TargetSimProps) {
             <span className={both ? s.mark : s.markEmpty} aria-hidden="true" />
             <span style={{ flex: 1, minWidth: 0 }}>
               {name(p)}
+              {r?.tauxEstime ? (
+                <>
+                  {" "}
+                  <span className="badge-estime" title={tc("mention.estimee_detail")}>
+                    {tc("mention.estimee")}
+                  </span>
+                </>
+              ) : null}
               {r?.estime ? (
                 <>
                   {" "}
                   <span className="badge-estime" title={t("sim.base_estimee")}>
-                    {tc("mention.estimee")}
+                    {t("badge.volume_approche")}
                   </span>
                 </>
               ) : null}
@@ -99,6 +108,7 @@ export default function TargetSim({ bus = mapBus, hideTitle }: TargetSimProps) {
         </h2>
       )}
       <p className={s.verify}>{t("sim.avertissement")}</p>
+      <AllPupilsNote />
       {table.status === "loading" && <p className={s.muted}>{tc("etat.chargement")}</p>}
       {table.status === "error" && <p className={s.notice}>{tc("etat.erreur")}</p>}
 
@@ -140,7 +150,7 @@ export default function TargetSim({ bus = mapBus, hideTitle }: TargetSimProps) {
           </p>
           {estimated.length > 0 && (
             <p className={`${s.small} ${s.muted}`}>
-              <span className="badge-estime">{tc("mention.estimee")}</span>{" "}
+              <span className="badge-estime">{t("badge.volume_approche")}</span>{" "}
               {t("sim.note_base", { count: estimated.length, ratio: nf2.format(estimated[0].ratio ?? 0) })}
             </p>
           )}

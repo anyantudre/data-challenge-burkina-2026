@@ -1,12 +1,13 @@
 "use client";
-// One message of the conversation. An answer shows, in order: the trace of the tools, the map
-// update (with Annuler), the charts, reports and audio summaries, the text (minimal Markdown,
-// rendered by React nodes only), the numbers the server could not verify (dotted underline), the
-// sources, an error in plain words, and the « Traduire en mooré » button.
+// One message of the conversation. An answer shows, in order: the map update (with Annuler), the
+// charts, reports and audio summaries, the text (minimal Markdown, rendered by React nodes only), or
+// a link to the unit's panel when the text came back empty, the numbers the server could not verify
+// (dotted underline), a failed tool, the sources, the trace of the tools (folded), an error in plain
+// words, and the « Traduire en mooré » button.
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import AudioSummary from "@/components/AudioSummary";
-import { describeUi, isInternalHref, parseBlocks, type ClientErrorCode, type Inline, type TurnState } from "@/lib/agent";
+import { describeUi, isInternalHref, isThinAnswer, parseBlocks, publicCitations, type ClientErrorCode, type Inline, type TurnState } from "@/lib/agent";
 import { useT, translate as translateI18n } from "@/lib/i18n";
 import ChartBlock from "./ChartBlock";
 import ReportCard from "./ReportCard";
@@ -16,7 +17,11 @@ import s from "./assistant.module.css";
 export interface UserMessage {
   id: string;
   role: "user";
+  /** The question sent (French for a suggested question). */
   text: string;
+  /** What the bubble shows: the label clicked, in Mooré when it was. */
+  shown?: string;
+  lang?: "mos";
 }
 
 export type TranslationState =
@@ -31,8 +36,11 @@ export interface AssistantMessage {
   /** The question it answers, sent again by « Réessayer ». */
   question: string;
   turn: TurnState;
-  /** Undoable map changes of this answer and the map state they left. */
-  undo: { count: number; sig: string; undone: boolean };
+  /**
+   * Undoable map changes of this answer and the map state they left; `view` is the view before the
+   * answer changed the indicator or the year (restored by Annuler too).
+   */
+  undo: { count: number; sig: string; undone: boolean; view?: { ind: string | null; year: number | null } | null };
   translation: TranslationState;
 }
 
@@ -92,7 +100,7 @@ export function AnswerText({ text, unverified }: { text: string; unverified: str
   );
 }
 
-const ERROR_KEYS: Record<ClientErrorCode, string> = {
+export const ERROR_KEYS: Record<ClientErrorCode, string> = {
   no_key: "erreur.no_key",
   quota: "erreur.quota",
   timeout: "erreur.timeout",
@@ -111,15 +119,34 @@ interface AnswerProps {
   onTranslate: () => void;
   /** The Mooré translation service answers (free text); guided answers use precomputed sentences. */
   canTranslate?: boolean;
+  /** Unit the answer is about: its panel is offered when the text came back empty. */
+  unit?: { pcode: string; name: string | null } | null;
+  /** The unit has a Mooré audio summary and the reader reads Mooré. */
+  listen?: boolean;
+  onOpenUnit?: (pcode: string) => void;
 }
 
-export function AnswerView({ message, streaming, canUndo, onUndo, onRetry, onTranslate, canTranslate = false }: AnswerProps) {
+export function AnswerView({
+  message,
+  streaming,
+  canUndo,
+  onUndo,
+  onRetry,
+  onTranslate,
+  canTranslate = false,
+  unit = null,
+  listen = false,
+  onOpenUnit,
+}: AnswerProps) {
   const t = useT("assistant");
   const tc = useT("common");
   const { turn, undo, translation } = message;
   const unverified = turn.check?.status === "unverified" ? turn.check.unverified : [];
   const changed = turn.ui.filter((c) => c.changed);
   const working = streaming && !turn.text && !turn.error;
+  const failed = streaming ? 0 : turn.tools.filter((x) => x.status === "error").length;
+  const citations = publicCitations(turn.citations, t("sources.donnees"));
+  const thin = !streaming && (!turn.error || turn.error.code === "no_key") && turn.done !== null && isThinAnswer(turn.text);
   const err = turn.error;
   let errorText: ReactNode = null;
   if (err) {
@@ -142,8 +169,6 @@ export function AnswerView({ message, streaming, canUndo, onUndo, onRetry, onTra
         {guided && <span className={s.whoTag}>{t("message.mode_guide")}</span>}
       </p>
 
-      <ToolTrace tools={turn.tools} streaming={streaming} />
-
       {changed.length > 0 && (
         <div className={s.uiLine}>
           <svg className={s.uiIcon} viewBox="0 0 16 16" aria-hidden="true">
@@ -158,7 +183,7 @@ export function AnswerView({ message, streaming, canUndo, onUndo, onRetry, onTra
               })
               .join(", ")}
           </span>
-          {undo.count > 0 &&
+          {(undo.count > 0 || !!undo.view) &&
             (undo.undone ? (
               <span className={s.uiDone}>{t("ui.annule")}</span>
             ) : (
@@ -187,7 +212,7 @@ export function AnswerView({ message, streaming, canUndo, onUndo, onRetry, onTra
         ),
       )}
 
-      {working && turn.tools.length === 0 && (
+      {working && (
         <p className={s.working} role="status">
           {t("message.en_cours")}
         </p>
@@ -195,13 +220,32 @@ export function AnswerView({ message, streaming, canUndo, onUndo, onRetry, onTra
 
       {turn.text && <AnswerText text={turn.text} unverified={unverified} />}
 
+      {thin && (
+        <div className={s.thin}>
+          <p className={s.note}>{t("vide.texte")}</p>
+          {unit && onOpenUnit && (
+            <button type="button" className={s.ghostBtn} onClick={() => onOpenUnit(unit.pcode)}>
+              {unit.name ? t("vide.fiche", { nom: unit.name }) : t("vide.fiche_zone")}
+            </button>
+          )}
+        </div>
+      )}
+
+      {listen && unit && onOpenUnit && !streaming && (
+        <button type="button" className={s.ghostBtn} onClick={() => onOpenUnit(unit.pcode)} {...t.attrs("ecouter")}>
+          {t("ecouter")}
+        </button>
+      )}
+
       {unverified.length > 0 && <p className={s.checkNote}>{t("check.non_verifie")}</p>}
 
-      {turn.citations.length > 0 && (
+      {failed > 0 && <p className={s.note}>{t("trace.incomplet", { count: failed })}</p>}
+
+      {citations.length > 0 && (
         <div className={s.cites}>
           <h3 className={s.citesTitle}>{t("sources")}</h3>
           <ul className={s.citeList}>
-            {turn.citations.map((c) =>
+            {citations.map((c) =>
               isInternalHref(c.href) ? (
                 <li key={c.id}>
                   <Link className={s.cite} href={c.href} title={c.excerpt ?? undefined}>
@@ -213,6 +257,8 @@ export function AnswerView({ message, streaming, canUndo, onUndo, onRetry, onTra
           </ul>
         </div>
       )}
+
+      {!streaming && <ToolTrace tools={turn.tools} />}
 
       {err && (
         <div className={s.error} role="alert">
@@ -264,9 +310,11 @@ export function AnswerView({ message, streaming, canUndo, onUndo, onRetry, onTra
 export function QuestionView({ message }: { message: UserMessage }) {
   const t = useT("assistant");
   return (
-    <div className={s.msgUser}>
+    <div className={s.msgUser} id={`q-${message.id}`} tabIndex={-1}>
       <p className="visually-hidden">{t("message.vous")}</p>
-      <p className={s.userText}>{message.text}</p>
+      <p className={s.userText} lang={message.lang}>
+        {message.shown ?? message.text}
+      </p>
     </div>
   );
 }

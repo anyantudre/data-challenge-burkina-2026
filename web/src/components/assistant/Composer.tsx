@@ -2,7 +2,7 @@
 // Question field: a context chip (the zone clicked, or the current highlight), removable; a text
 // area of 44 px at least that grows with the text; Enter sends, Shift + Enter goes to the next
 // line (never while an input method is composing). While an answer streams, the send button
-// becomes a stop button.
+// becomes a stop button. Under the field, always visible: the assistant can be wrong.
 import { forwardRef, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { LIMITS } from "@/lib/agentTypes";
 import { useT } from "@/lib/i18n";
@@ -34,6 +34,7 @@ const Composer = forwardRef<ComposerHandle, Props>(function Composer({ chip, onR
   const [text, setText] = useState("");
   const area = useRef<HTMLTextAreaElement>(null);
   const helpId = useId();
+  const mentionId = useId();
   const fieldId = useId();
   useImperativeHandle(ref, () => ({ focus: () => area.current?.focus() }), []);
 
@@ -94,7 +95,7 @@ const Composer = forwardRef<ComposerHandle, Props>(function Composer({ chip, onR
           value={text}
           maxLength={LIMITS.message_chars}
           placeholder={t("saisie.placeholder")}
-          aria-describedby={helpId}
+          aria-describedby={`${mentionId} ${helpId}`}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
           enterKeyHint="send"
@@ -113,8 +114,16 @@ const Composer = forwardRef<ComposerHandle, Props>(function Composer({ chip, onR
           </button>
         )}
       </div>
-      <p id={helpId} className={s.help}>
-        {near ? t("saisie.reste", { count: LIMITS.message_chars - text.length }) : t("saisie.aide")}
+      <p id={mentionId} className={s.mention} lang={t.get("mention.erreur").lang}>
+        {t("mention.erreur")}
+      </p>
+      {near && (
+        <p className={s.help} aria-live="polite">
+          {t("saisie.reste", { count: LIMITS.message_chars - text.length })}
+        </p>
+      )}
+      <p id={helpId} className="visually-hidden">
+        {t("saisie.aide")}
       </p>
     </form>
   );

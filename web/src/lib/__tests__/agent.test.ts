@@ -341,3 +341,47 @@ describe("helpers", () => {
     expect(describeUi({ action: { type: "clear" }, changed: true, truncated: false }).key).toBe("ui.effacer.all");
   });
 });
+
+describe("what an answer speaks of", () => {
+  it("reads the indicator and the year of a data tool", async () => {
+    const { dataViewOf } = await import("../agent");
+    expect(dataViewOf("rank_units", { ind: "abandon_primaire", n: 5 }, "6 unité(s) sur 47, Taux d'abandon, 2024/25", 2024)).toEqual({
+      ind: "abandon_primaire",
+      year: 2024,
+    });
+    expect(dataViewOf("rank_units", { ind: "redoublement_primaire", year: 2022 }, null, 2024)).toEqual({ ind: "redoublement_primaire", year: 2022 });
+    expect(dataViewOf("screen_units", { filtre: { preset: "vigilance" } }, "19 province(s) retenue(s)", 2024)).toEqual({
+      ind: "abandon_primaire",
+      year: 2024,
+    });
+    expect(dataViewOf("unit_profile", { pcode: "BF5401" }, "Loroum, province, prévision 2024/25", 2024)).toBeNull();
+  });
+
+  it("writes plurals for the reader", async () => {
+    const { plural } = await import("../agent");
+    expect(plural("6 unité(s) trouvée(s)")).toBe("6 unités trouvées");
+    expect(plural("1 passage(s) de la méthode")).toBe("1 passage de la méthode");
+  });
+
+  it("keeps public pages only, one entry per section", async () => {
+    const { publicCitations } = await import("../agent");
+    const out = publicCitations(
+      [
+        { id: "a", title: "Taux d'abandon", href: "/methode#sources", excerpt: null },
+        { id: "b", title: "Population", href: "/methode#sources", excerpt: null },
+        { id: "c", title: "Contrat de l'API", href: "/methode#code", excerpt: null },
+        { id: "d", title: "Le modèle", href: "/methode#modele-fiabilite", excerpt: null },
+      ],
+      "Sources des données",
+    );
+    expect(out.map((c) => c.title)).toEqual(["Sources des données", "Le modèle"]);
+    expect(out[0].excerpt).toBe("Taux d'abandon, Population");
+  });
+
+  it("tells an answer reduced to a name from a real answer", async () => {
+    const { isThinAnswer } = await import("../agent");
+    expect(isThinAnswer("")).toBe(true);
+    expect(isThinAnswer("Nahouri")).toBe(true);
+    expect(isThinAnswer("Loroum : 27,9 % prévu en 2024/25.")).toBe(false);
+  });
+});

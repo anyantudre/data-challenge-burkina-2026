@@ -40,7 +40,8 @@ export default function SuggestedQuestions({
   disabled,
 }: {
   target: QuestionTarget | null;
-  onAsk: (question: string) => void;
+  /** The French question to send, and the text shown in the bubble (the label clicked). */
+  onAsk: (question: string, shown: { text: string; lang?: "mos" }) => void;
   disabled?: boolean;
 }) {
   const t = useT("assistant");
@@ -53,7 +54,10 @@ export default function SuggestedQuestions({
       <ul className={s.suggestList}>
         {items.map(({ key, vars }) => (
           <li key={key}>
-            <button type="button" className={s.suggestBtn} onClick={() => onAsk(fr(key, vars))} disabled={disabled} {...t.attrs(key, vars)}>
+            <button type="button" className={s.suggestBtn} onClick={() => {
+                const r = t.get(key, vars);
+                onAsk(fr(key, vars), r.lang === "mos" ? { text: r.text, lang: "mos" } : { text: r.text });
+              }} disabled={disabled} {...t.attrs(key, vars)}>
               <span>{t(key, vars)}</span>
               <svg viewBox="0 0 16 16" aria-hidden="true">
                 <path d="M3 8h9.5M8.5 4l4 4-4 4" />
