@@ -1,8 +1,10 @@
 // Class breaks for the choropleth.
-// - Observed years: quantiles over the OBSERVED values of every year of an indicator at a given
-//   level, so colours mean the same thing from one year to the next (forecasts never move them).
-// - Forecast year: the four risk classes of the model (below 5 %, 5 to 10, 10 to 20, 20 and above),
-//   the same thresholds as the API's risk_class.
+// - Dropout rates (abandon_primaire*): the four risk classes (below 5 %, 5 to 10, 10 to 20, 20 and
+//   above) in observed years as in the forecast year, so a colour means the same thing everywhere.
+//   The class is read on the rate rounded to one decimal, the figure the reader sees, the same rule
+//   as the API's risk_class (api/main.py, _risk).
+// - Other indicators: quantiles over the OBSERVED values of every year at a given level, so colours
+//   mean the same thing from one year to the next (forecasts never move them).
 
 // Sequential single-hue blue, light to dark (5 classes).
 export const PALETTE = ["#dbe5ef", "#a9c0d8", "#6f94ba", "#3f6d99", "#1f4466"];
@@ -51,7 +53,7 @@ export function quantileClasses(values: number[], k = PALETTE.length): Classes |
   return { breaks, min: xs[0], max: xs[xs.length - 1], palette: PALETTE, kind: "quantile" };
 }
 
-/** The four risk classes of a forecast dropout rate. `values` only set min and max. */
+/** The four risk classes of a dropout rate. `values` only set min and max. */
 export function riskClasses(values: number[] = []): Classes {
   const xs = values.filter((v) => Number.isFinite(v));
   return {
@@ -63,18 +65,34 @@ export function riskClasses(values: number[] = []): Classes {
   };
 }
 
-/** Risk class index (0 faible to 3 très élevé) of a rate, -1 when unknown. */
+/** Indicators classed with the four risk classes (dropout rates, observed and forecast). */
+export const isRiskIndicator = (id: string | null | undefined): boolean => !!id && id.startsWith("abandon_primaire");
+
+/**
+ * Rate rounded to one decimal as fmt() displays it: half up on the shortest decimal form of the
+ * number (9.95 shows "10,0", like Intl.NumberFormat and the API's Decimal(repr(v))).
+ */
+export function round1(v: number): number {
+  const a = Math.abs(v);
+  const s = String(a);
+  const r = s.includes("e") ? Math.round(a * 10) / 10 : Math.round(Number(`${s}e1`)) / 10;
+  return v < 0 ? -r : r;
+}
+
+/** Risk class index (0 faible to 3 très élevé) of a rate, read on the displayed value; -1 when unknown. */
 export function riskIndexOf(v: number | null | undefined): number {
   if (v == null || !Number.isFinite(v)) return -1;
+  const shown = round1(v);
   let i = 0;
-  while (i < RISK_THRESHOLDS.length && v >= RISK_THRESHOLDS[i]) i++;
+  while (i < RISK_THRESHOLDS.length && shown >= RISK_THRESHOLDS[i]) i++;
   return i;
 }
 
 export function classOf(v: number, c: Classes): number {
   let i = 0;
   if (c.kind === "risk") {
-    while (i < c.breaks.length && v >= c.breaks[i]) i++;
+    const shown = round1(v);
+    while (i < c.breaks.length && shown >= c.breaks[i]) i++;
   } else {
     while (i < c.breaks.length && v > c.breaks[i]) i++;
   }
@@ -102,4 +120,14 @@ export function riskIndex(label: string | null | undefined): number {
   if (!label) return -1;
   const k = norm(label);
   return RISK_LABELS.findIndex((l) => norm(l) === k);
+}
+
+/**
+ * Risk class of a row: the API label when it sends one (forecasts), else the class of the value
+ * shown (observed dropout rates, which the API does not class). -1 when unknown.
+ */
+export function riskOfRow(row: { value: number | null | undefined; risk_class?: string | null } | null | undefined): number {
+  if (!row) return -1;
+  const k = riskIndex(row.risk_class);
+  return k >= 0 ? k : riskIndexOf(row.value);
 }
