@@ -208,6 +208,10 @@ class Turn:
                  for y in re.findall(r"\b(?:19|20)\d{2}\b", m.content)]
         ctx = req.context
         self.allowed = allowed_numbers(years, ctx.year, len(ctx.sel or []))
+        # Thresholds of the question (« dépassent 10 % ») and of the filters: right only where the
+        # answer speaks of a threshold (see check).
+        self.thresholds: set[float] = {float(t.group(1).replace(",", ".")) for m in req.messages[-1:]
+                                       if m.role == "user" for t in _USER_THRESHOLD.finditer(m.content)}
         self.texts: list[str] = []  # strings of the tool outputs (quotations check)
         self.screen: tuple[int, int, str] | None = None  # kept, not evaluable, reading of the filter
         self.sources: list[str] = []
@@ -241,6 +245,10 @@ class Turn:
             if "year" not in new and ("ind" in new or "level" in new):
                 new["year"] = None
             self.shown.update(new)
+        if run.name == "screen_units":
+            for c in (run.args.get("filtre") or {}).get("criteres") or []:
+                if isinstance(c.get("seuil"), (int, float)):
+                    self.thresholds.add(abs(float(c["seuil"])))
         if run.name == "screen_units" and "n_retenues" in run.full:
             self.screen = (run.full["n_retenues"], run.full.get("n_non_evaluables", 0),
                            run.full.get("lecture", ""))
@@ -275,9 +283,36 @@ def view_runs(turn: Turn) -> list[ToolRun]:
     return [run]
 
 
+# Numbers right in a sentence of a given kind only: the level of the forecast interval (the prompt
+# asks for « intervalle de prévision à 80 % »), and the thresholds the user gave or the filter used.
+_INTERVAL_WORDS = re.compile(r"intervalle|fourchette", re.I)
+_THRESHOLD_WORDS = re.compile(
+    r"seuil|dépass|au-?\s?dessus|en dessous|au-?\s?delà|plus de|moins de|supérieur|"
+    r"inférieur|excèd|franchi|atteign|atteint", re.I)
+_USER_THRESHOLD = re.compile(r"(?<![\d,.])(\d{1,3}(?:[,.]\d+)?)[ \u00a0\u202f]*(?:%|pour ?cent|points?)", re.I)
+INTERVAL_LEVEL = 80.0
+
+
+def _in_sentences(text: str, words: re.Pattern, values: set[float]) -> set[str]:
+    """Raw numbers of `text` that are one of `values` in a sentence matching `words`."""
+    from api.agent.guard import _SENTENCE, matches, numbers_in
+
+    out: set[str] = set()
+    if not values:
+        return out
+    for sent in _SENTENCE.findall(text):
+        if words.search(sent):
+            out |= {raw for raw, v, d in numbers_in(sent) if matches(v, d, values)}
+    return out
+
+
 def check(text: str, turn: Turn) -> list[str]:
     """Numbers no tool explains, and filter counts that are not the filter's result."""
     bad = unverified(text, turn.allowed)
+    if bad:
+        ok = _in_sentences(text, _INTERVAL_WORDS, {INTERVAL_LEVEL}) | _in_sentences(
+            text, _THRESHOLD_WORDS, turn.thresholds)
+        bad = [b for b in bad if b not in ok]
     if turn.screen:
         bad += [c for c in wrong_counts(text, turn.screen[0], turn.screen[1]) if c not in bad]
     return bad

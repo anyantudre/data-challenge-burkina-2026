@@ -68,3 +68,61 @@ def test_a_verified_answer_passes_without_retry(client):
     cites = next(e for e in evs if e["event"] == "citations")["citations"]
     assert {"donnees:abandon_primaire", "methode:modele"} <= {c["id"] for c in cites}
     assert len(chain.calls) == 2
+
+
+def _checks(evs):
+    return [e for e in evs if e["event"] == "check"]
+
+
+def test_the_level_of_the_interval_is_never_unverified(client):
+    chain = FakeChain([
+        {"tools": [("unit_profile", {"pcode": "BF9101", "inds": ["abandon_primaire"]})]},
+        {"text": "Nabri : 24,6 % prévu en 2024/25, intervalle de prévision à 80 % entre 12,1 et 40,2 %."},
+    ])
+    use_chain(chain)
+    _, evs = chat(client, "Prévision pour Nabri ?")
+    assert _checks(evs) == [{"event": "check", "status": "ok", "unverified": []}]
+    assert len(chain.calls) == 2  # no new attempt
+
+
+def test_80_outside_the_interval_is_still_checked(client):
+    chain = FakeChain([
+        {"tools": [("unit_profile", {"pcode": "BF9101", "inds": ["abandon_primaire"]})]},
+        {"text": "Nabri : 24,6 % prévu en 2024/25, et 80 écoles fermées."},
+        {"text": "Nabri : 24,6 % prévu en 2024/25, et 80 écoles fermées."},
+    ])
+    use_chain(chain)
+    _, evs = chat(client, "Prévision pour Nabri ?")
+    assert _checks(evs)[-1]["unverified"] == ["80"]
+
+
+def test_the_threshold_of_the_question_is_right_where_the_answer_speaks_of_it(client):
+    chain = FakeChain([
+        {"tools": [("rank_units", {"ind": "abandon_primaire", "n": 6, "year": 2023})]},
+        {"text": "En 2023/24, 2 provinces dépassent 12 % d'abandon : Nabri (18,3 %) et Soubri (19,0 %)."},
+    ])
+    use_chain(chain)
+    _, evs = chat(client, "Combien de provinces dépassent 12 % d'abandon en 2023/24 ?")
+    assert _checks(evs) == [{"event": "check", "status": "ok", "unverified": []}]
+
+
+def test_a_number_of_the_question_proves_nothing_elsewhere(client):
+    chain = FakeChain([
+        {"tools": [("rank_units", {"ind": "abandon_primaire", "n": 6, "year": 2023})]},
+        {"text": "En 2023/24, Nabri a 18,3 % et Tolga 12 %."},
+        {"text": "En 2023/24, Nabri a 18,3 % et Tolga 12 %."},
+    ])
+    use_chain(chain)
+    _, evs = chat(client, "Combien de provinces dépassent 12 % d'abandon en 2023/24 ?")
+    assert _checks(evs)[-1]["unverified"] == ["12"]
+
+
+def test_the_threshold_of_a_filter_is_right_in_a_threshold_sentence(client):
+    chain = FakeChain([
+        {"tools": [("screen_units", {"filtre": {"criteres": [
+            {"indicateur": "abandon_primaire", "op": ">=", "seuil": 15, "annee": 2023}]}})]},
+        {"text": "Avec un seuil de 15 % en 2023/24, 2 provinces sont retenues : Nabri et Soubri."},
+    ])
+    use_chain(chain)
+    _, evs = chat(client, "Quelles provinces ont un fort abandon en 2023/24 ?")
+    assert _checks(evs)[-1]["unverified"] == []
