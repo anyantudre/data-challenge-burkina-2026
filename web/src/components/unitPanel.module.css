@@ -538,3 +538,8 @@ abbr.noteMark {
     font-size: 19px;
   }
 }
+
+/* « Comparer ces provinces » under the list of a region. */
+.provList + .button {
+  margin-top: 10px;
+}

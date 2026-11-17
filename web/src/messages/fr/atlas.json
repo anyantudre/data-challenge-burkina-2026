@@ -243,5 +243,15 @@
   "classement.rang_probable_ensemble": "Rang probable calculé seulement pour l'ensemble des élèves.",
   "unite.rang_indicatif": "indicatif\u00a0: incertitude calculée pour l'ensemble des élèves seulement",
   "recherche.ex": "{nom} (ex-{autre})",
-  "recherche.commune": "{nom} (commune de {autre})"
+  "recherche.commune": "{nom} (commune de {autre})",
+  "unite.ctx.titre": "Contexte",
+  "unite.ctx.derniere": "dernière valeur",
+  "unite.ctx.ecoles": "Écoles primaires fermées",
+  "unite.ctx.pdi": "Personnes déplacées internes",
+  "unite.ctx.achevement": "Achèvement du primaire",
+  "unite.ctx.pdi_note": "situation de mars 2023",
+  "unite.ctx.signalee": "valeur à vérifier",
+  "unite.comparer_provinces": "Comparer ces provinces",
+  "unite.comparer_4": "Comparer les 4 premières",
+  "unite.ctx.pendant": "pendant {annee}"
 }

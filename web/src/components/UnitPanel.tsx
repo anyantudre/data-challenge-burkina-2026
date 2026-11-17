@@ -17,7 +17,7 @@ import {
 import Link from "next/link";
 import { api, ApiError, type Source } from "@/lib/api";
 import { RISK_LABELS, riskIndexOf, riskOfRow, round1 } from "@/lib/classify";
-import { fmt, fmt1, fmtDelta, LEVEL_LABEL, ordinal, schoolYear } from "@/lib/format";
+import { fmt, fmt1, fmtDelta, LEVEL_LABEL, numberFormat, ordinal, schoolYear } from "@/lib/format";
 import { useLang, useT } from "@/lib/i18n";
 import { mapBus, useMapState } from "@/lib/mapBus";
 import { genderOf } from "@/lib/indicators";
@@ -90,6 +90,14 @@ type State =
   | { status: "loading" }
   | { status: "error"; message: string; notFound: boolean }
   | { status: "ok"; card: UnitCard; source: Source };
+
+/** Context figures of the panel (same sources as the printable fiche), first id found wins. */
+const CONTEXT_ROWS: { key: string; ids: string[]; pct?: boolean }[] = [
+  { key: "ecoles", ids: ["ecoles_fermees_primaire_province", "ecoles_fermees_primaire"] },
+  { key: "pdi", ids: ["pdi_total"] },
+  { key: "achevement", ids: ["taux_achevement_primaire"], pct: true },
+];
+const nf0 = numberFormat({ maximumFractionDigits: 0 });
 
 const ACCENT = "#2c5a85";
 const INK = "#16191d";
@@ -466,6 +474,40 @@ function Loaded({
       </section>
     ) : null;
 
+  // Why this unit matters: three context figures of the printable fiche, each with its own year.
+  const contextRows = CONTEXT_ROWS.flatMap((c) => {
+    const pts = (id: string) => (card.series[id] ?? []).filter((p) => p.kind === "observed" && p.value != null);
+    const id = c.ids.find((i) => pts(i).length > 0);
+    const p = id ? pts(id).at(-1) : undefined;
+    if (!p || p.value == null) return [];
+    // Closed schools of year A count the closures of A-1 (same reading as the assistant and the filter).
+    const year = c.key === "ecoles" ? t("unite.ctx.pendant", { annee: schoolYear(p.year - 1) }) : schoolYear(p.year);
+    return [{ key: c.key, value: c.pct ? fmt(p.value, "%") : nf0.format(p.value), year, note: p.note ?? null }];
+  });
+  const contextBlock =
+    contextRows.length > 0 ? (
+      <section className={s.section} aria-labelledby="ctx-title">
+        <h3 id="ctx-title" className={s.h3}>
+          <span>{t("unite.ctx.titre")}</span>
+          <span className={s.muted}>{t("unite.ctx.derniere")}</span>
+        </h3>
+        <dl className={s.fcList}>
+          {contextRows.map((r) => (
+            <div key={r.key}>
+              <dt>{t(`unite.ctx.${r.key}`)}</dt>
+              <dd>
+                {r.value} <small>{r.year}</small>
+                {r.key === "pdi" ? <small> ({t("unite.ctx.pdi_note")})</small> : null}
+                {r.note ? (
+                  <small title={r.note}> ({t("unite.ctx.signalee")})</small>
+                ) : null}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    ) : null;
+
   const provincesBlock =
     isRegion && provinces && provinces.length > 0 ? (
       <section className={s.section} aria-labelledby="unit-provinces">
@@ -508,6 +550,20 @@ function Loaded({
             );
           })}
         </ul>
+        {provinces.length > 1 ? (
+          <button
+            type="button"
+            className={s.button}
+            onClick={() => {
+              // One gesture: the provinces of the list (at most 4, in the order shown) go to the comparison.
+              mapBus.apply({ type: "add_to_basket", pcodes: provinces.slice(0, 4).map((p) => p.pcode) });
+              mapBus.apply({ type: "set_onglet", onglet: "selection" });
+              mapBus.apply({ type: "set_outil", outil: "comparer" });
+            }}
+          >
+            {provinces.length > 4 ? t("unite.comparer_4") : t("unite.comparer_provinces")}
+          </button>
+        ) : null}
       </section>
     ) : null;
 
@@ -564,6 +620,7 @@ function Loaded({
           {isForecastView ? forecastBlock : null}
           {observedBlock}
           {isForecastView ? null : forecastBlock}
+          {contextBlock}
           {provincesBlock}
 
           <section className={s.section} aria-labelledby="evo-title">
