@@ -130,7 +130,9 @@ export default function MethodePage() {
             <dd>
               Abandon des filles et des garçons, redoublement, admission, scolarisation, achèvement, élèves par
               enseignant, écoles fermées, population de 5 à 14 ans, personnes déplacées internes, pauvreté en 2019.
-              Chacun n&apos;existe qu&apos;aux niveaux où sa source le publie.
+              Chacun n&apos;existe qu&apos;aux niveaux où sa source le publie. La densité, la population et la part des
+              filles parmi les 5 à 14 ans existent aussi d&apos;après WorldPop, source alternative&nbsp;: la liste ne
+              propose cette variante qu&apos;au niveau des communes, où elle est la seule.
             </dd>
             <dt>Niveaux</dt>
             <dd>
@@ -140,10 +142,12 @@ export default function MethodePage() {
             </dd>
             <dt>Classes de couleur</dt>
             <dd>
-              Années observées&nbsp;: cinq classes par quantiles, calculées une seule fois sur toutes les années
-              observées de l&apos;indicateur au niveau affiché, pour qu&apos;une même couleur garde le même sens
-              d&apos;une année à l&apos;autre. Prévision 2024/25&nbsp;: quatre classes de risque (moins de 5&nbsp;%, 5
-              à 10&nbsp;%, 10 à 20&nbsp;%, 20&nbsp;% et plus).
+              Taux d&apos;abandon (tous élèves, filles, garçons)&nbsp;: quatre classes de risque (moins de 5&nbsp;%, 5
+              à 10&nbsp;%, 10 à 20&nbsp;%, 20&nbsp;% et plus), les mêmes pour les années observées et pour la prévision
+              2024/25. La classe se lit sur le taux arrondi à une décimale, celui qui est affiché&nbsp;; une valeur
+              signalée ne reçoit jamais de classe. Autres indicateurs&nbsp;: cinq classes par quantiles, calculées une
+              seule fois sur toutes les années observées de l&apos;indicateur au niveau affiché, pour qu&apos;une même
+              couleur garde le même sens d&apos;une année à l&apos;autre.
             </dd>
             <dt>Pas de donnée</dt>
             <dd>Hachures grises. Une valeur absente n&apos;est jamais remplacée par zéro.</dd>
