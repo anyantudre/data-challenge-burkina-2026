@@ -1,11 +1,9 @@
 "use client";
 // Screen bar of the printable reports: the brand and the way back to the map (in the reader's
-// language, read from the URL since the report itself stays in French), demo badge, theme, print
-// button. Hidden in print.
+// language), demo badge, theme, print button. Hidden in print.
 import Image from "next/image";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { LANGS, translate, useT, type Lang } from "@/lib/i18n";
+import { useLang, useT } from "@/lib/i18n";
 import { Icon } from "@/components/shell/icons";
 import { Button, buttonClass } from "@/components/ui/Button";
 import ThemeToggle from "@/components/ui/ThemeToggle";
@@ -13,11 +11,11 @@ import r from "./rapport.module.css";
 
 export default function Toolbar({ demo, canPrint }: { demo: boolean; canPrint: boolean }) {
   const t = useT("assistant");
-  const q = useSearchParams();
-  const raw = q.get("lang");
-  const lang: Lang = (LANGS as readonly string[]).includes(raw ?? "") ? (raw as Lang) : "fr";
-  const back = translate(lang, "common", "action.retour_carte");
-  const brand = translate(lang, "shell", "marque.accueil");
+  const tc = useT("common");
+  const ts = useT("shell");
+  const { lang } = useLang();
+  const back = tc.get("action.retour_carte");
+  const brand = ts.get("marque.accueil");
   const home = lang === "fr" ? "/" : `/?lang=${lang}`;
   return (
     <header className={r.toolbar}>

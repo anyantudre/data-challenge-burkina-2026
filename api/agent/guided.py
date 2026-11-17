@@ -621,7 +621,7 @@ def intent_audio(run: Runner, u: dict) -> str:
     if out is None:
         return f"Il n'y a pas encore de résumé audio en mooré pour {u['name']}."
     return (f"Résumé audio de {u['name']} en mooré, sous cette réponse{NB}: voix de synthèse, "
-            f"traduction automatique, non relue.")
+            f"traduction automatique.")
 
 
 def intent_view(run: Runner, q: str) -> str:

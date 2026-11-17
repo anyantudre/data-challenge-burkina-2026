@@ -24,7 +24,7 @@ export const LIMITS = {
 
 export const PCODE_RE = /^(R13_)?BF\d{2,6}$/;
 export const INDICATOR_RE = /^[a-z][a-z0-9_]{1,63}$/;
-export const MT_MENTION = "traduction automatique, non relue";
+export const MT_MENTION = "traduction automatique";
 
 export const isPcode = (s: unknown): s is string => typeof s === "string" && PCODE_RE.test(s);
 export const isIndicatorId = (s: unknown): s is string => typeof s === "string" && INDICATOR_RE.test(s);

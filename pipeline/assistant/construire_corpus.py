@@ -31,7 +31,8 @@ WHITELIST = [
     ("docs/strategie_etl.md", "Stratégie ETL", "/methode#code"),
     ("docs/api-contract.md", "Contrat de l'API", "/methode#code"),
 ]
-METHODE = "web/src/app/methode/page.tsx"
+METHODE = "web/src/app/methode/MethodeContent.tsx"
+METHODE_FR = "web/src/messages/fr/methode.json"  # French text of the keys used by METHODE
 EXCLUDED = {"docs/analyse_challenge.md"}
 MAX_CHARS = 1400  # about 350 tokens per passage
 
@@ -99,9 +100,21 @@ def markdown_sections(path: Path, doc_title: str, href: str, rel: str) -> list[d
     return out
 
 
-def methode_sections(path: Path) -> list[dict]:
-    """Visible text of each <section id> of the /methode page (JSX tags and expressions removed)."""
+def resolve_keys(src: str, messages: dict[str, str]) -> str:
+    """Puts the French text of the catalogue in place of each {t("key")} or {t("key", {...})}; a key
+    built at run time (template literal) is removed like any other expression."""
+    src = re.sub(r"\{\s*t\(\s*`[^`]*`\s*\)\s*\}", " ", src)
+    return re.sub(r'\{\s*t\(\s*"([^"]+)"\s*(?:,\s*\{[^{}]*\})?\s*\)\s*\}',
+                  lambda k: html.escape(messages.get(k.group(1), " "), quote=False), src)
+
+
+def methode_sections(path: Path, messages: Path | None = None) -> list[dict]:
+    """Visible text of each <section id> of the /methode page (catalogue keys resolved in French, JSX
+    tags and expressions removed)."""
     src = path.read_text(encoding="utf-8")
+    msgs = messages or path.parents[4] / METHODE_FR
+    if msgs.exists():
+        src = resolve_keys(src, json.loads(msgs.read_text(encoding="utf-8")))
     out = []
     for m in re.finditer(r'<section id="([a-z0-9-]+)"[^>]*>(.*?)</section>', src, flags=re.DOTALL):
         sid, body = m.group(1), m.group(2)
@@ -161,7 +174,7 @@ def build(root: Path = ROOT, gold: Path | None = None) -> tuple[list[dict], int]
         if p.exists():
             chunks += markdown_sections(p, title, href, rel)
     if (root / METHODE).exists():
-        chunks += methode_sections(root / METHODE)
+        chunks += methode_sections(root / METHODE, root / METHODE_FR)
     chunks += model_summary(gold or root / "data" / "gold")
     kept = [c for c in chunks if not suspect(c["title"] + "\n" + c["text"])]
     seen, out = set(), []

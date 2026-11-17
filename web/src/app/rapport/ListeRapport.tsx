@@ -5,7 +5,7 @@
 // - liste=<pcodes>: those provinces only (identifiers checked, at most MAX_ROWS rows).
 // Every value is the atlas's: forecast rows of GET /indicators/abandon_primaire/values, rank and
 // probable rank from the province table and GET /model (rankItems + rankRanges, same pcode order
-// and seed as the atlas), estimated pairs from sharedEstimates. The page stays in French.
+// and seed as the atlas), estimated pairs from sharedEstimates. The page follows the reader's language.
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -21,6 +21,7 @@ import type { ValueRow } from "@/lib/types";
 import { rankRanges } from "@/lib/uncertainty";
 import { fmtRate, rankItems, useModelInfo, useProvinceTable } from "@/lib/useProvinceTable";
 import { loadModelQuality, modelLimit, type ModelQuality } from "./modelQuality";
+import MtNotice from "@/components/shell/MtNotice";
 import Toolbar from "./Toolbar";
 import r from "./rapport.module.css";
 
@@ -158,6 +159,7 @@ export default function ListeRapport() {
 
   return (
     <div className={r.page}>
+      <MtNotice />
       <Toolbar demo={!!view?.demo} canPrint={!!view} />
       <main>
         <article className={r.sheet}>

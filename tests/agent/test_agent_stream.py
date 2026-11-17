@@ -388,7 +388,7 @@ def test_status_without_key_is_guided(client):
 def test_translate_precomputed_then_none(client):
     r = client.post("/agent/translate", json={"text": "Province Nabri. Texte de synthèse."}).json()
     assert r == {"text_mos": "Porvẽnsã Nabri.", "source": "precomputed",
-                 "mention": "traduction automatique, non relue"}
+                 "mention": "traduction automatique"}
     r = client.post("/agent/translate", json={"text": "Une phrase sans traduction connue."}).json()
     assert r["text_mos"] is None and r["source"] == "none"
     assert client.post("/agent/translate", json={"text": "x" * 601}).status_code == 422

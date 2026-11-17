@@ -134,7 +134,7 @@ make fiches       # textes des fiches audio (data/gold/audio/*.json)
 make corpus       # corpus de documentation de l'assistant
 make audio-mt     # traduction mooré des fiches (GPU local, MOORE_PY)
 make audio-tts    # voix de synthèse mooré (GPU local, TTS_PY)
-make ui-mos       # chaînes d'interface en mooré (traduction automatique, non relue)
+make ui-mos       # chaînes d'interface en mooré (traduction automatique)
 make serve-bundle # paquet de service de l'API hébergée (jamais dans git)
 make test-web     # tests vitest du front
 ```

@@ -50,7 +50,7 @@ Hors développement (`next build`, export statique), le repli est coupé : aucun
 
 `src/components/shell/` porte la coquille commune aux pages (lot coquille) :
 
-- `AppShell` : rail de navigation à gauche (56 px replié, 288 px déplié ; en colonne à partir de 1280 px, en surcouche de 1024 à 1279 px), colonne centrale, colonne droite facultative, barre basse de 5 entrées sous 1024 px. État déplié dans l'URL (`nav=1`) et en préférence locale (écrans larges seulement). Échap ferme la surcouche ou le tiroir et rend le focus au bouton qui l'a ouvert. Lien d'évitement, bannière « Traduction automatique, non relue » en mooré, ligne d'état du réveil de l'API.
+- `AppShell` : rail de navigation à gauche (56 px replié, 288 px déplié ; en colonne à partir de 1280 px, en surcouche de 1024 à 1279 px), colonne centrale, colonne droite facultative, barre basse de 5 entrées sous 1024 px. État déplié dans l'URL (`nav=1`) et en préférence locale (écrans larges seulement). Échap ferme la surcouche ou le tiroir et rend le focus au bouton qui l'a ouvert. Lien d'évitement, bannière « Traduction automatique » en mooré, ligne d'état du réveil de l'API.
 - `SideNav` et `navTree.ts` : arbre Atlas, Décider, Assistant, Fiches, Méthode ; une section dépliable par bouton, flèches haut et bas, droite et gauche, Début et Fin ; `aria-current` calculé depuis l'URL et le bus de carte.
 - `RightTabs` : onglets génériques (`role="tablist"`, flèches), onglet actif = `onglet` du bus de carte (donc dans l'URL), repliable en bande de 45 px, feuille basse à trois hauteurs sous 1024 px.
 - `LangSwitch` : Français / Mooré (`lang=mos` dans l'URL).

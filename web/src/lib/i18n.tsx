@@ -146,7 +146,7 @@ export function setLang(lang: Lang): void {
 const LangOverride = createContext<Lang | null>(null);
 
 /**
- * Language of a subtree. `lang` forces a language (tests, a printable page that stays in French).
+ * Language of a subtree. `lang` forces a language (tests, a page that must stay in French).
  * <html lang> follows the interface language (WCAG 3.1.1): "mos" when the interface is in Mooré,
  * and t.attrs marks the texts left in French with lang="fr". A page that forces French keeps
  * <html lang="fr"> (data-lang-force, set by the inner provider whose effect runs first).

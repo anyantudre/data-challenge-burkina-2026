@@ -16,12 +16,13 @@ import { IconButton } from "@/components/ui/Button";
 import ThemeButton from "@/components/ui/ThemeButton";
 import { setTheme, useTheme } from "@/components/ui/ThemeToggle";
 import type { Outil } from "@/lib/agentTypes";
-import { translate, useLang, useT } from "@/lib/i18n";
+import { useLang, useT } from "@/lib/i18n";
 import { mapBus as defaultBus, useMapState, useMapUrlSync, type MapBus } from "@/lib/mapBus";
 import ApiWakeNotice from "./ApiWakeNotice";
 import CommandPalette, { type CommandUnits, type ShellCommand } from "./CommandPalette";
 import { Icon } from "./icons";
 import LangSwitch from "./LangSwitch";
+import MtNotice from "./MtNotice";
 import { BOTTOM_BAR, NAV_PARAM, NAV_TREE, activeEntry, hrefFor, type NavTarget } from "./navTree";
 import { panelStore, usePanel } from "./panelStore";
 import SideNav, { followInPlace } from "./SideNav";
@@ -285,7 +286,7 @@ export default function AppShell({
         </a>
       ))}
 
-      {lang === "mos" && <MtNotice />}
+      <MtNotice />
 
       <header className={s.topbar} inert={hidden}>
         <button
@@ -525,24 +526,5 @@ function Brand({ className, pathname, children }: { className: string; pathname:
         </Link>
       )}
     </SearchAware>
-  );
-}
-
-/**
- * Notice of the Mooré interface, a named region at the top of every page: the Mooré sentence first
- * (when the catalogue has one), then the French mention, complete and at body size, because it
- * is a mention of honesty for the readers of the French reference.
- */
-function MtNotice() {
-  const mos = translate("mos", "shell", "bandeau.mt");
-  return (
-    <section className={s.mtBanner} aria-label={translate("fr", "shell", "bandeau.titre").text} lang="fr">
-      {mos.lang === "mos" ? (
-        <span lang="mos" className={s.mtMos}>
-          {mos.text}
-        </span>
-      ) : null}
-      <span>{translate("fr", "shell", "bandeau.mt").text}</span>
-    </section>
   );
 }

@@ -15,16 +15,16 @@
   --on-ink: #ffffff;
 
   /* One accent */
-  --accent: #0b7364;
-  --accent-ink: #095f53; /* accent as text and links */
-  --accent-soft: #e2f2ef;
+  --accent: #1f4f8a;
+  --accent-ink: #1f4f8a; /* accent as text and links */
+  --accent-soft: #e4edf7;
   --on-accent: #ffffff;
   --focus: var(--accent);
   --danger: #b42318;
   --danger-soft: #fdecea;
   --warn-ink: #8a5300;
   --warn-bg: #fbf1df;
-  --ok: #17703f;
+  --ok: #245ea3;
   --scrim: rgb(15 22 30 / 0.32);
 
   /* Legacy names kept by the pages until their own redesign */
@@ -119,15 +119,15 @@
     --rule-strong: #6b7885;
     --on-ink: #0b0f14;
 
-    --accent: #3ccbb2;
-    --accent-ink: #6dd9c6;
-    --accent-soft: #0f2a27;
-    --on-accent: #03201b;
+    --accent: #6ea8e6;
+    --accent-ink: #93c0ee;
+    --accent-soft: #13233a;
+    --on-accent: #071423;
     --danger: #ff8a7a;
     --danger-soft: #341612;
     --warn-ink: #f2b65a;
     --warn-bg: #2c210f;
-    --ok: #5fcb8f;
+    --ok: #7fb4ea;
     --scrim: rgb(0 0 0 / 0.55);
 
     --obs-1: #1f3249;

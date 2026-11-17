@@ -109,7 +109,7 @@ export default function FichesIndex() {
   const count = shownGroups.reduce((n, g) => n + g.units.length, 0) + shownRegions.length;
   const loading = !error && (!provinces || !regions);
 
-  // The language follows every link (the fiche stays in French, its back link and the atlas do not).
+  // The language follows every link (fiche, report and atlas).
   const langQs = lang === "fr" ? "" : `?lang=${lang}`;
   const item = (u: Unit, level: "province" | "region") => {
     // In Mooré, a speaker link beside the name opens the unit in the atlas, where the player is.

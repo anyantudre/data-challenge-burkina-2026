@@ -4,8 +4,11 @@
 
 Rerun after every change of the French messages. Rules:
 - the glossary (pipeline/moore/glossaire.json) is applied first, to whole values;
-- keys of `ne_pas_traduire`, values longer than `longueur_max` and values the checks reject are left
-  out of the Mooré file, so the interface falls back to French key by key;
+- keys of `ne_pas_traduire` and values the checks reject are left out of the Mooré file, so the
+  interface falls back to French key by key;
+- values longer than `longueur_max` are translated sentence by sentence (split on sentence ends,
+  each sentence checked, then rejoined); a value of several sentences rejected as a whole is retried
+  once that way;
 - placeholders such as {count} or {annee} are swapped for sentinels during translation and must come
   back exactly once;
 - a group of `groupes_distincts` whose Mooré values collide stays entirely in French.
@@ -101,6 +104,60 @@ def controles(mos: str, fr: str) -> list[str]:
     return err
 
 
+# Sentence end: . ! ? or … followed by a space and a capital, a digit, an opening quote or bracket,
+# or a placeholder.
+FIN_PHRASE = re.compile(r"(?<=[.!?…])\s+(?=[«(\"A-ZÀ-ÖØ-Þ0-9{])")
+
+
+def phrases(v: str) -> list[str]:
+    return [p for p in FIN_PHRASE.split(v.strip()) if p.strip()]
+
+
+def traduire_phrases(tr, vals: dict[str, str], termes: dict[str, str], essais: int = 3) -> dict[str, tuple[str | None, str]]:
+    """Sentence by sentence translation of `vals`: key -> (Mooré or None, report).
+
+    Each sentence goes through the glossary, the placeholder sentinels and the checks of a short
+    value (up to `essais` sentinel sets); the rejoined value is checked again as a whole, except for
+    the repeated trigram, checked within each sentence (two sentences may share three words).
+    """
+    morceaux = {k: phrases(v) for k, v in vals.items()}
+    faites: dict[str, str] = {}
+    erreurs: dict[str, str] = {}
+    a_faire = []
+    for p in dict.fromkeys(p for ps in morceaux.values() for p in ps):
+        if not re.search(r"[A-Za-zÀ-ÿ]", PLACEHOLDER.sub("", p)):
+            faites[p] = p
+        elif norm(p) in termes:
+            faites[p] = capitaliser(termes[norm(p)], p)
+        else:
+            a_faire.append(p)
+    for e in range(essais):
+        if not a_faire:
+            break
+        sondes = {p: sonde(p, e) for p in a_faire}
+        sorties = tr.traduire([sondes[p][0] for p in a_faire])
+        reste = []
+        for p, o in zip(a_faire, sorties):
+            mos = restaurer(o, sondes[p][1])
+            errs = ["marqueurs"] if mos is None else controles(mos, p)
+            if errs:
+                reste.append(p)
+                erreurs[p] = ", ".join(errs) + f" ({o})"
+            else:
+                faites[p] = mos
+        a_faire = reste
+    out: dict[str, tuple[str | None, str]] = {}
+    for k, ps in morceaux.items():
+        manque = [p for p in ps if p not in faites]
+        if manque:
+            out[k] = (None, f"phrase rejetee {len(manque)}/{len(ps)} : {erreurs.get(manque[0], '')}")
+            continue
+        mos = " ".join(faites[p] for p in ps)
+        errs = [x for x in controles(mos, vals[k]) if x != "trigramme"]
+        out[k] = (None, "phrases : " + ", ".join(errs)) if errs else (mos, f"traduite phrase par phrase ({len(ps)})")
+    return out
+
+
 def exclue(key: str, motifs: list[str]) -> bool:
     return any(fnmatch.fnmatchcase(key, m) for m in motifs)
 
@@ -108,19 +165,19 @@ def exclue(key: str, motifs: list[str]) -> bool:
 def traduire_espace(tr, fr: dict[str, str], gl: dict, essais: int = 3) -> tuple[dict[str, str], dict]:
     termes = {norm(k): v["mos"] for k, v in gl.get("termes", {}).items()}
     out, rapport = {}, {}
-    a_traduire = []
+    a_traduire, longues = [], []
     for k, v in fr.items():
         if not isinstance(v, str):
             rapport[k] = "ignoree : pas une chaine"
         elif exclue(k, gl.get("ne_pas_traduire", [])):
             rapport[k] = "francais : exclue"
-        elif len(v) > gl.get("longueur_max", 160):
-            rapport[k] = "francais : trop longue"
         elif not re.search(r"[A-Za-zÀ-ÿ]", PLACEHOLDER.sub("", v)):
             rapport[k] = "francais : rien a traduire"
         elif norm(v) in termes:
             out[k] = capitaliser(termes[norm(v)], v)
             rapport[k] = "glossaire"
+        elif len(v) > gl.get("longueur_max", 160):
+            longues.append(k)
         else:
             a_traduire.append(k)
     for e in range(essais):
@@ -139,6 +196,14 @@ def traduire_espace(tr, fr: dict[str, str], gl: dict, essais: int = 3) -> tuple[
                 out[k] = mos
                 rapport[k] = f"traduite (essai {e + 1})"
         a_traduire = reste
+    # long values, and rejected values of several sentences (retried once), sentence by sentence
+    reprises = [k for k in a_traduire if len(phrases(fr[k])) > 1]
+    for k, (mos, why) in traduire_phrases(tr, {k: fr[k] for k in longues + reprises}, termes, essais).items():
+        if mos is None:
+            rapport[k] = "francais : " + ("" if k in longues else rapport[k] + " ; ") + why
+        else:
+            out[k] = mos
+            rapport[k] = why
     # two different French values rendered by the same Mooré text would mislead: both stay in French
     par_mos: dict[str, set[str]] = {}
     for k, v in out.items():

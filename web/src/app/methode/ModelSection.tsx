@@ -3,34 +3,34 @@
 // (data/gold/modele_evaluation.json and residus_backtest.json), loaded once by ModelProvider and
 // read by each block. Nothing is shown before the API answers. The model section opens on a short
 // conclusion for decision makers (same wording as the limits of the printable report); the full
-// comparison of the candidates is folded. The page stays in French.
+// comparison of the candidates is folded. Texts: messages/<lang>/methode.json and assistant.json.
 import { createContext, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { api, ApiError, type ModelSummary } from "@/lib/api";
 import { fmt1, numberFormat, schoolYear } from "@/lib/format";
-import { translate, type Vars } from "@/lib/i18n";
+import { useT } from "@/lib/i18n";
 import Reveal from "./Reveal";
 import m from "./methode.module.css";
 
 const nf2 = numberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const nfInt = numberFormat({ maximumFractionDigits: 0 });
-const tr = (key: string, vars?: Vars) => translate("fr", "assistant", key, vars).text;
 
+/** Catalogue keys of the candidates' names. */
 const MODEL_LABEL: Record<string, string> = {
-  persistance: "Dernière valeur connue",
-  moyenne_province: "Moyenne des taux passés de la province",
-  mediane_province: "Médiane des taux passés de la province",
-  ridge: "Régression ridge sur l'historique et le contexte",
-  gbm: "Gradient boosting",
-  gbm_robuste: "Gradient boosting, perte robuste",
+  persistance: "modele.nom.persistance",
+  moyenne_province: "modele.nom.moyenne_province",
+  mediane_province: "modele.nom.mediane_province",
+  ridge: "modele.nom.ridge",
+  gbm: "modele.nom.gbm",
+  gbm_robuste: "modele.nom.gbm_robuste",
 };
 /** Short names for the bars, where the long ones do not fit. */
 const MODEL_SHORT: Record<string, string> = {
-  persistance: "Dernière valeur",
-  moyenne_province: "Moyenne province",
-  mediane_province: "Médiane province",
-  ridge: "Ridge",
-  gbm: "Gradient boosting",
-  gbm_robuste: "Boosting robuste",
+  persistance: "modele.court.persistance",
+  moyenne_province: "modele.court.moyenne_province",
+  mediane_province: "modele.court.mediane_province",
+  ridge: "modele.court.ridge",
+  gbm: "modele.court.gbm",
+  gbm_robuste: "modele.court.gbm_robuste",
 };
 
 /** Candidates that read the province's own dropout history only (no context variable). */
@@ -70,19 +70,19 @@ export function ModelProvider({ children }: { children: ReactNode }) {
 
 /** Loading or unavailable, said once at the top of the model section. */
 export function ModelStatus() {
+  const t = useT("methode");
   const { data, error } = useModel();
   if (data) return null;
   if (error) {
     return (
       <p className={m.notice} role="status">
-        Les résultats du modèle ne sont pas disponibles pour le moment. Ils sont lus sur le serveur de données, jamais
-        recopiés dans la page.
+        {t("modele.indisponible")}
       </p>
     );
   }
   return (
     <p className={m.notice} role="status" aria-live="polite">
-      Chargement des résultats du modèle…
+      {t("modele.chargement")}
     </p>
   );
 }
@@ -91,6 +91,8 @@ export function ModelStatus() {
 
 /** Three sentences: errors and top 10, meaning of the interval, unstable forecasts. */
 export function ModelConclusion() {
+  const t = useT("methode");
+  const tr = useT("assistant");
   const { data } = useModel();
   if (!data) return null;
   const best = data.candidats.find((c) => c.retenu);
@@ -105,7 +107,10 @@ export function ModelConclusion() {
           ? tr("page.limite_modele", {
               mae: fmt1(mae),
               mae_backtest: best?.mae_backtest != null ? fmt1(best.mae_backtest) : "n.d.",
-              annees_backtest: bt.length > 1 ? `${schoolYear(bt[0])} à ${schoolYear(bt[bt.length - 1])}` : "n.d.",
+              annees_backtest:
+                bt.length > 1
+                  ? t("couverture.de_a", { debut: schoolYear(bt[0]), fin: schoolYear(bt[bt.length - 1]) })
+                  : "n.d.",
               largeur:
                 data.intervalle.largeur_mediane != null
                   ? nfInt.format(Math.round(data.intervalle.largeur_mediane))
@@ -132,37 +137,37 @@ export function ModelConclusion() {
 
 /** Role of each school year: learning only, backtest (choice of the model), test, forecast. */
 function YearRoles({ data }: { data: ModelSummary }) {
+  const t = useT("methode");
   const last = data.annee_prevision ?? data.annee_test ?? FIRST_YEAR;
   const ys = Array.from({ length: Math.max(0, last - FIRST_YEAR + 1) }, (_, i) => FIRST_YEAR + i);
   const role = (y: number) =>
     y === data.annee_prevision ? "pv" : y === data.annee_test ? "ts" : data.annees_backtest.includes(y) ? "bt" : "ap";
-  const name = { ap: "apprentissage", bt: "backtest", ts: "test", pv: "prévision" } as const;
   return (
     <div className={m.yearsWrap}>
-      <ol className={m.years} aria-label="Rôle de chaque année scolaire">
+      <ol className={m.years} aria-label={t("roles.aria")}>
         {ys.map((y) => (
           <li key={y} data-role={role(y)}>
             <span>{schoolYear(y)}</span>
-            <span className={m.srOnly}>, {name[role(y)]}</span>
+            <span className={m.srOnly}>, {t(`roles.${role(y)}`)}</span>
           </li>
         ))}
       </ol>
       <p className={m.key} aria-hidden="true">
         <span>
           <i data-role="ap" />
-          apprentissage seulement
+          {t("roles.cle_ap")}
         </span>
         <span>
           <i data-role="bt" />
-          backtest, choix du modèle
+          {t("roles.cle_bt")}
         </span>
         <span>
           <i data-role="ts" />
-          test, gardée de côté
+          {t("roles.cle_ts")}
         </span>
         <span>
           <i data-role="pv" />
-          prévision
+          {t("roles.cle_pv")}
         </span>
       </p>
     </div>
@@ -171,33 +176,34 @@ function YearRoles({ data }: { data: ModelSummary }) {
 
 /** Mean absolute error of each candidate on the backtest years (bars) and on the test year. */
 function ErrorBars({ data }: { data: ModelSummary }) {
+  const t = useT("methode");
   const max = Math.max(1, ...data.candidats.map((c) => c.mae_backtest ?? 0));
   return (
     <Reveal as="figure" className={m.fig}>
       <figcaption>
-        <b>Erreur absolue moyenne de chaque candidat</b>
-        <span>en points de taux</span>
+        <b>{t("erreurs.titre")}</b>
+        <span>{t("erreurs.sous_titre")}</span>
       </figcaption>
       <div
         className={m.mae}
         role="table"
-        aria-label="Erreur absolue moyenne par candidat, au backtest et sur l'année de test"
+        aria-label={t("erreurs.aria")}
       >
         <div className={m.maeHead} role="row">
-          <span role="columnheader">Candidat</span>
+          <span role="columnheader">{t("erreurs.candidat")}</span>
           <span aria-hidden="true" />
           <span role="columnheader" className={m.numCell}>
-            backtest
+            {t("erreurs.backtest")}
           </span>
           <span role="columnheader" className={m.numCell}>
-            test
+            {t("erreurs.test")}
           </span>
         </div>
         {data.candidats.map((c, i) => (
           <div key={c.model} className={m.maeRow} data-retenu={c.retenu ? "" : undefined} role="row">
             <span role="rowheader">
-              {MODEL_SHORT[c.model] ?? c.model}
-              {c.retenu ? <span className={m.kept}>retenu</span> : null}
+              {MODEL_SHORT[c.model] ? t(MODEL_SHORT[c.model]) : c.model}
+              {c.retenu ? <span className={m.kept}>{t("modele.retenu")}</span> : null}
             </span>
             <span className={m.track} aria-hidden="true">
               <i style={{ ...vi(i), width: `${((c.mae_backtest ?? 0) / max) * 100}%` }} />
@@ -212,14 +218,14 @@ function ErrorBars({ data }: { data: ModelSummary }) {
         ))}
       </div>
       <p className={m.small}>
-        L&apos;erreur moyenne la plus faible sur {years(data.annees_backtest)} l&apos;emporte&nbsp;; la colonne
-        «&nbsp;test&nbsp;» mesure l&apos;année {schoolYear(data.annee_test)}, gardée de côté.
+        {t("erreurs.note", { annees: years(data.annees_backtest), annee: schoolYear(data.annee_test) })}
       </p>
     </Reveal>
   );
 }
 
 function Scatter({ data }: { data: ModelSummary }) {
+  const t = useT("methode");
   const pts = data.points_test.filter((p) => p.observe != null && p.prevu != null) as {
     province_nom: string;
     observe: number;
@@ -240,14 +246,14 @@ function Scatter({ data }: { data: ModelSummary }) {
   return (
     <Reveal as="figure" className={m.fig}>
       <figcaption>
-        <b>Observé contre prévu, test {year}</b>
-        <span>{pts.length} anciennes provinces</span>
+        <b>{t("nuage.titre", { annee: year })}</b>
+        <span>{t("nuage.sous_titre", { count: pts.length })}</span>
       </figcaption>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className={m.chart}
         role="img"
-        aria-label={`Taux d'abandon prévu en fonction du taux observé en ${year}, ${pts.length} anciennes provinces. Les points proches de la diagonale sont bien prévus.`}
+        aria-label={t("nuage.aria", { annee: year, count: pts.length })}
       >
         {ticks.map((v) => (
           <g key={v}>
@@ -263,15 +269,15 @@ function Scatter({ data }: { data: ModelSummary }) {
         ))}
         <line x1={x(0)} y1={y(0)} x2={x(max)} y2={y(max)} className={m.diag} />
         <text x={x(max) - 4} y={y(max) + 14} textAnchor="end" className={m.tick}>
-          prévu = observé
+          {t("nuage.diagonale")}
         </text>
         {pts.map((p, i) => (
           <circle key={p.province_nom} cx={x(p.observe)} cy={y(p.prevu)} r={4} className={m.dot} style={vi(i)}>
-            <title>{`${p.province_nom} : observé ${fmt1(p.observe)} %, prévu ${fmt1(p.prevu)} %`}</title>
+            <title>{t("nuage.point", { nom: p.province_nom, observe: fmt1(p.observe), prevu: fmt1(p.prevu) })}</title>
           </circle>
         ))}
         <text x={(pad.l + W - pad.r) / 2} y={H - 4} textAnchor="middle" className={m.axis}>
-          Taux observé en {year} (%)
+          {t("nuage.axe_x", { annee: year })}
         </text>
         <text
           x={12}
@@ -280,12 +286,11 @@ function Scatter({ data }: { data: ModelSummary }) {
           className={m.axis}
           transform={`rotate(-90 12 ${(pad.t + H - pad.b) / 2})`}
         >
-          Taux prévu (%)
+          {t("nuage.axe_y")}
         </text>
       </svg>
       <p className={m.small}>
-        Chaque point est une ancienne province (taux d&apos;abandon au primaire, filles et garçons). La diagonale marque
-        une prévision exacte&nbsp;; un point au-dessus est une surestimation.
+        {t("nuage.note")}
       </p>
     </Reveal>
   );
@@ -293,6 +298,8 @@ function Scatter({ data }: { data: ModelSummary }) {
 
 /** Candidates, how the choice is made, year roles, error bars, scatter, folded score table. */
 export function ModelCandidates() {
+  const t = useT("methode");
+  const tr = useT("assistant");
   const { data } = useModel();
   if (!data) return null;
   const best = data.candidats.find((c) => c.retenu);
@@ -301,21 +308,17 @@ export function ModelCandidates() {
     <>
       <div className={m.prose}>
         <p>
-          {data.candidats.length === 6 ? "Six" : data.candidats.length} candidats ont été comparés, des plus simples
-          (dernière valeur connue, moyenne ou médiane de la province) à des régressions sur l&apos;historique et le
-          contexte. Le choix se fait sur les années d&apos;apprentissage seulement&nbsp;: chaque candidat prévoit{" "}
-          {years(data.annees_backtest)} à partir des années précédentes, et l&apos;erreur moyenne la plus faible
-          l&apos;emporte. Le modèle retenu est la{" "}
-          <strong>{(MODEL_LABEL[data.modele_retenu] ?? data.modele_retenu).toLowerCase()}</strong>. L&apos;année {test}{" "}
-          est gardée de côté pour le test ci-dessous.
+          {data.candidats.length === 6
+            ? t("candidats.intro_six", { annees: years(data.annees_backtest) })
+            : t("candidats.intro", { count: data.candidats.length, annees: years(data.annees_backtest) })}{" "}
+          <strong>
+            {(MODEL_LABEL[data.modele_retenu] ? t(MODEL_LABEL[data.modele_retenu]) : data.modele_retenu).toLowerCase()}
+          </strong>
+          {t("candidats.retenu_suite", { annee: test })}
         </p>
         {HISTORY_ONLY.has(data.modele_retenu) ? (
           <p>
-            Ce modèle n&apos;utilise que les taux d&apos;abandon passés de la province&nbsp;: aucune variable de
-            contexte de l&apos;INSD n&apos;y entre. Les écoles fermées pour insécurité, publiées par l&apos;INSD par
-            année civile, sont écartées de tous les candidats. Pour s&apos;en servir, il faudrait prendre l&apos;année
-            civile précédente&nbsp;: le chiffre de l&apos;année civile 2024 tombe pendant l&apos;année scolaire 2024/25
-            et n&apos;était pas connu à la rentrée.
+            {t("candidats.historique")}
           </p>
         ) : null}
       </div>
@@ -330,32 +333,32 @@ export function ModelCandidates() {
           className={m.tblwrap}
           tabIndex={0}
           role="region"
-          aria-label={`Scores des six candidats sur l'année de test ${test}`}
+          aria-label={t("scores.aria", { annee: test })}
         >
           <table className={`${m.tbl} ${m.num}`}>
             <caption className={m.caption}>
-              Scores sur l&apos;année de test {test}, {best?.test?.n ?? "n.d."} anciennes provinces
+              {t("scores.legende", { annee: test, n: best?.test?.n ?? "n.d." })}
             </caption>
             <thead>
               <tr>
-                <th scope="col">Candidat</th>
-                <th scope="col">Erreur moyenne</th>
-                <th scope="col">Corrélation de rang</th>
-                <th scope="col">Top 10 retrouvé</th>
-                <th scope="col">Biais</th>
-                <th scope="col">Erreur en apprentissage</th>
+                <th scope="col">{t("scores.candidat")}</th>
+                <th scope="col">{t("scores.erreur")}</th>
+                <th scope="col">{t("scores.correlation")}</th>
+                <th scope="col">{t("scores.top10")}</th>
+                <th scope="col">{t("scores.biais")}</th>
+                <th scope="col">{t("scores.apprentissage")}</th>
               </tr>
             </thead>
             <tbody>
               {data.candidats.map((c) => (
                 <tr key={c.model} data-retenu={c.retenu ? "true" : undefined}>
                   <th scope="row">
-                    {MODEL_LABEL[c.model] ?? c.model}
-                    {c.retenu ? <span className={m.kept}>retenu</span> : null}
+                    {MODEL_LABEL[c.model] ? t(MODEL_LABEL[c.model]) : c.model}
+                    {c.retenu ? <span className={m.kept}>{t("modele.retenu")}</span> : null}
                   </th>
                   <td>{pt(c.test?.mae)}</td>
                   <td>{c.test?.spearman == null ? "n.d." : nf2.format(c.test.spearman).replace("-", "−")}</td>
-                  <td>{c.test?.rappel_top10 == null ? "n.d." : `${Math.round(c.test.rappel_top10 * 10)} sur 10`}</td>
+                  <td>{c.test?.rappel_top10 == null ? "n.d." : t("scores.sur_10", { n: Math.round(c.test.rappel_top10 * 10) })}</td>
                   <td>{signedPt(c.test?.biais)}</td>
                   <td>{pt(c.mae_backtest)}</td>
                 </tr>
@@ -364,11 +367,7 @@ export function ModelCandidates() {
           </table>
         </div>
         <p className={m.small}>
-          Erreur moyenne&nbsp;: écart absolu moyen entre taux prévu et taux observé, en points de pourcentage.
-          Biais&nbsp;: écart moyen signé, positif quand le modèle surestime. Corrélation de rang&nbsp;: 1 si
-          l&apos;ordre des provinces est parfaitement retrouvé, 0 s&apos;il est sans rapport. Top 10 retrouvé&nbsp;:
-          nombre des 10 provinces les plus touchées en {test} que le modèle place aussi dans ses 10 premières. Erreur en
-          apprentissage&nbsp;: erreur moyenne sur {years(data.annees_backtest)}, qui a servi au choix.
+          {t("scores.note", { annee: test, annees: years(data.annees_backtest) })}
         </p>
       </details>
     </>
@@ -386,6 +385,7 @@ function bounds(y: number, qLo: number, qHi: number): [number, number] {
 
 /** The test-year interval of every former province, over the risk class bands. */
 function TestIntervals({ data }: { data: ModelSummary }) {
+  const t = useT("methode");
   const { q_lo, q_hi, couverture } = data.intervalle_test;
   const rows = useMemo(() => {
     if (q_lo == null || q_hi == null) return [];
@@ -418,18 +418,16 @@ function TestIntervals({ data }: { data: ModelSummary }) {
     <Reveal as="figure" className={m.fig}>
       <figcaption>
         <b>
-          Les {n} fourchettes à {niveau} de l&apos;année de test {year}
+          {t("fourchettes.titre", { count: n, niveau, annee: year })}
         </b>
-        <span>provinces rangées par taux prévu</span>
+        <span>{t("fourchettes.sous_titre")}</span>
       </figcaption>
       <div className={m.ivlWrap}>
         <svg
           viewBox={`0 0 ${W} ${H}`}
           className={m.chart}
           role="img"
-          aria-label={`Fourchette de prévision de chaque ancienne province en ${year}, calculée à partir de ${years(
-            data.intervalle_test.annees_calibration,
-          )}, et taux observé : ${k} valeurs réelles sur ${n} tombent dans leur fourchette.`}
+          aria-label={t("fourchettes.aria", { annee: year, annees: years(data.intervalle_test.annees_calibration), n: k, total: n })}
         >
           {bands.slice(0, -1).map((v, i) => (
             <rect
@@ -449,7 +447,7 @@ function TestIntervals({ data }: { data: ModelSummary }) {
           ))}
           {rows.map((r, i) => (
             <g key={r.nom} className={m.ivlCol} style={vi(i)}>
-              <title>{`${r.nom} : prévu ${fmt1(r.prevu)} %, fourchette ${fmt1(r.lo)} à ${fmt1(r.hi)} %, observé ${fmt1(r.obs)} %`}</title>
+              <title>{t("fourchettes.point", { nom: r.nom, prevu: fmt1(r.prevu), bas: fmt1(r.lo), haut: fmt1(r.hi), observe: fmt1(r.obs) })}</title>
               <line x1={x(i)} x2={x(i)} y1={y(r.lo)} y2={y(r.hi)} className={m.ivlBar} />
               <line
                 x1={x(i) - step * 0.4}
@@ -462,39 +460,38 @@ function TestIntervals({ data }: { data: ModelSummary }) {
             </g>
           ))}
           <text x={pad.l} y={H - 6} className={m.axis}>
-            Une colonne par ancienne province, taux en échelle log1p
+            {t("fourchettes.axe")}
           </text>
         </svg>
         <div className={m.cover}>
           <p>
             <span className={m.bignum}>{pct(couverture)}</span>
             <span className={m.small}>
-              des valeurs réelles de {year} tombent dans leur fourchette, soit {k} provinces sur {n}.
+              {t("fourchettes.couverture", { annee: year, n: k, total: n })}
             </span>
           </p>
           <ul className={m.legend}>
             <li>
               <i className={m.lgBar} aria-hidden="true" />
-              fourchette à {niveau}
+              {t("fourchettes.cle_fourchette", { niveau })}
             </li>
             <li>
               <i className={m.lgMid} aria-hidden="true" />
-              taux prévu
+              {t("fourchettes.cle_prevu")}
             </li>
             <li>
               <i className={m.lgIn} aria-hidden="true" />
-              observé, dans la fourchette
+              {t("fourchettes.cle_dans")}
             </li>
             <li>
               <i className={m.lgOut} aria-hidden="true" />
-              observé, hors de la fourchette
+              {t("fourchettes.cle_hors")}
             </li>
           </ul>
         </div>
       </div>
       <p className={m.small}>
-        Fonds de couleur&nbsp;: classes de risque (faible, modéré, élevé, très élevé). Une fourchette qui traverse un
-        seuil laisse plusieurs classes possibles.
+        {t("fourchettes.note")}
       </p>
     </Reveal>
   );
@@ -502,6 +499,7 @@ function TestIntervals({ data }: { data: ModelSummary }) {
 
 /** Width and calibration of the interval, then the test-year figure. */
 export function ModelInterval() {
+  const t = useT("methode");
   const { data } = useModel();
   if (!data) return null;
   const it = data.intervalle;
@@ -510,12 +508,13 @@ export function ModelInterval() {
     <>
       <div className={m.prose}>
         <p>
-          La prévision est donnée avec un intervalle à {it.niveau == null ? "n.d." : `${Math.round(it.niveau * 100)} %`}
-          , tiré des erreurs du modèle sur {years(it.annees_calibration)}. Il est large, environ{" "}
-          {it.largeur_mediane == null ? "n.d." : `${Math.round(it.largeur_mediane)} points`} pour une province médiane,
-          parce que ces années comptent des chocs (fermetures d&apos;écoles, déplacements). Sur l&apos;année de test,{" "}
-          {pct(itTest.couverture)} des valeurs réelles tombent dans l&apos;intervalle calculé de la même façon à partir
-          de {years(itTest.annees_calibration)}.
+          {t("intervalle.texte", {
+            niveau: it.niveau == null ? "n.d." : `${Math.round(it.niveau * 100)} %`,
+            annees: years(it.annees_calibration),
+            largeur: it.largeur_mediane == null ? "n.d." : t("intervalle.points", { n: Math.round(it.largeur_mediane) }),
+            couverture: pct(itTest.couverture),
+            annees_test: years(itTest.annees_calibration),
+          })}
         </p>
       </div>
       <TestIntervals data={data} />
@@ -527,13 +526,14 @@ export function ModelInterval() {
 
 /** Abridged GET /model answer, as this page received it. */
 export function ApiSample() {
+  const t = useT("methode");
   const { data } = useModel();
   if (!data) return null;
   const k = (s: string) => <span className={m.codeKey}>&quot;{s}&quot;</span>;
   const num = (v: number | null) => (v == null ? "null" : String(Math.round(v * 100) / 100));
   return (
     <figure className={m.codeFig}>
-      <pre className={m.code} tabIndex={0} aria-label="Réponse abrégée de GET /model, reçue par cette page">
+      <pre className={m.code} tabIndex={0} aria-label={t("api_exemple.aria")}>
         <span className={m.codeCom}>GET /model</span>
         {"\n{\n  "}
         {k("modele_retenu")}: <span className={m.codeStr}>&quot;{data.modele_retenu}&quot;</span>
@@ -548,9 +548,9 @@ export function ApiSample() {
         {k("intervalle_test")}: {"{ "}
         {k("couverture")}: {num(data.intervalle_test.couverture)}
         {" },\n  "}
-        {k("candidats")}: [ <span className={m.codeCom}>{data.candidats.length} candidats, abrégé</span> ]{"\n}"}
+        {k("candidats")}: [ <span className={m.codeCom}>{t("api_exemple.candidats", { count: data.candidats.length })}</span> ]{"\n}"}
       </pre>
-      <figcaption className={m.small}>Réponse abrégée, telle que cette page l&apos;a reçue du serveur.</figcaption>
+      <figcaption className={m.small}>{t("api_exemple.legende")}</figcaption>
     </figure>
   );
 }
