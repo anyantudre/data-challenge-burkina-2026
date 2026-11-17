@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { FR, MOS } from "@/messages/catalog";
 
 // Honesty mentions and pure number templates stay in French: the Mooré of a mention would itself
-// be an unreviewed machine translation, and a template such as « {a} à {b} » loses its separator.
+// be a machine translation of the wrong text, and a template such as « {a} à {b} » loses its separator.
 const KEEP_FRENCH = [/mention/, /\.audio_detail$/, /^traduction\.mention$/, /^legende\.de_a$/, /^unite\.intervalle_valeur$/];
 
 describe("Mooré catalogues", () => {
