@@ -26,7 +26,7 @@ from api.agent.guard import (
 )
 from api.agent.llm import STABLE_CHARS, LLMChain, ProviderError
 from api.agent.prompts import RETRY, stable_prompt, system_prompt
-from api.agent.ratelimit import budget_left, seconds_to_tomorrow, spend
+from api.agent.ratelimit import any_budget_left, seconds_to_tomorrow, spend
 from api.agent.tools_data import DATA_TOOLS, ToolError, clean, indicators, units
 from api.agent.tools_ui import UI_TOOLS
 
@@ -346,6 +346,19 @@ async def final_events(text: str, turn: Turn, bad: list[str]) -> AsyncIterator[B
     yield S.EvCheck(status="unverified" if bad else "ok", unverified=bad)
 
 
+def _spend(reply: Any) -> None:
+    """Daily cap of the provider that answered (dollars for Claude, tokens for the others)."""
+    spend(reply.tokens, reply.provider, getattr(reply, "cost_usd", 0.0))
+
+
+def chain_names(chain: Any) -> list[str]:
+    """Providers of the chain (a scripted chain of the tests: its single provider)."""
+    provs = getattr(chain, "providers", None)
+    if provs is not None:
+        return [p.name for p in provs]
+    return [chain.provider] if getattr(chain, "provider", None) else []
+
+
 async def run_llm(req: S.ChatRequest, chain: LLMChain) -> AsyncIterator[BaseModel]:
     """LLM mode. Raises ProviderError before the meta event when the first call fails."""
     # The stable head of the system prompt is marked for the providers that cache it (private
@@ -360,7 +373,7 @@ async def run_llm(req: S.ChatRequest, chain: LLMChain) -> AsyncIterator[BaseMode
     for rnd in range(rounds + 1):
         last = rnd == rounds
         reply = await chain.complete(messages, None if last else tools, MAX_TOKENS)
-        spend(reply.tokens)
+        _spend(reply)
         if rnd == 0:
             yield S.EvMeta(session_id=req.session_id, mode="llm", provider=chain.provider,
                            model=(reply.model or chain.model or "")[:80] or None, lang=req.lang)
@@ -392,7 +405,7 @@ async def run_llm(req: S.ChatRequest, chain: LLMChain) -> AsyncIterator[BaseMode
         text = reply.content.strip()
         if reply.finish_reason == "length":  # reasoning models spend tokens before the text
             again = await chain.complete(messages, None, MAX_TOKENS * 2)
-            spend(again.tokens)
+            _spend(again)
             if len(again.content.strip()) > len(text):
                 text = again.content.strip()
         break
@@ -421,7 +434,7 @@ async def run_llm(req: S.ChatRequest, chain: LLMChain) -> AsyncIterator[BaseMode
                      {"role": "user", "content": RETRY.format(nums=", ".join(bad))}]
         try:
             reply = await chain.complete(messages, None, MAX_TOKENS)
-            spend(reply.tokens)
+            _spend(reply)
             # An unreadable new attempt keeps the first text (readable, marked unverified).
             again = polish(reply.content.strip(), turn) if reply.content.strip() else ""
             if again and not unusable(again) and not residue(reply.content):
@@ -451,7 +464,9 @@ async def run_chat(req: S.ChatRequest, chain: LLMChain) -> AsyncIterator[BaseMod
     """Every event of one answer, `meta` first and `done` last."""
     from api.agent import guided
 
-    if not chain.available or not budget_left():
+    # Guided mode only when every provider is over its daily cap: Claude over its cap leaves
+    # Gemini and Groq to answer.
+    if not chain.available or not any_budget_left(chain_names(chain)):
         code = "no_key" if not chain.available else "quota"
         async for ev in guided.answer(req):
             yield ev

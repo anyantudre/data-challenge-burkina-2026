@@ -21,6 +21,13 @@ services:
         value: anthropic,gemini,groq
       - key: AGENT_GEMINI
         value: "1"
+      # Claude: medium effort; daily caps per provider (dollars for Claude, tokens for the others).
+      - key: ANTHROPIC_EFFORT
+        value: medium
+      - key: ANTHROPIC_DAILY_USD
+        value: "8"
+      - key: AGENT_DAILY_TOKENS
+        value: "300000"
       # Render adds one proxy: the client is the last address of X-Forwarded-For.
       - key: AGENT_TRUSTED_HOPS
         value: "1"

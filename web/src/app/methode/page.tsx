@@ -426,7 +426,9 @@ export default function MethodePage() {
               carte&nbsp;; la réponse est comparée aux résultats de ces outils avant affichage, et un chiffre qui
               n&apos;y figure pas est souligné comme non vérifié. Les citations et le balisage du modèle sont retirés.
               Sans connexion au modèle, un mode guidé sans IA propose les mêmes actions sur la carte. L&apos;assistant
-              refuse les questions sans rapport avec l&apos;atlas.
+              refuse les questions sans rapport avec l&apos;atlas. Le secours Gemini passe par l&apos;offre gratuite
+              de Google, qui peut se servir de ces échanges pour améliorer ses produits&nbsp;: ne saisissez pas de
+              données personnelles dans l&apos;assistant.
             </dd>
             <dt>Évaluation de l&apos;assistant</dt>
             <dd>

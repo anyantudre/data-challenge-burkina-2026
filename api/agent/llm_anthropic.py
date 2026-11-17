@@ -14,25 +14,36 @@ The loop speaks the OpenAI chat format; this module converts it to the Messages 
   tool_choice none (the API refuses tool blocks without declared tools).
 
 Claude Opus 5.5 always thinks: no `thinking` parameter, no temperature (both are refused), depth
-set by `output_config.effort` (ANTHROPIC_EFFORT: low by default, medium or high). The thinking
+set by `output_config.effort` (ANTHROPIC_EFFORT: medium by default, low or high; in the trials
+of November 2026, low wrote false starts such as a wrong interval corrected in the same sentence,
+for 0.011 $ less per question). The thinking
 counts in max_tokens, hence a floor above the loop's 700 tokens. Server-side fallback (beta) lets
 the API rerun a request its classifiers decline on the model it recommends; a refusal that still
-comes back is a provider failure, and the chain moves on to Gemini then Groq.
+comes back is a provider failure, and the chain moves on to Gemini then Groq. So is a stream
+that ends without a stop reason (cut connection): its text is incomplete.
+
+One SDK client per key and event loop, kept for the life of the process (one connection pool,
+no new TLS handshake per round); the delay is set per request (ANTHROPIC_TIMEOUT_S, 20 s by
+default, shortened by the chain near the deadline of the answer). The cost of each round is
+priced from its usage (PRICES) for the daily cap in dollars (api/agent/ratelimit.py).
 
 Settings: ANTHROPIC_API_KEY, ANTHROPIC_MODEL (default claude-opus-5-5), ANTHROPIC_EFFORT,
-ANTHROPIC_BASE_URL (optional, the SDK default otherwise). The key never reaches a log, an error
+ANTHROPIC_TIMEOUT_S, ANTHROPIC_BASE_URL (optional, the SDK default otherwise). The key never reaches a log, an error
 message or a response.
 """
 
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import re
+from collections import OrderedDict
 from typing import Any
 
 import anthropic
+import httpx2
 
 from api.agent.llm import ANTHROPIC_CONTENT, STABLE_CHARS, Provider, ProviderError, Reply, setting
 
@@ -46,13 +57,37 @@ MIN_MAX_TOKENS = 4096
 # Credit used up, invalid key, unknown model: kept aside 30 min, so the chain goes straight to the
 # next provider instead of paying one failed round trip per question.
 LONG_COOLDOWN_S = 1800
+# A 400 on the first round of a one-message question is not caused by a long history: likely the
+# account (credit expired with a new wording). Kept aside 5 min.
+FIRST_ROUND_400_COOLDOWN_S = 300
+DEFAULT_TIMEOUT_S = 20.0
+# Stop reasons of a complete answer; any other (None after a cut stream, pause_turn) is a failure.
+COMPLETE = ("end_turn", "tool_use", "stop_sequence")
+LENGTH = ("max_tokens", "model_context_window_exceeded")
+# Dollars per million tokens: input, output, cache read, cache write (5 min). Claude Opus 5.5 from
+# shared/models.md; a server-side fallback bills at the fallback model's rates (Claude Opus 5,
+# Opus 4.8). An unknown model is priced like the dearest one.
+PRICES = {
+    "claude-opus-5-5": (4.0, 20.0, 0.20, 5.0),
+    "claude-opus-5": (5.0, 25.0, 0.50, 6.25),
+    "claude-opus-4-8": (5.0, 25.0, 0.50, 6.25),
+}
+DEAREST = (5.0, 25.0, 0.50, 6.25)
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 _ID = re.compile(r"[^A-Za-z0-9_-]")
 
 
 def effort() -> str:
-    v = setting("ANTHROPIC_EFFORT", "low").strip().lower()
-    return v if v in EFFORTS else "low"
+    v = setting("ANTHROPIC_EFFORT", "medium").strip().lower()
+    return v if v in EFFORTS else "medium"
+
+
+def request_timeout() -> float:
+    try:
+        v = float(setting("ANTHROPIC_TIMEOUT_S", str(DEFAULT_TIMEOUT_S)))
+    except ValueError:
+        return DEFAULT_TIMEOUT_S
+    return v if v > 0 else DEFAULT_TIMEOUT_S
 
 
 def output_budget(max_tokens: int) -> int:
@@ -219,16 +254,35 @@ def usage_tokens(usage: Any) -> int:
     return sum(_count(i) for i in its) if its else _count(usage)
 
 
+def _price(u: Any, model: str) -> float:
+    pin, pout, pread, pwrite = PRICES.get(model, DEAREST)
+    n = {k: int(getattr(u, k, 0) or 0) for k in
+         ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")}
+    return (n["input_tokens"] * pin + n["output_tokens"] * pout + n["cache_read_input_tokens"] * pread
+            + n["cache_creation_input_tokens"] * pwrite) / 1e6
+
+
+def usage_cost(usage: Any, model: str) -> float:
+    """Dollars of one round; every attempt when the server ran a fallback (`usage.iterations` is
+    the per-attempt source of truth, each at its own model's rates)."""
+    its = getattr(usage, "iterations", None) or []
+    if not its:
+        return _price(usage, model)
+    return sum(_price(i, getattr(i, "model", None) or model) for i in its)
+
+
 def to_reply(msg: Any, provider: str) -> Reply:
     stop = msg.stop_reason
     if stop == "refusal":  # classifiers (or the fallback model too) declined: next provider
         raise ProviderError("provider", f"{provider}: refus du modèle", None, provider)
+    if stop not in COMPLETE and stop not in LENGTH:  # stream cut before message_delta, pause_turn
+        raise ProviderError("provider", f"{provider}: réponse incomplète ({stop})", None, provider)
     blocks = echo_ready([_block(b) for b in msg.content])
     text = "".join(b.get("text", "") for b in blocks if b.get("type") == "text")
     calls = [{"id": b["id"], "type": "function",
               "function": {"name": b["name"], "arguments": json.dumps(b.get("input") or {}, ensure_ascii=False)}}
              for b in blocks if b.get("type") == "tool_use"]
-    length = stop in ("max_tokens", "model_context_window_exceeded")
+    length = stop in LENGTH
     if length:
         calls = []  # a tool input cut by max_tokens is never run
     finish = "length" if length else ("tool_calls" if calls else "stop")
@@ -237,7 +291,8 @@ def to_reply(msg: Any, provider: str) -> Reply:
              getattr(u, "input_tokens", 0), getattr(u, "cache_read_input_tokens", 0),
              getattr(u, "cache_creation_input_tokens", 0), getattr(u, "output_tokens", 0))
     return Reply(content=text, tool_calls=calls, provider=provider, model=msg.model or "",
-                 tokens=usage_tokens(u), finish_reason=finish, raw_content=blocks if calls else None)
+                 tokens=usage_tokens(u), finish_reason=finish, raw_content=blocks if calls else None,
+                 cost_usd=usage_cost(u, msg.model or ""))
 
 
 def _retry_after(exc: anthropic.APIStatusError) -> int | None:
@@ -259,27 +314,49 @@ def _billing(exc: anthropic.APIStatusError) -> bool:
             or (exc.status_code == 400 and "credit balance" in msg))
 
 
+# SDK clients kept for the process: (key digest, base URL, transport, event loop) -> client.
+_clients: OrderedDict[tuple, anthropic.AsyncAnthropic] = OrderedDict()
+MAX_CLIENTS = 8
+
+
+def client_for(provider: Provider, transport: Any = None) -> anthropic.AsyncAnthropic:
+    """One client (one connection pool) per key, base URL and event loop, made on first use."""
+    loop = asyncio.get_running_loop()
+    digest = hashlib.sha256(provider.key.encode()).hexdigest()  # the key itself is not a dict key
+    k = (digest, provider.base_url or "", transport, loop)
+    c = _clients.get(k)
+    if c is None:
+        http = anthropic.DefaultAsyncHttpxClient(transport=transport) if transport else None
+        # No retry inside the SDK: the chain moves to the next provider at once.
+        c = anthropic.AsyncAnthropic(api_key=provider.key, base_url=provider.base_url or None, max_retries=0,
+                                     timeout=DEFAULT_TIMEOUT_S, http_client=http)
+        _clients[k] = c
+        while len(_clients) > MAX_CLIENTS:  # an old event loop (tests) or a former key
+            _clients.popitem(last=False)
+    else:
+        _clients.move_to_end(k)
+    return c
+
+
+def _first_round(params: dict) -> bool:
+    msgs = params.get("messages") or []
+    return len(msgs) == 1 and not any(b.get("type") == "tool_result" for b in msgs[0]["content"])
+
+
 class AnthropicAdapter:
     """Messages API of Claude through the SDK, streamed (messages.stream + get_final_message)."""
 
-    def __init__(self, provider: Provider, transport: Any = None, timeout: float = 40.0,
+    def __init__(self, provider: Provider, transport: Any = None, timeout: float = DEFAULT_TIMEOUT_S,
                  declared: list[dict] | None = None):
         self.provider = provider
         self.transport = transport  # httpx2 transport, for the tests
         self.timeout = timeout
         self.declared = declared  # tools of the conversation, declared again on a round without tools
 
-    def _client(self) -> anthropic.AsyncAnthropic:
-        p = self.provider
-        http = anthropic.DefaultAsyncHttpxClient(transport=self.transport) if self.transport else None
-        # No retry inside the SDK: the chain moves to the next provider at once.
-        return anthropic.AsyncAnthropic(api_key=p.key, base_url=p.base_url or None, max_retries=0,
-                                        timeout=self.timeout, http_client=http)
-
     async def _request(self, params: dict) -> Any:
-        async with self._client() as client:
-            async with client.beta.messages.stream(**params) as stream:
-                return await stream.get_final_message()
+        client = client_for(self.provider, self.transport)
+        async with client.beta.messages.stream(**params, timeout=self.timeout) as stream:
+            return await stream.get_final_message()
 
     async def complete(self, messages: list[dict], tools: list[dict] | None, max_tokens: int) -> Reply:
         name = self.provider.name
@@ -289,6 +366,9 @@ class AnthropicAdapter:
         except TimeoutError:
             raise ProviderError("timeout", f"{name}: délai dépassé", None, name) from None
         except anthropic.RateLimitError as exc:
+            if isinstance(exc, anthropic.EnforcedSpendLimitReachedError) or _billing(exc):
+                # spending cap of the account: a 429 for the SDK, but it lasts
+                raise ProviderError("provider", f"{name}: crédit épuisé", LONG_COOLDOWN_S, name) from None
             raise ProviderError("quota", f"{name}: 429", _retry_after(exc), name) from None
         except anthropic.APITimeoutError:
             raise ProviderError("timeout", f"{name}: délai dépassé", None, name) from None
@@ -297,10 +377,21 @@ class AnthropicAdapter:
         except (anthropic.AuthenticationError, anthropic.PermissionDeniedError, anthropic.NotFoundError) as exc:
             raise ProviderError("provider", f"{name}: {exc.status_code}", LONG_COOLDOWN_S, name) from None
         except anthropic.APIStatusError as exc:
+            # status, type and error code only (never the message, never the key)
+            log.info("%s : %s %s %s", name, exc.status_code, exc.type, exc.error_code)
             if _billing(exc):
                 raise ProviderError("provider", f"{name}: crédit épuisé", LONG_COOLDOWN_S, name) from None
-            wait = _retry_after(exc) if exc.status_code >= 500 else None
+            if exc.status_code >= 500:
+                wait = _retry_after(exc)
+            elif exc.status_code == 400 and _first_round(params):
+                wait = FIRST_ROUND_400_COOLDOWN_S
+            else:
+                wait = None
             raise ProviderError("provider", f"{name}: {exc.status_code}", wait, name) from None
-        except (anthropic.AnthropicError, ValueError) as exc:  # unreadable stream, missing credentials
+        except httpx2.TimeoutException:  # read timeout after the 200: the SDK does not wrap it
+            raise ProviderError("timeout", f"{name}: délai dépassé", None, name) from None
+        except (anthropic.AnthropicError, httpx2.HTTPError, OSError, ValueError) as exc:
+            # connection cut in the middle of the stream (raised as is by the SDK), unreadable
+            # stream, missing credentials
             raise ProviderError("provider", f"{name}: {type(exc).__name__}", None, name) from None
         return to_reply(msg, name)

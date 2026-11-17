@@ -273,7 +273,7 @@ def test_forwarded_for_is_ignored_without_a_trusted_proxy(client, monkeypatch):
 
 def test_daily_token_cap_switches_to_guided_mode(client, monkeypatch):
     monkeypatch.setenv("AGENT_DAILY_TOKENS", "5")
-    ratelimit.spend(10)
+    ratelimit.spend(10, "groq")
     use_chain(FakeChain([{"text": "jamais appelé"}]))
     _, evs = chat(client, "Profil de Nabri")
     assert evs[0]["mode"] == "guide" and next(e for e in evs if e["event"] == "error")["code"] == "quota"

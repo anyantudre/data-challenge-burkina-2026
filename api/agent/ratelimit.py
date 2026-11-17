@@ -4,8 +4,11 @@
   minute, per IP. X-Forwarded-For is read only behind a proxy (AGENT_TRUSTED_HOPS, default 0 in
   local runs, 1 on the host): the address added by the last trusted proxy, never the first
   address, which the client writes itself.
-- AGENT_DAILY_TOKENS (default 300000): above it the assistant answers in guided mode until the
-  next UTC day.
+- A daily cap per provider, until the next UTC day: ANTHROPIC_DAILY_USD (default 8) dollars for
+  Claude, priced from its usage (a cache read costs 0.05 times a fresh input token, so tokens alone
+  would stop it after a few questions); AGENT_DAILY_TOKENS (default 300000) tokens for each other
+  provider. A provider over its cap is skipped by the chain; the assistant answers in guided mode
+  only when every provider of the chain is over its cap.
 In memory, per process: enough for one small instance; a restart resets the counters.
 """
 
@@ -20,7 +23,7 @@ from starlette.requests import Request
 
 _lock = Lock()
 _buckets: dict[str, tuple[float, float]] = {}  # ip -> (tokens, last refill)
-_day: dict[str, int] = {"day": 0, "used": 0}
+_day: dict = {"day": 0, "tokens": {}, "usd": {}}  # provider -> tokens, provider -> dollars
 MAX_IPS = 10000
 
 
@@ -64,18 +67,29 @@ def _today() -> int:
     return int(datetime.now(timezone.utc).strftime("%Y%m%d"))
 
 
-def budget_left() -> bool:
-    with _lock:
-        if _day["day"] != _today():
-            _day.update(day=_today(), used=0)
-        return _day["used"] < _num("AGENT_DAILY_TOKENS", 300000)
+def _roll() -> None:
+    if _day["day"] != _today():
+        _day.update(day=_today(), tokens={}, usd={})
 
 
-def spend(tokens: int) -> None:
+def budget_left(provider: str = "") -> bool:
+    """The provider is under its daily cap (dollars for Claude, tokens for the others)."""
     with _lock:
-        if _day["day"] != _today():
-            _day.update(day=_today(), used=0)
-        _day["used"] += max(0, int(tokens))
+        _roll()
+        if provider == "anthropic":
+            return _day["usd"].get(provider, 0.0) < _num("ANTHROPIC_DAILY_USD", 8)
+        return _day["tokens"].get(provider, 0) < _num("AGENT_DAILY_TOKENS", 300000)
+
+
+def any_budget_left(providers: list[str]) -> bool:
+    return any(budget_left(p) for p in providers)
+
+
+def spend(tokens: int, provider: str = "", usd: float = 0.0) -> None:
+    with _lock:
+        _roll()
+        _day["tokens"][provider] = _day["tokens"].get(provider, 0) + max(0, int(tokens))
+        _day["usd"][provider] = _day["usd"].get(provider, 0.0) + max(0.0, float(usd))
 
 
 def seconds_to_tomorrow() -> int:
@@ -87,4 +101,4 @@ def reset() -> None:
     """Tests only."""
     with _lock:
         _buckets.clear()
-        _day.update(day=0, used=0)
+        _day.update(day=0, tokens={}, usd={})

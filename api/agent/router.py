@@ -14,6 +14,7 @@ import hashlib
 import json
 import logging
 import os
+import time
 from collections import OrderedDict
 from typing import AsyncIterator
 
@@ -111,6 +112,8 @@ async def _frames(req: S.ChatRequest, chain: LLMChain) -> AsyncIterator[str]:
         for f in _answers[key]:
             yield _with_session(f, req.session_id)
         return
+    if isinstance(chain, LLMChain):  # a provider that hangs leaves time to the fallback
+        chain.deadline = time.monotonic() + total
     queue: asyncio.Queue[str | None] = asyncio.Queue()
     sent: list[str] = []
     state = {"meta": False, "done": False, "ok": True}
@@ -205,7 +208,7 @@ def status() -> S.AgentStatus:
     # A provider kept aside after a 429 does not count until its pause is over.
     from api.agent.llm import cooling
 
-    llm = any(p.configured and not cooling(p.name) for p in provs) and budget_left()
+    llm = any(p.configured and not cooling(p.name) and budget_left(p.name) for p in provs)
     return S.AgentStatus(mode="llm" if llm else "guide", providers=provs, translate=service_up())
 
 

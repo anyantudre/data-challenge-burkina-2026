@@ -4,7 +4,7 @@ Claude adapter (official SDK, api/agent/llm_anthropic.py).
 Providers, in the order of AGENT_PROVIDERS (comma separated, default "anthropic,gemini,groq":
 Claude first, Gemini then Groq as fallbacks; a provider without its key is skipped):
 - anthropic: key ANTHROPIC_API_KEY, model ANTHROPIC_MODEL (default claude-opus-5-5), effort
-  ANTHROPIC_EFFORT (low by default), ANTHROPIC_BASE_URL optional;
+  ANTHROPIC_EFFORT (medium by default), ANTHROPIC_BASE_URL optional;
 - free: FREE_LLM_BASE_URL (default http://127.0.0.1:3001/v1), key FREE_LLM_API, model
   FREE_LLM_MODEL (default "auto"). A local relay to free third-party services: local tests only,
   never in production;
@@ -18,7 +18,11 @@ Claude first, Gemini then Groq as fallbacks; a provider without its key is skipp
 Keys are read on the server (environment, then the git-ignored .env for local runs) and never
 written to a log, an error message or a response. A 429 or a 5xx moves to the next provider
 (a Retry-After keeps the provider aside for that long; Claude's used-up credit or refused key,
-30 min); when every provider failed the caller switches to the guided mode.
+30 min; a provider that let its whole delay pass, 2 min). A provider over its daily cap
+(api/agent/ratelimit.py) is skipped. Each request gets the delay of its provider (Claude
+ANTHROPIC_TIMEOUT_S, 20 s by default), cut so that a fallback still has AGENT_FALLBACK_RESERVE_S
+(10 s) before the deadline of the answer. When every provider failed the caller switches to the
+guided mode.
 
 Messages follow the OpenAI chat format. Keys starting with "_" are private to one adapter (the
 cached head of the system prompt, Claude's own content blocks): OpenAICompat removes them.
@@ -160,6 +164,7 @@ class Reply:
     model: str
     tokens: int = 0
     finish_reason: str | None = None  # "length": cut by max_tokens
+    cost_usd: float = 0.0  # priced from the usage (Claude only; the free tiers count tokens)
     # Claude's content blocks (thinking included), passed back unchanged on the next round.
     raw_content: list[dict[str, Any]] | None = field(default=None, repr=False)
 
@@ -313,6 +318,8 @@ class OpenAICompat:
 
 # Providers set aside after a 429 with Retry-After: name -> monotonic time when usable again.
 _cooldown: dict[str, float] = {}
+TIMEOUT_COOLDOWN_S = 120  # a provider that let its whole delay pass: the next questions skip it
+OPENAI_TIMEOUT_S = 40.0
 
 
 def cooling(name: str) -> bool:
@@ -332,13 +339,33 @@ class LLMChain:
         # Tools of the conversation: a round without tools still declares them to Claude when
         # the history holds tool calls.
         self.tools: list[dict] | None = None
+        # time.monotonic() at which the answer is cut (set by the router): a provider that hangs
+        # must leave a fallback the time to answer.
+        self.deadline: float | None = None
 
-    def adapter(self, p: Provider) -> Any:
+    def adapter(self, p: Provider, timeout: float | None = None) -> Any:
         if p.name == "anthropic":
-            from api.agent.llm_anthropic import AnthropicAdapter
+            from api.agent.llm_anthropic import AnthropicAdapter, request_timeout
 
-            return AnthropicAdapter(p, self.anthropic_transport, declared=self.tools)
-        return OpenAICompat(p, self.transport)
+            return AnthropicAdapter(p, self.anthropic_transport, timeout=timeout or request_timeout(),
+                                    declared=self.tools)
+        return OpenAICompat(p, self.transport, timeout=timeout or OPENAI_TIMEOUT_S)
+
+    def _timeout(self, p: Provider, has_next: bool) -> tuple[float, bool]:
+        """(delay of this request, True when it is the provider's full delay)."""
+        if p.name == "anthropic":
+            from api.agent.llm_anthropic import request_timeout
+
+            full = request_timeout()
+        else:
+            full = OPENAI_TIMEOUT_S
+        if self.deadline is None:
+            return full, True
+        left = self.deadline - time.monotonic()
+        if has_next:
+            left -= float(setting("AGENT_FALLBACK_RESERVE_S", "10"))
+        t = max(min(full, 1.0), min(full, left))  # at least one second, never more than the full delay
+        return t, t >= full
 
     @property
     def available(self) -> bool:
@@ -357,25 +384,33 @@ class LLMChain:
         if tools:
             self.tools = tools
         now = time.monotonic()
+        from api.agent.ratelimit import budget_left, seconds_to_tomorrow
+
         order = sorted(self.providers, key=lambda p: (self.current is not None and p is not self.current))
-        for p in order:
+        for i, p in enumerate(order):
             if _cooldown.get(p.name, 0) > now:
                 last = ProviderError("quota", f"{p.name}: en attente", int(_cooldown[p.name] - now), p.name)
                 continue
+            if not budget_left(p.name):
+                last = ProviderError("quota", f"{p.name}: plafond du jour atteint", seconds_to_tomorrow(), p.name)
+                continue
+            timeout, full = self._timeout(p, has_next=i < len(order) - 1)
             try:
                 try:
-                    reply = await self.adapter(p).complete(messages, tools, max_tokens)
+                    reply = await self.adapter(p, timeout).complete(messages, tools, max_tokens)
                 except ProviderError as exc:  # a short wait (per-minute cap): wait once, same provider
                     wait = exc.retry_after
                     if exc.code != "quota" or wait is None or wait > float(setting("AGENT_RETRY_WAIT_S", "8")):
                         raise
                     log.info("fournisseur %s : nouvel essai dans %s s", p.name, wait)
                     await asyncio.sleep(wait)
-                    reply = await self.adapter(p).complete(messages, tools, max_tokens)
+                    reply = await self.adapter(p, timeout).complete(messages, tools, max_tokens)
             except ProviderError as exc:
                 log.warning("fournisseur %s indisponible (%s, %s)", p.name, exc.code, exc)
                 if exc.retry_after:
                     _cooldown[p.name] = time.monotonic() + exc.retry_after
+                elif exc.code == "timeout" and full:
+                    _cooldown[p.name] = time.monotonic() + TIMEOUT_COOLDOWN_S
                 last = exc
                 continue
             self.current = p

@@ -411,11 +411,13 @@ data: {"event":"done","reason":"error"}
 |---|---|
 | `AGENT_PROVIDERS` | fournisseurs dans l'ordre, par défaut `anthropic,gemini,groq` (Claude, puis Gemini et Groq en secours ; un fournisseur sans clé est ignoré) ; `free,groq` pour des essais locaux |
 | `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `FREE_LLM_API` | clés, lues côté serveur, jamais écrites dans un journal |
-| `ANTHROPIC_MODEL`, `ANTHROPIC_EFFORT` | modèle Claude (`claude-opus-5-5` par défaut) et profondeur de réflexion (`low` par défaut, `medium` ou `high`) ; `ANTHROPIC_BASE_URL` facultative |
+| `ANTHROPIC_MODEL`, `ANTHROPIC_EFFORT` | modèle Claude (`claude-opus-5-5` par défaut) et profondeur de réflexion (`medium` par défaut, `low` ou `high`) ; `ANTHROPIC_BASE_URL` facultative |
+| `ANTHROPIC_TIMEOUT_S`, `AGENT_FALLBACK_RESERVE_S` | délai d'une requête à Claude (20 s par défaut), raccourci pour laisser au secours au moins `AGENT_FALLBACK_RESERVE_S` (10 s) avant la fin du délai de la réponse ; un fournisseur qui laisse passer tout son délai est mis à l'écart 2 min |
 | `FREE_LLM_BASE_URL`, `FREE_LLM_MODEL` | relais local ; refusé hors de `localhost` et quand `RENDER` ou `ENV=production` est posé |
 | `AGENT_GEMINI` | `1` pour autoriser Gemini |
 | `AGENT_TRUSTED_HOPS` | mandataires de confiance devant l'API (1 sur Render, 0 en local) ; sans eux, `X-Forwarded-For` est ignoré |
-| `AGENT_RATE_BURST`, `AGENT_RATE_PER_MIN`, `AGENT_DAILY_TOKENS` | limites par adresse et plafond journalier |
+| `AGENT_RATE_BURST`, `AGENT_RATE_PER_MIN` | limites par adresse |
+| `ANTHROPIC_DAILY_USD`, `AGENT_DAILY_TOKENS` | plafond journalier par fournisseur : en dollars pour Claude (8 par défaut, coût calculé sur l'usage, lectures de cache comprises à leur prix), en jetons pour chacun des autres (300 000) ; un fournisseur au plafond est sauté, le mode guidé ne répond que si tous le sont |
 | `ASSISTANT_CORPUS` (ou `CORPUS_PATH`) | corpus de la recherche documentaire ; absent dans l'image, la recherche renvoie une liste vide |
 | `MOORE_MT_URL` | service de traduction mooré des réponses libres (vide : phrases précalculées seulement) |
 | `DEPOT_MOTS_INTERDITS` | noms refusés dans les livrables ; sans elle, `export_serving.py` s'arrête |

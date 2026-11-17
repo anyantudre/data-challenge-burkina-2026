@@ -117,14 +117,15 @@ def warehouse(tmp_path_factory):
 def isolated(warehouse, monkeypatch, tmp_path):
     """Synthetic warehouse, no provider, no .env, no network, fresh caches."""
     from api import main
-    from api.agent import docsearch, llm, prompts, ratelimit, router, tools_ui
+    from api.agent import docsearch, llm, llm_anthropic, prompts, ratelimit, router, tools_ui
 
     monkeypatch.setattr(main, "WAREHOUSE", warehouse / "warehouse.duckdb")
     monkeypatch.setattr(main, "MODEL_DIR", warehouse)
     monkeypatch.setattr(main, "AUDIO_DIR", warehouse / "audio")
     for var in ("GROQ_API_KEY", "GEMINI_API_KEY", "FREE_LLM_API", "MOORE_MT_URL", "AGENT_GEMINI",
                 "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_MODEL",
-                "ANTHROPIC_EFFORT"):
+                "ANTHROPIC_EFFORT", "ANTHROPIC_TIMEOUT_S", "ANTHROPIC_DAILY_USD", "AGENT_DAILY_TOKENS",
+                "AGENT_FALLBACK_RESERVE_S"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("AGENT_ENV_FILE", "")
     monkeypatch.setenv("AGENT_PROVIDERS", "")
@@ -147,6 +148,7 @@ def isolated(warehouse, monkeypatch, tmp_path):
     ratelimit.reset()
     llm._cooldown.clear()
     llm._dotenv_cache.clear()
+    llm_anthropic._clients.clear()
     yield
     main.app.dependency_overrides.clear()
 

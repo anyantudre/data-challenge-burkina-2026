@@ -19,7 +19,7 @@ from api.agent import llm
 from api.agent import schemas as S
 from api.agent.llm import ANTHROPIC_CONTENT, STABLE_CHARS, LLMChain, OpenAICompat, Provider, ProviderError
 from api.agent.llm_anthropic import (
-    LONG_COOLDOWN_S, AnthropicAdapter, build_params, convert_messages, convert_tools, effort, echo_ready,
+    FIRST_ROUND_400_COOLDOWN_S, LONG_COOLDOWN_S, AnthropicAdapter, build_params, convert_messages, convert_tools, effort, echo_ready,
 )
 
 TOOLS = [{"type": "function", "function": {"name": "forecast", "description": "Prévision",
@@ -162,13 +162,14 @@ def test_request_parameters(monkeypatch):
     p = build_params(claude(), [{"role": "user", "content": "x"}], None, 700)
     assert p["model"] == "claude-opus-5-5" and p["max_tokens"] == 4096  # floor for the thinking
     assert build_params(claude(), [{"role": "user", "content": "x"}], None, 1400)["max_tokens"] == 5600
-    assert p["output_config"] == {"effort": "low"} and p["cache_control"] == {"type": "ephemeral"}
+    # medium by default: low wrote false starts in the trials, for 0.011 $ less per question
+    assert p["output_config"] == {"effort": "medium"} and p["cache_control"] == {"type": "ephemeral"}
     assert p["betas"] == ["server-side-fallback-2026-07-01"] and p["fallbacks"] == "default"
     assert not {"thinking", "temperature", "top_p", "top_k"} & set(p)
     monkeypatch.setenv("ANTHROPIC_EFFORT", "high")
     assert effort() == "high"
     monkeypatch.setenv("ANTHROPIC_EFFORT", "max")
-    assert effort() == "low"
+    assert effort() == "medium"
 
 
 def test_private_keys_never_reach_an_openai_compatible_provider():
@@ -238,7 +239,12 @@ def test_a_refusal_is_a_provider_failure():
     (err(403, "permission_error", "interdit"), "provider", LONG_COOLDOWN_S),
     (err(529, "overloaded_error", "surchargé"), "provider", None),
     (err(500, "api_error", "panne", {"retry-after": "12"}), "provider", 12),
-    (err(400, "invalid_request_error", "messages: invalides"), "provider", None),
+    # a 400 on the first round of a one-message question: the account, likely (kept aside 5 min)
+    (err(400, "invalid_request_error", "messages: invalides"), "provider", FIRST_ROUND_400_COOLDOWN_S),
+    # Claude's spending cap is a 429 for the SDK, but it lasts
+    (httpx2.Response(429, json={"type": "error", "error": {
+        "type": "rate_limit_error", "message": "limite", "details": {"error_code": "enforced_spend_limit_reached"}}}),
+     "provider", LONG_COOLDOWN_S),
     (httpx2.ReadTimeout("lent"), "timeout", None),
     (httpx2.ConnectError("refusé"), "provider", None),
 ])
@@ -393,3 +399,144 @@ def test_gemini_parallel_calls_without_index_stay_separate():
     llm.merge_tool_deltas(acc, [{"index": 0, "id": "c", "function": {"name": "forecast", "arguments": '{"pc'}}])
     llm.merge_tool_deltas(acc, [{"index": 0, "function": {"arguments": 'ode": "BF13"}'}}])
     assert len(acc) == 1 and acc[0]["function"]["arguments"] == '{"pcode": "BF13"}'
+
+
+# --------------------------------------------------------------------------- failures found in review
+
+
+def _broken_stream(cut: bool):
+    """A 200 whose stream sends a start of text, then the connection drops (cut) or ends cleanly
+    before message_delta / message_stop (no stop reason)."""
+    head = sse([{"type": "text", "text": "Le taux est de"}]).split(b"event: content_block_stop")[0]
+
+    class Body(httpx2.AsyncByteStream):
+        async def __aiter__(self):
+            yield head
+            if cut:
+                raise httpx2.ReadError("connexion coupée")
+
+    return httpx2.Response(200, headers={"content-type": "text/event-stream"}, stream=Body())
+
+
+def _gemini_ok(hits: list[str]):
+    def handler(request: httpx.Request) -> httpx.Response:
+        hits.append(request.url.host)
+        return httpx.Response(200, content=b'data: {"choices": [{"delta": {"content": "Gemini"}, '
+                                           b'"finish_reason": "stop"}]}\n\ndata: [DONE]\n\n')
+    return handler
+
+
+@pytest.mark.parametrize("cut", [True, False])
+def test_a_cut_or_unfinished_stream_moves_on_to_gemini(cut, caplog):
+    s = Script(_broken_stream(cut))
+    with pytest.raises(ProviderError) as exc:
+        run(AnthropicAdapter(claude(), s.transport).complete([{"role": "user", "content": "x"}], None, 700))
+    assert exc.value.code == "provider"
+    hits: list[str] = []
+    provs = [claude(), Provider("gemini", "https://gemini.invalid/v1", "g", "kg")]
+    with caplog.at_level(logging.DEBUG):
+        r = run(LLMChain(provs, httpx.MockTransport(_gemini_ok(hits)), Script(_broken_stream(cut)).transport)
+                .complete([{"role": "user", "content": "x"}], None, 10))
+    assert r.provider == "gemini" and r.content == "Gemini" and hits == ["gemini.invalid"]
+    assert FAKE_KEY not in caplog.text
+
+
+def test_claude_round_is_priced_with_cache_reads_at_their_rate():
+    from api.agent.llm_anthropic import usage_cost
+
+    class U:
+        input_tokens, output_tokens = 600, 300
+        cache_read_input_tokens, cache_creation_input_tokens = 7500, 0
+        iterations = None
+
+    # 600 x 4 + 300 x 20 + 7 500 x 0.20 per million: 0.0099 $, not 8 400 fresh tokens
+    assert abs(usage_cost(U(), "claude-opus-5-5") - 0.0099) < 1e-9
+    per_question = 5 * usage_cost(U(), "claude-opus-5-5")
+    assert 8 / per_question > 150  # default cap of 8 $ a day: well over a hundred questions
+
+    class Attempt:
+        def __init__(self, model):
+            self.model = model
+            self.input_tokens, self.output_tokens = 1000, 100
+            self.cache_read_input_tokens = self.cache_creation_input_tokens = 0
+
+    class Fallback:
+        iterations = [Attempt("claude-opus-5-5"), Attempt("claude-opus-5")]
+
+    # each attempt at its own model's rates
+    assert abs(usage_cost(Fallback(), "claude-opus-5") - (0.006 + 0.0075)) < 1e-9
+
+
+def test_claude_over_its_daily_cap_leaves_gemini_to_answer(client, monkeypatch):
+    from api.agent import ratelimit
+
+    monkeypatch.setenv("ANTHROPIC_DAILY_USD", "1")
+    ratelimit.spend(9_000_000, "anthropic", 1.5)  # millions of cached tokens count only by their price
+    assert not ratelimit.budget_left("anthropic") and ratelimit.budget_left("gemini")
+    hits: list[str] = []
+    s = Script()  # Claude is never called
+    provs = [claude(), Provider("gemini", "https://gemini.invalid/v1", "g", "kg")]
+    use_chain(LLMChain(provs, httpx.MockTransport(_gemini_ok(hits)), s.transport))
+    _, evs = chat(client, "Que montre la carte ?")
+    assert evs[0]["mode"] == "llm" and evs[0]["provider"] == "gemini" and not s.bodies
+    assert not any(e["event"] == "error" for e in evs)
+    # every provider over its cap: guided mode
+    monkeypatch.setenv("AGENT_DAILY_TOKENS", "5")
+    ratelimit.spend(10, "gemini")
+    _, evs = chat(client, "Que montre la carte de Nabri ?")
+    assert evs[0]["mode"] == "guide" and next(e for e in evs if e["event"] == "error")["code"] == "quota"
+
+
+def test_one_sdk_client_for_every_round(monkeypatch):
+    import anthropic
+
+    made = []
+    real = anthropic.AsyncAnthropic.__init__
+
+    def counting(self, *a, **k):
+        made.append(1)
+        real(self, *a, **k)
+
+    monkeypatch.setattr(anthropic.AsyncAnthropic, "__init__", counting)
+    s = Script(ok(sse([{"type": "text", "text": "Un."}])), ok(sse([{"type": "text", "text": "Deux."}])))
+    chain = LLMChain([claude()], None, s.transport)
+
+    async def two():
+        await chain.complete([{"role": "user", "content": "x"}], None, 10)
+        await chain.complete([{"role": "user", "content": "y"}], None, 10)
+
+    run(two())
+    assert len(made) == 1 and len(s.bodies) == 2
+
+
+def test_claude_hanging_leaves_the_fallback_time_and_is_kept_aside(monkeypatch):
+    async def hang(request: httpx2.Request) -> httpx2.Response:
+        await asyncio.sleep(30)
+        return ok(sse([{"type": "text", "text": "trop tard"}]))
+
+    provs = [claude(), Provider("gemini", "https://gemini.invalid/v1", "g", "kg")]
+    hits: list[str] = []
+    # Default delay of 20 s, but the answer is cut in 3 s and Gemini needs its 2.5 s: Claude gets 1 s.
+    monkeypatch.setenv("AGENT_FALLBACK_RESERVE_S", "2.5")
+    chain = LLMChain(provs, httpx.MockTransport(_gemini_ok(hits)), httpx2.MockTransport(hang))
+    chain.deadline = time.monotonic() + 3
+    t0 = time.monotonic()
+    r = run(chain.complete([{"role": "user", "content": "x"}], None, 10))
+    assert r.provider == "gemini" and time.monotonic() - t0 < 2.5
+    assert "anthropic" not in llm._cooldown  # a delay cut by the deadline says nothing of Claude
+    # its whole delay spent: kept aside, the next questions go to Gemini at once
+    monkeypatch.setenv("ANTHROPIC_TIMEOUT_S", "0.3")
+    chain = LLMChain(provs, httpx.MockTransport(_gemini_ok(hits)), httpx2.MockTransport(hang))
+    assert run(chain.complete([{"role": "user", "content": "x"}], None, 10)).provider == "gemini"
+    assert llm._cooldown["anthropic"] - time.monotonic() > llm.TIMEOUT_COOLDOWN_S - 10
+
+
+def test_a_400_later_in_the_answer_does_not_keep_claude_aside():
+    s = Script(err(400, "invalid_request_error", "messages: invalides"))
+    msgs = [{"role": "user", "content": "x"},
+            {"role": "assistant", "content": "", "tool_calls": [
+                {"id": "t1", "type": "function", "function": {"name": "forecast", "arguments": "{}"}}]},
+            {"role": "tool", "tool_call_id": "t1", "content": "{}"}]
+    with pytest.raises(ProviderError) as exc:
+        run(AnthropicAdapter(claude(), s.transport, declared=TOOLS).complete(msgs, TOOLS, 700))
+    assert exc.value.retry_after is None
