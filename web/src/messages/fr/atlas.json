@@ -241,5 +241,7 @@
   "classement.titre_prevu": "{niveau} au risque prévu le plus haut, {annee}",
   "classement.rang_probable_regions": "Incertitude du rang non calculée pour les régions\u00a0: voir les provinces.",
   "classement.rang_probable_ensemble": "Rang probable calculé seulement pour l'ensemble des élèves.",
-  "unite.rang_indicatif": "indicatif\u00a0: incertitude calculée pour l'ensemble des élèves seulement"
+  "unite.rang_indicatif": "indicatif\u00a0: incertitude calculée pour l'ensemble des élèves seulement",
+  "recherche.ex": "{nom} (ex-{autre})",
+  "recherche.commune": "{nom} (commune de {autre})"
 }

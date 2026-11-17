@@ -291,9 +291,32 @@ def health() -> dict:
     return {"status": "ok", "version": VERSION}
 
 
+@lru_cache(maxsize=4)
+def _search_names(level: str) -> dict[str, dict]:
+    """Other names a reader may type for a region or a province: its name before 2025 (« Nord »
+    for Yaadga) and the names of its communes (« Ouagadougou » for Kadiogo)."""
+    if level not in ("region", "province"):
+        return {}
+    col = "region_pcode" if level == "region" else "province_pcode"
+    former = "former_region_name" if level == "region" else "former_province_name"
+    out: dict[str, dict] = {}
+    for u in _query(f"select pcode, name, {former} as former from dim_unit where level = ?", [level]):
+        out[u["pcode"]] = {"former": u["former"] if u["former"] and u["former"] != u["name"] else None,
+                           "communes": []}
+    for c in _query(f"select {col} as parent, name from dim_unit where level = 'commune' order by name"):
+        if c["parent"] in out:
+            out[c["parent"]]["communes"].append(c["name"])
+    return out
+
+
 @app.get("/geo/{level}")
 def geo(level: Level) -> dict:
-    return _geojson(level)
+    g = _geojson(level)
+    names = _search_names(level)
+    if not names:
+        return g
+    return {**g, "features": [{**f, "properties": {**f["properties"], **names.get(f["properties"]["pcode"], {})}}
+                              for f in g["features"]]}
 
 
 @app.get("/indicators")

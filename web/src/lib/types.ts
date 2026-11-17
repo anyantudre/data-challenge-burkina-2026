@@ -30,6 +30,10 @@ export interface UnitProperties {
   adm1_name?: string;
   adm2_pcode?: string;
   adm2_name?: string;
+  /** Regions and provinces: name before the 2025 reform, when it differs (search alias). */
+  former?: string | null;
+  /** Regions and provinces: names of their communes (search alias: « Ouagadougou » finds Kadiogo). */
+  communes?: string[];
 }
 
 export type GeoLevel = FeatureCollection<Geometry, UnitProperties>;

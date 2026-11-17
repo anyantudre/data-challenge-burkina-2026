@@ -34,22 +34,43 @@ export function fold(v: string): string {
     .toLowerCase();
 }
 
-/** Units whose name (then parent) matches, names starting with the query first. */
+const startsOrWord = (n: string, q: string): number => (n.startsWith(q) ? 0 : n.split(" ").some((w) => w.startsWith(q)) ? 1 : -1);
+
+/** Why a unit matched when its name does not: its name before 2025, or one of its communes. */
+export function matchVia(u: UnitProperties, query: string): { kind: "former" | "commune"; text: string } | null {
+  const q = fold(query);
+  if (!q || fold(u.name).includes(q)) return null;
+  if (u.former && startsOrWord(fold(u.former), q) >= 0) return { kind: "former", text: u.former };
+  const c = (u.communes ?? []).find((x) => fold(x).startsWith(q));
+  return c ? { kind: "commune", text: c } : null;
+}
+
+/**
+ * Units whose name matches, names starting with the query first; then the name before 2025
+ * (« Nord » finds Yaadga, ex-Nord), the communes (« Ouaga » finds Kadiogo), the parents.
+ */
 export function searchUnits(units: UnitProperties[], query: string, max = MAX): UnitProperties[] {
   const q = fold(query);
   if (!q) return [];
   const scored: { u: UnitProperties; score: number }[] = [];
   for (const u of units) {
     const n = fold(u.name);
-    const score = n.startsWith(q)
-      ? 0
-      : n.split(" ").some((w) => w.startsWith(q))
-        ? 1
-        : n.includes(q)
-          ? 2
-          : fold(`${u.adm1_name ?? ""} ${u.adm2_name ?? ""}`).includes(q)
-            ? 3
-            : -1;
+    const own = startsOrWord(n, q);
+    const former = u.former ? startsOrWord(fold(u.former), q) : -1;
+    const score =
+      own >= 0
+        ? own
+        : former === 0
+          ? 1.5
+          : n.includes(q)
+            ? 2
+            : former === 1
+              ? 2.2
+              : (u.communes ?? []).some((c) => fold(c).startsWith(q))
+                ? 2.5
+                : fold(`${u.adm1_name ?? ""} ${u.adm2_name ?? ""}`).includes(q)
+                  ? 3
+                  : -1;
     if (score >= 0) scored.push({ u, score });
   }
   scored.sort((a, b) => a.score - b.score || a.u.name.localeCompare(b.u.name, "fr"));
@@ -111,6 +132,12 @@ export default function UnitSearch({ units, level, onSelect, label, extra, extra
   };
 
   const levelWord = t(`niveaux.${level}`).toLowerCase();
+  const optionName = (u: UnitProperties) => {
+    if (extraSet.has(u.pcode) && extraLabel) return extraLabel(u.name);
+    const via = matchVia(u, query);
+    if (!via) return u.name;
+    return t(via.kind === "former" ? "recherche.ex" : "recherche.commune", { nom: u.name, autre: via.text });
+  };
 
   return (
     <div className={s.search}>
@@ -176,7 +203,7 @@ export default function UnitSearch({ units, level, onSelect, label, extra, extra
             }}
             onMouseEnter={() => setActive(i)}
           >
-            <span className={s.name}>{extraSet.has(u.pcode) && extraLabel ? extraLabel(u.name) : u.name}</span>
+            <span className={s.name}>{optionName(u)}</span>
             {u.adm1_name && level !== "region" && level !== "region13" && !extraSet.has(u.pcode) ? (
               <span className={s.parent}>{u.adm1_name}</span>
             ) : null}
