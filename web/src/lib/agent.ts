@@ -362,6 +362,17 @@ export async function translateText(
   return { text: parts.length ? parts.join(" ") : null, complete };
 }
 
+// ---------- text hygiene ----------
+
+/**
+ * The charter has no long dash: a spaced en or em dash written by the language model becomes a
+ * comma, any other one (and the non-breaking hyphen) a plain hyphen. Display only; numbers and
+ * their checks are untouched.
+ */
+export function tidyDashes(s: string): string {
+  return s.replace(/[ \t]+[\u2013\u2014][ \t]+/g, ", ").replace(/[\u2013\u2014\u2011]/g, "-");
+}
+
 // ---------- one assistant turn ----------
 
 export interface ToolStep {
@@ -418,7 +429,7 @@ export function reduceTurn(s: TurnState, ev: AgentEvent, applied?: { changed: bo
     case "meta":
       return { ...s, meta: ev };
     case "delta":
-      return s.restart ? { ...s, text: ev.text, restart: false, check: null } : { ...s, text: s.text + ev.text };
+      return s.restart ? { ...s, text: tidyDashes(ev.text), restart: false, check: null } : { ...s, text: s.text + tidyDashes(ev.text) };
     case "tool_start":
       if (s.tools.some((t) => t.id === ev.id)) return s;
       return {

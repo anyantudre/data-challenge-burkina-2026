@@ -14,6 +14,7 @@ import {
   parseInline,
   reduceTurn,
   streamChat,
+  tidyDashes,
   translateText,
 } from "../agent";
 import { cut, fakeFetch, setFakePace, toSse } from "../agentFake";
@@ -306,6 +307,14 @@ describe("minimal Markdown", () => {
 });
 
 describe("helpers", () => {
+  it("removes the long dashes written by the model", () => {
+    const en = String.fromCharCode(0x2013);
+    const em = String.fromCharCode(0x2014);
+    const nbh = String.fromCharCode(0x2011);
+    expect(tidyDashes(`Liptako ${en} abandon`)).toBe("Liptako, abandon");
+    expect(tidyDashes(`2021${nbh}2022 et 6${en}8 ${em} fin`)).toBe("2021-2022 et 6-8, fin");
+  });
+
   it("cuts a text for translation at sentence ends", () => {
     const s = "Phrase un. ".repeat(80);
     const parts = chunkForTranslation(s, 600);

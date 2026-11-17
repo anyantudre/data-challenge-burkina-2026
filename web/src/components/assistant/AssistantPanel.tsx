@@ -14,6 +14,7 @@ import {
   newSessionId,
   reduceTurn,
   streamChat,
+  tidyDashes,
   translateText,
   type HistoryItem,
   type ServiceState,
@@ -172,8 +173,9 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
       onEvent: (ev) => {
         if (ev.event === "ui") {
           // Applied once, outside the state updater (which React may call twice).
-          const applied = bus.apply(ev.action);
-          const counts = applied.changed && isUndoable(ev.action);
+          const action = ev.action.type === "highlight" && ev.action.label ? { ...ev.action, label: tidyDashes(ev.action.label) } : ev.action;
+          const applied = bus.apply(action);
+          const counts = applied.changed && isUndoable(action);
           const sig = undoSig(bus.getSnapshot());
           update(id, (m) => ({
             ...m,
