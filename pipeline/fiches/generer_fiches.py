@@ -88,11 +88,14 @@ TEMPLATES: dict[str, dict[str, str]] = {
     },
     "prec_plus": {
         "fr": "C'est plus que l'année précédente, où le taux était de {TAUX_PREC}.",
-        "mt": "C'est plus que l'année précédente, où le taux était d'environ {N1} sur cent.",
+        # The previous level comes first, in its own sentence, then the direction: in one sentence
+        # (« c'est plus que l'année précédente, où le taux était de N ») N was heard as the size of
+        # the change (« une augmentation de N % »).
+        "mt": "L'année d'avant, le taux était d'environ {N1} sur cent. Cette année, il a augmenté.",
     },
     "prec_moins": {
         "fr": "C'est moins que l'année précédente, où le taux était de {TAUX_PREC}.",
-        "mt": "C'est moins que l'année précédente, où le taux était d'environ {N1} sur cent.",
+        "mt": "L'année d'avant, le taux était d'environ {N1} sur cent. Cette année, il a baissé.",
     },
     "prec_non_fiable": {
         "fr": "Le taux de l'année précédente est une donnée non fiable" + NB + ": la comparaison n'est pas faite.",
@@ -135,7 +138,9 @@ TEMPLATES: dict[str, dict[str, str]] = {
     },
     "encadrement": {
         "fr": "Il y a en moyenne {N} élèves par enseignant.",
-        "mt": "Il y a en moyenne {N1} élèves par enseignant.",
+        # « N élèves par enseignant » came back as a group of N people (« trente-sept hommes »); this
+        # source brings back one teacher and N pupils. « en moyenne » is not rendered by the model.
+        "mt": "Dans les écoles primaires, un seul enseignant doit s'occuper d'environ {N1} élèves.",
     },
     "fermees": {
         "fr": "En {ANNEE_F}, l'INSD compte {N} écoles primaires fermées pour raison de sécurité (valeur "
