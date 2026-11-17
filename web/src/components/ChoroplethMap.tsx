@@ -15,6 +15,7 @@ import { api } from "@/lib/api";
 import { colorFor, FLAGGED_FILL, isRiskIndicator, NO_DATA_FILL, PENDING_FILL, RISK_LABELS, riskOfRow, UNEVALUABLE_FILL, type Classes } from "@/lib/classify";
 import { fmt, schoolYear } from "@/lib/format";
 import { useT, type Translator } from "@/lib/i18n";
+import { fitCountry, scanRasterize, shapeFrom, type FitShape, type Rasterize, type Rect as FitRect } from "@/lib/mapFit";
 import type { GeoLevel, Indicator, Level, UnitProperties, ValueRow } from "@/lib/types";
 import s from "./map.module.css";
 
@@ -50,8 +51,6 @@ export interface ChoroplethMapProps {
   labels?: string[];
   /** Values with a note are hatched unless true. */
   showFlagged?: boolean;
-  /** Width kept free on the left when fitting the country (legend laid over the map). */
-  padLeft?: number;
   /** Values not arrived yet: neutral fill, no « no data » hatch. */
   pending?: boolean;
   /** Units of the comparison basket (said in the accessible name of each unit). */
@@ -82,6 +81,75 @@ function loadParent(level: Level): Promise<GeoLevel | null> {
     parentGeo.set(level, p);
   }
   return p;
+}
+
+/** Reference zoom of the projected shape used by the fit. */
+const FIT_Z0 = 8;
+
+/** The units of a level as rings in pixels at FIT_Z0. */
+function fitShapeOf(geo: GeoLevel, map: L.Map): FitShape {
+  const ring = (coords: number[][]) => {
+    const out = new Float64Array(coords.length * 2);
+    coords.forEach((c, i) => {
+      const p = map.project(L.latLng(c[1], c[0]), FIT_Z0);
+      out[2 * i] = p.x;
+      out[2 * i + 1] = p.y;
+    });
+    return out;
+  };
+  const polys: Float64Array[][] = [];
+  for (const f of geo.features) {
+    const g = f.geometry;
+    if (g.type === "Polygon") polys.push(g.coordinates.map(ring));
+    else if (g.type === "MultiPolygon") for (const p of g.coordinates) polys.push(p.map(ring));
+  }
+  return shapeFrom(polys, FIT_Z0);
+}
+
+/** Canvas fill of the shape (antialiased edges count as covered), scanline fill without a canvas. */
+let fitCanvas: HTMLCanvasElement | null = null;
+const canvasRasterize: Rasterize = (shape, scale, cell) => {
+  const s = scale / cell;
+  const cols = Math.ceil((shape.maxX - shape.minX) * s) + 1;
+  const rows = Math.ceil((shape.maxY - shape.minY) * s) + 1;
+  fitCanvas ??= document.createElement("canvas");
+  const ctx = fitCanvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return scanRasterize(shape, scale, cell);
+  fitCanvas.width = cols;
+  fitCanvas.height = rows;
+  ctx.setTransform(s, 0, 0, s, -shape.minX * s, -shape.minY * s);
+  ctx.fillStyle = "#000";
+  for (const rings of shape.polys) {
+    ctx.beginPath();
+    for (const r of rings) {
+      ctx.moveTo(r[0], r[1]);
+      for (let i = 2; i < r.length; i += 2) ctx.lineTo(r[i], r[i + 1]);
+      ctx.closePath();
+    }
+    ctx.fill("evenodd");
+  }
+  const px = ctx.getImageData(0, 0, cols, rows).data;
+  const data = new Uint8Array(cols * rows);
+  for (let i = 0; i < data.length; i++) data[i] = px[4 * i + 3] > 0 ? 1 : 0;
+  return { cols, rows, cell, data };
+};
+
+/** Rectangle of an element in the coordinates of the map box. */
+function rectIn(el: Element, box: DOMRect): FitRect | null {
+  const r = el.getBoundingClientRect();
+  if (!r.width || !r.height) return null;
+  return { x0: r.left - box.left, y0: r.top - box.top, x1: r.right - box.left, y1: r.bottom - box.top };
+}
+
+/** Width of a permanent label (font of .label and .labelSel). */
+let labelCtx: CanvasRenderingContext2D | null | undefined;
+function labelWidth(text: string, sel: boolean): number {
+  if (labelCtx === undefined) labelCtx = typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : null;
+  if (labelCtx) {
+    labelCtx.font = `${sel ? 700 : 600} ${sel ? 14 : 13}px "Source Sans 3", Arial, sans-serif`;
+    return labelCtx.measureText(text).width + 10;
+  }
+  return text.length * 7.5 + 10;
 }
 
 function esc(v: string): string {
@@ -411,9 +479,11 @@ function Layer(props: ChoroplethMapProps) {
   }, [byPcode, valueByPcode, props.indicator, props.year, props.forecastRows]);
 
   // ---- fit: the country, or the highlighted units after a highlight action; follows the
-  // column size (side columns fold, legend measured) until the user zooms or pans ----
+  // column size (side columns fold) and the controls laid over the map until the user zooms or pans ----
   const bounds = useMemo(() => (geo && geo.features.length ? L.geoJSON(geo).getBounds() : null), [geo]);
-  const padLeft = props.padLeft ?? 0;
+  const shape = useMemo(() => (geo && geo.features.length ? fitShapeOf(geo, map) : null), [geo, map]);
+  // Controls laid over the map at the last fit (box pixels): the labels keep clear of them too.
+  const covered = useRef<FitRect[]>([]);
   const fitKey = props.fitKey ?? null;
   const focus = useMemo(() => {
     if (!fitKey) return null;
@@ -426,35 +496,87 @@ function Layer(props: ChoroplethMapProps) {
   const fitting = useRef(false);
   useEffect(() => {
     const el = map.getContainer();
+    // Elements laid over the map that the country must not pass under: the legend (marked
+    // data-map-avoid by the page, never covers a unit) and the zoom buttons (avoided when it costs
+    // little zoom). Outside the box (legend under the map on narrow screens), they are ignored.
+    const avoidEls = () => [...(el.parentElement?.querySelectorAll("[data-map-avoid]") ?? [])];
     const fit = () => {
       map.invalidateSize({ pan: false });
-      if (!autoFit.current || !bounds || el.clientWidth === 0 || el.clientHeight === 0) return;
+      const W = el.clientWidth;
+      const H = el.clientHeight;
+      const box = el.getBoundingClientRect();
+      const hard = avoidEls()
+        .map((a) => {
+          const r = rectIn(a, box);
+          // An open note (details) lies over the map for a moment: the map keeps its scale and the
+          // folded size counts.
+          const open = a.querySelector("details[open]");
+          const summary = open?.querySelector("summary");
+          if (r && open && summary) {
+            const extra = Math.max(0, open.getBoundingClientRect().height - summary.getBoundingClientRect().height);
+            if (r.y0 < H - r.y1) r.y1 -= extra;
+            else r.y0 += extra;
+          }
+          return r;
+        })
+        .filter((r): r is FitRect => !!r && r.x1 > 0 && r.x0 < W && r.y1 > 0 && r.y0 < H);
+      const zoomEl = el.querySelector(".leaflet-control-zoom");
+      const soft = zoomEl ? [rectIn(zoomEl, box)].filter((r): r is FitRect => !!r) : [];
+      covered.current = hard;
+      if (!autoFit.current || !bounds || !shape || W === 0 || H === 0) return;
       fitting.current = true;
-      // Keep the legend's column free only when the map stays wide enough beside it.
-      const left = padLeft > 0 && el.clientWidth - padLeft > 420 ? padLeft : focus ? 24 : 6;
       if (focus) {
-        // Room for the chips (top) and the zoom buttons (right) laid over the map.
+        // Room for the chips (top) and the zoom buttons (right); the legend's column is kept free
+        // only when the map stays wide enough beside it.
+        const legendRight = Math.max(0, ...hard.filter((r) => r.x0 < W / 2).map((r) => r.x1));
+        const left = legendRight > 0 && W - legendRight > 420 ? legendRight + 16 : 24;
         map.fitBounds(focus, { maxZoom: 7.5, paddingTopLeft: [left, 64], paddingBottomRight: [64, 24], animate: false });
       } else {
-        map.fitBounds(bounds, { paddingTopLeft: [left, 6], paddingBottomRight: [6, 6], animate: false });
+        const res = fitCountry({
+          shape,
+          width: W,
+          height: H,
+          margin: 6,
+          gap: 10,
+          hard,
+          soft,
+          softLoss: 0.2,
+          minZoom: map.getMinZoom(),
+          maxZoom: map.getMaxZoom(),
+          step: map.options.zoomSnap || 0.1,
+          rasterize: canvasRasterize,
+        });
+        const k = 2 ** (res.zoom - shape.z0);
+        const centre = L.point(shape.minX * k + W / 2 - res.x, shape.minY * k + H / 2 - res.y);
+        map.setView(map.unproject(centre, res.zoom), res.zoom, { animate: false });
       }
       map.setMaxBounds(bounds.pad(0.6));
       fitting.current = false;
     };
+    // One fit per frame while a column folds or the legend changes size.
+    let frame = 0;
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(() => {
+        frame = 0;
+        fit();
+      });
+    };
     autoFit.current = true;
     fit();
-    const ro = new ResizeObserver(fit);
+    const ro = new ResizeObserver(schedule);
     ro.observe(el);
+    for (const a of avoidEls()) ro.observe(a);
     // After a zoom or pan by the user, keep their view on resize (no refit).
     const onUser = () => {
       if (!fitting.current) autoFit.current = false;
     };
     map.on("zoomstart dragstart", onUser);
     return () => {
+      cancelAnimationFrame(frame);
       ro.disconnect();
       map.off("zoomstart dragstart", onUser);
     };
-  }, [map, bounds, padLeft, focus]);
+  }, [map, bounds, shape, focus]);
 
   const reduceMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -563,30 +685,24 @@ function Layer(props: ChoroplethMapProps) {
       }
       return { pcode, name: f.properties.name, center };
     });
-    const ctx = typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : null;
-    const width = (text: string, sel: boolean) => {
-      if (ctx) {
-        ctx.font = `${sel ? 700 : 600} ${sel ? 14 : 13}px "Source Sans 3", Arial, sans-serif`;
-        return ctx.measureText(text).width + 10;
-      }
-      return text.length * 7.5 + 10;
-    };
     const draw = () => {
       group.clearLayers();
       const size = map.getSize();
       const max = size.x < 600 ? 1 : items.length;
-      const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
+      const placed: FitRect[] = [];
+      const overlaps = (box: FitRect, b: FitRect) => box.x0 < b.x1 && b.x0 < box.x1 && box.y0 < b.y1 && b.y0 < box.y1;
       for (const it of items) {
         if (placed.length >= max && it.pcode !== selected) continue;
         const sel = it.pcode === selected;
-        const w = width(it.name, sel);
+        const w = labelWidth(it.name, sel);
         const h = sel ? 22 : 20;
         const pt = map.latLngToContainerPoint(it.center);
-        // Inside the box: shift the label back from the edges.
-        const cx = Math.min(Math.max(pt.x, w / 2 + 4), size.x - w / 2 - 4);
-        const cy = Math.min(Math.max(pt.y, h / 2 + 4), size.y - h / 2 - 4);
+        // Inside the box with a margin: shift the label back from the edges.
+        const cx = Math.min(Math.max(pt.x, w / 2 + 8), size.x - w / 2 - 8);
+        const cy = Math.min(Math.max(pt.y, h / 2 + 8), size.y - h / 2 - 8);
         const box = { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2 };
-        if (placed.some((b) => box.x0 < b.x1 && b.x0 < box.x1 && box.y0 < b.y1 && b.y0 < box.y1)) continue;
+        // Never under the legend, never over another label.
+        if (covered.current.some((b) => overlaps(box, b)) || placed.some((b) => overlaps(box, b))) continue;
         placed.push(box);
         const at = map.containerPointToLatLng(L.point(cx, cy));
         L.marker(at, {

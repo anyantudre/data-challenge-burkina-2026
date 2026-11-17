@@ -1,6 +1,6 @@
 "use client";
 
-// Map legend, laid over the map (bottom left): title with the unit, then either the four classes
+// Map legend, laid over the map (top left): title with the unit, then either the four classes
 // of the dropout rates (observed and forecast years alike) or the five quantile classes of the
 // other indicators, then only the marks present on the map shown (no data, flagged value, filter
 // cannot evaluate, estimated units, dimmed units).

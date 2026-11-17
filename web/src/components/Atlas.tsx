@@ -429,22 +429,6 @@ export default function Atlas({
     [bus],
   );
   const isNarrowView = useNarrow();
-  // The legend lies over the map (bottom left) on wide screens: the map fits the country beside it.
-  const legendRef = useRef<HTMLDivElement | null>(null);
-  const [legendW, setLegendW] = useState(0);
-  useEffect(() => {
-    const el = legendRef.current;
-    if (!el || isNarrowView) {
-      setLegendW(0);
-      return;
-    }
-    // Only when it lies over the map (the centre column may be too narrow, see the CSS).
-    const on = () => setLegendW(getComputedStyle(el).position === "absolute" ? el.offsetWidth : 0);
-    on();
-    const ro = new ResizeObserver(on);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [isNarrowView]);
 
   // ---- rankings: year shown, last observed year (rank kept in forecast view), forecast year ----
   // Values with a note are not ranked (listed after) unless the reader shows them.
@@ -1116,7 +1100,6 @@ export default function Atlas({
           labels={labels}
           showFlagged={showFlagged}
           pending={pending}
-          padLeft={legendW ? legendW + 16 : 0}
           basket={mapState.basket}
         />
         {(highlightedHere.length > 0 || mapState.basket.length > 0 || !!mapState.filter) && (
@@ -1156,7 +1139,8 @@ export default function Atlas({
             )}
           </div>
         )}
-        <div className={s.legendOverlay} ref={legendRef} hidden={pending}>
+        {/* Laid over the map on wide screens: the map keeps the country clear of it (data-map-avoid). */}
+        <div className={s.legendOverlay} data-map-avoid="" hidden={pending}>
           <Legend
             indicator={indicator}
             classes={classes}
