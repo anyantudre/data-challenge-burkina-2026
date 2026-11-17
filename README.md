@@ -22,9 +22,9 @@ La solution rassemble les statistiques officielles de l'éducation et des donné
 
 ## Démo
 
-[![Aperçu de l'atlas : lecture des années puis passage à la prévision 2024/25](docs/demo/apercu.gif)](docs/demo/demo.mp4)
+https://github.com/user-attachments/assets/2151e0d2-8aba-426c-98f0-4b3aba7c0c70
 
-La vidéo complète (1 min 37 s, sans son) est dans [docs/demo/demo.mp4](docs/demo/demo.mp4). On y voit la carte des provinces, la lecture des années 2016/17 à 2023/24, le passage à la prévision 2024/25, la province en tête du classement prévu (Yagha) avec son intervalle et son rang probable, la matrice taux × volume de l'onglet Décider, une question posée à l'assistant (« Quelles provinces ont le risque prévu le plus élevé ? ») avec ses étapes et la carte mise en surbrillance, la barre de commande (Ctrl K), le mode sombre, l'interface traduite en mooré (l'atlas puis la page Méthode, avec le bandeau de traduction automatique), le retour au français, la chaîne de traitement de la page Méthode et la fiche imprimable du Yagha. Toutes les images viennent des données réelles servies par l'API.
+Dans la vidéo (1 min 37 s, sans son), on voit la carte des provinces, la lecture des années 2016/17 à 2023/24, le passage à la prévision 2024/25, la province en tête du classement prévu (Yagha) avec son intervalle et son rang probable, la matrice taux × volume de l'onglet Décider, une question posée à l'assistant (« Quelles provinces ont le risque prévu le plus élevé ? ») avec ses étapes et la carte mise en surbrillance, la barre de commande (Ctrl K), le mode sombre, l'interface traduite en mooré (l'atlas puis la page Méthode, avec le bandeau de traduction automatique), le retour au français, la chaîne de traitement de la page Méthode et la fiche imprimable du Yagha. Toutes les images viennent des données réelles servies par l'API. Le fichier vidéo est aussi dans [docs/demo/demo.mp4](docs/demo/demo.mp4).
 
 ## Fonctionnalités
 
