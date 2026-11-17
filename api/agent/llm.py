@@ -1,0 +1,297 @@
+"""One OpenAI compatible adapter (httpx, streamed) and the ordered chain of providers.
+
+Providers, in the order of AGENT_PROVIDERS (comma separated, default "groq"):
+- free: FREE_LLM_BASE_URL (default http://localhost:3001/v1), key FREE_LLM_API, model
+  FREE_LLM_MODEL (default "auto"). A local relay to free third-party services: local tests only,
+  never in production;
+- groq: GROQ_BASE_URL, key GROQ_API_KEY, model GROQ_MODEL;
+- gemini: GEMINI_BASE_URL, key GEMINI_API_KEY, model GEMINI_MODEL, only when AGENT_GEMINI=1.
+
+Keys are read on the server (environment, then the git-ignored .env for local runs) and never
+written to a log, an error message or a response. A 429 or a 5xx moves to the next provider
+(a Retry-After keeps the provider aside for that long); when every provider failed the caller
+switches to the guided mode.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import os
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+log = logging.getLogger("api.agent.llm")
+
+ROOT = Path(__file__).resolve().parents[2]
+KNOWN = ("free", "groq", "gemini")
+DEFAULTS: dict[str, dict[str, str]] = {
+    "free": {"base": "http://localhost:3001/v1", "model": "auto", "key": "FREE_LLM_API",
+             "base_var": "FREE_LLM_BASE_URL", "model_var": "FREE_LLM_MODEL"},
+    "groq": {"base": "https://api.groq.com/openai/v1", "model": "openai/gpt-oss-120b",
+             "key": "GROQ_API_KEY", "base_var": "GROQ_BASE_URL", "model_var": "GROQ_MODEL"},
+    "gemini": {"base": "https://generativelanguage.googleapis.com/v1beta/openai",
+               "model": "gemini-2.5-flash", "key": "GEMINI_API_KEY", "base_var": "GEMINI_BASE_URL",
+               "model_var": "GEMINI_MODEL"},
+}
+
+_dotenv_cache: dict[str, dict[str, str]] = {}
+
+
+def _dotenv() -> dict[str, str]:
+    """Variables of the local .env (AGENT_ENV_FILE, empty to disable). Values stay in memory."""
+    path = os.environ.get("AGENT_ENV_FILE", str(ROOT / ".env"))
+    if not path:
+        return {}
+    if path not in _dotenv_cache:
+        out: dict[str, str] = {}
+        p = Path(path)
+        if p.is_file():
+            for line in p.read_text(encoding="utf-8", errors="ignore").splitlines():
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                out[k.strip()] = v.strip().strip('"').strip("'")
+        _dotenv_cache[path] = out
+    return _dotenv_cache[path]
+
+
+def setting(name: str, default: str = "") -> str:
+    v = os.environ.get(name)
+    if v is None:
+        v = _dotenv().get(name, default)
+    return v
+
+
+@dataclass
+class Provider:
+    name: str
+    base_url: str
+    model: str
+    key: str = field(repr=False)  # never printed
+
+    @property
+    def configured(self) -> bool:
+        return bool(self.key)
+
+
+def provider_order() -> list[str]:
+    raw = setting("AGENT_PROVIDERS", "groq")
+    names = [n.strip().lower() for n in raw.split(",") if n.strip()]
+    out = []
+    for n in names:
+        if n not in KNOWN or n in out:
+            continue
+        if n == "gemini" and setting("AGENT_GEMINI") != "1":
+            continue
+        out.append(n)
+    return out
+
+
+def make_provider(name: str) -> Provider:
+    d = DEFAULTS[name]
+    return Provider(name=name, base_url=setting(d["base_var"], d["base"]).rstrip("/"),
+                    model=setting(d["model_var"], d["model"]), key=setting(d["key"]))
+
+
+def providers() -> list[Provider]:
+    """Configured providers (a key is present), in order."""
+    return [p for p in (make_provider(n) for n in provider_order()) if p.configured]
+
+
+class ProviderError(Exception):
+    """A provider failed. `code` is a contract error code; the message never holds a key."""
+
+    def __init__(self, code: str, detail: str, retry_after: int | None = None, provider: str = ""):
+        super().__init__(detail)
+        self.code = code
+        self.retry_after = retry_after
+        self.provider = provider
+
+
+@dataclass
+class Reply:
+    """Assistant message of one round, as returned by the provider."""
+
+    content: str
+    tool_calls: list[dict[str, Any]]
+    provider: str
+    model: str
+    tokens: int = 0
+    finish_reason: str | None = None  # "length": cut by max_tokens
+
+    def message(self) -> dict[str, Any]:
+        """Message to append to the conversation: content empty when it carries tool calls."""
+        msg: dict[str, Any] = {"role": "assistant", "content": "" if self.tool_calls else self.content}
+        if self.tool_calls:
+            msg["tool_calls"] = self.tool_calls
+        return msg
+
+
+def _retry_after(resp: httpx.Response) -> int | None:
+    v = resp.headers.get("retry-after")
+    if not v:
+        return None
+    try:
+        return max(0, int(float(v)))
+    except ValueError:
+        return None
+
+
+def merge_tool_deltas(acc: dict[int, dict[str, Any]], deltas: list[dict[str, Any]]) -> None:
+    """Assemble streamed tool_calls by index (id and name arrive once, arguments in pieces)."""
+    for i, d in enumerate(deltas):
+        idx = d.get("index", i)
+        cur = acc.setdefault(idx, {"id": "", "type": "function", "function": {"name": "", "arguments": ""}})
+        if d.get("id"):
+            cur["id"] = d["id"]
+        fn = d.get("function") or {}
+        if fn.get("name") and not cur["function"]["name"]:  # sent once, with the first piece
+            cur["function"]["name"] = fn["name"]
+        if fn.get("arguments"):
+            cur["function"]["arguments"] += fn["arguments"]
+
+
+class OpenAICompat:
+    """Chat completions of one provider, streamed, with tool calls assembled by index."""
+
+    def __init__(self, provider: Provider, transport: httpx.AsyncBaseTransport | None = None,
+                 timeout: float = 40.0):
+        self.provider = provider
+        self.transport = transport
+        self.timeout = timeout
+
+    def _body(self, messages: list[dict], tools: list[dict] | None, max_tokens: int) -> dict:
+        body: dict[str, Any] = {"model": self.provider.model, "messages": messages,
+                                "max_tokens": max_tokens, "stream": True, "temperature": 0.2}
+        if tools:
+            body["tools"] = tools
+            body["tool_choice"] = "auto"
+        if self.provider.name == "gemini" and self.provider.model.startswith("gemini-3"):
+            body["reasoning_effort"] = "minimal"
+        if self.provider.name in ("groq", "free"):
+            body["stream_options"] = {"include_usage": True}
+        return body
+
+    async def complete(self, messages: list[dict], tools: list[dict] | None, max_tokens: int) -> Reply:
+        p = self.provider
+        headers = {"Authorization": f"Bearer {p.key}", "Content-Type": "application/json"}
+        text: list[str] = []
+        calls: dict[int, dict[str, Any]] = {}
+        tokens = 0
+        finish = None
+        model = p.model
+        try:
+            async with httpx.AsyncClient(transport=self.transport, timeout=self.timeout) as client:
+                async with client.stream("POST", f"{p.base_url}/chat/completions", headers=headers,
+                                         json=self._body(messages, tools, max_tokens)) as resp:
+                    if resp.status_code == 429:
+                        raise ProviderError("quota", f"{p.name}: 429", _retry_after(resp), p.name)
+                    if resp.status_code in (401, 403):
+                        raise ProviderError("provider", f"{p.name}: {resp.status_code}", None, p.name)
+                    if resp.status_code >= 400:
+                        raise ProviderError("provider", f"{p.name}: {resp.status_code}",
+                                            _retry_after(resp), p.name)
+                    async for line in resp.aiter_lines():
+                        line = line.strip()
+                        if not line.startswith("data:"):
+                            continue
+                        data = line[5:].strip()
+                        if data == "[DONE]":
+                            break
+                        try:
+                            chunk = json.loads(data)
+                        except json.JSONDecodeError:
+                            continue
+                        if chunk.get("error"):
+                            raise ProviderError("provider", f"{p.name}: erreur dans le flux", None, p.name)
+                        model = chunk.get("model") or model
+                        usage = chunk.get("usage") or {}
+                        tokens = usage.get("total_tokens") or tokens
+                        for choice in chunk.get("choices") or []:
+                            finish = choice.get("finish_reason") or finish
+                            delta = choice.get("delta") or {}
+                            if delta.get("content"):
+                                text.append(delta["content"])
+                            if delta.get("tool_calls"):
+                                merge_tool_deltas(calls, delta["tool_calls"])
+        except ProviderError:
+            raise
+        except httpx.TimeoutException:
+            raise ProviderError("timeout", f"{p.name}: délai dépassé", None, p.name) from None
+        except httpx.HTTPError as exc:  # connection refused, protocol error: no header in the text
+            raise ProviderError("provider", f"{p.name}: {type(exc).__name__}", None, p.name) from None
+        tool_calls = []
+        for idx in sorted(calls):
+            c = calls[idx]
+            if not c["function"]["name"]:
+                continue
+            c["id"] = c["id"] or f"call_{idx}"
+            tool_calls.append(c)
+        content = "".join(text)
+        if not tokens:
+            tokens = (sum(len(m.get("content") or "") for m in messages) + len(content)) // 4
+        return Reply(content=content, tool_calls=tool_calls, provider=p.name, model=model, tokens=tokens,
+                     finish_reason=finish)
+
+
+# Providers set aside after a 429 with Retry-After: name -> monotonic time when usable again.
+_cooldown: dict[str, float] = {}
+
+
+class LLMChain:
+    """Providers tried in order. `complete` raises ProviderError when every one failed."""
+
+    def __init__(self, provs: list[Provider] | None = None,
+                 transport: httpx.AsyncBaseTransport | None = None):
+        self.providers = providers() if provs is None else provs
+        self.transport = transport
+        self.current: Provider | None = self.providers[0] if self.providers else None
+
+    @property
+    def available(self) -> bool:
+        return bool(self.providers)
+
+    @property
+    def provider(self) -> str | None:
+        return self.current.name if self.current else None
+
+    @property
+    def model(self) -> str | None:
+        return self.current.model if self.current else None
+
+    async def complete(self, messages: list[dict], tools: list[dict] | None, max_tokens: int) -> Reply:
+        last: ProviderError | None = None
+        now = time.monotonic()
+        order = sorted(self.providers, key=lambda p: (self.current is not None and p is not self.current))
+        for p in order:
+            if _cooldown.get(p.name, 0) > now:
+                last = ProviderError("quota", f"{p.name}: en attente", int(_cooldown[p.name] - now), p.name)
+                continue
+            try:
+                try:
+                    reply = await OpenAICompat(p, self.transport).complete(messages, tools, max_tokens)
+                except ProviderError as exc:  # a short wait (per-minute cap): wait once, same provider
+                    wait = exc.retry_after
+                    if exc.code != "quota" or wait is None or wait > float(setting("AGENT_RETRY_WAIT_S", "8")):
+                        raise
+                    log.info("fournisseur %s : nouvel essai dans %s s", p.name, wait)
+                    await asyncio.sleep(wait)
+                    reply = await OpenAICompat(p, self.transport).complete(messages, tools, max_tokens)
+            except ProviderError as exc:
+                log.warning("fournisseur %s indisponible (%s, %s)", p.name, exc.code, exc)
+                if exc.retry_after:
+                    _cooldown[p.name] = time.monotonic() + exc.retry_after
+                last = exc
+                continue
+            self.current = p
+            return reply
+        if last is None:
+            raise ProviderError("no_key", "aucun fournisseur configuré")
+        raise last
