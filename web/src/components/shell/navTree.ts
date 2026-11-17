@@ -34,32 +34,18 @@ export interface NavSection {
   children: NavLeaf[];
 }
 
-/** Atlas view keys reset by "Carte des indicateurs". */
+/** Atlas view keys reset by "Carte": back to the last observed year, default view. */
 const VIEW_RESET = { year: null, vue: null } as const;
 
 export const NAV_TREE: readonly NavSection[] = [
   {
+    // One link: the forecast is reached from the Observed / Forecast switch of the map and the
+    // year strip, so the tree does not repeat it.
     id: "atlas",
     labelKey: "nav.atlas",
     icon: "atlas",
-    target: { path: "/" },
-    children: [
-      {
-        id: "atlas.carte",
-        labelKey: "nav.atlas.carte",
-        target: { path: "/", params: { ...VIEW_RESET }, bus: { outil: null } },
-      },
-      {
-        id: "atlas.prevision",
-        labelKey: "nav.atlas.prevision",
-        target: { path: "/", params: { ind: "abandon_primaire", year: "2024", vue: null }, bus: { outil: null } },
-      },
-      {
-        id: "atlas.evolution",
-        labelKey: "nav.atlas.evolution",
-        target: { path: "/", params: { vue: "evolution" }, bus: { outil: null } },
-      },
-    ],
+    target: { path: "/", params: { ...VIEW_RESET }, bus: { outil: null } },
+    children: [],
   },
   {
     id: "decider",
@@ -125,24 +111,27 @@ export const NAV_TREE: readonly NavSection[] = [
 export type BottomEntry =
   | { id: "carte"; labelKey: string; icon: IconName; target: NavTarget }
   | { id: "decider"; labelKey: string; icon: IconName; opens: SectionId }
-  | { id: "assistant"; labelKey: string; icon: IconName; target: NavTarget }
   | { id: "fiches"; labelKey: string; icon: IconName; target: NavTarget }
-  | { id: "methode"; labelKey: string; icon: IconName; target: NavTarget }
   | { id: "plus"; labelKey: string; icon: IconName; opens: null };
 
 /**
- * Mobile bottom bar: pages only. The panels of the atlas (Classement, Unité, Sélection,
- * Assistant) are the tabs of the bottom sheet, so no destination appears twice.
+ * Mobile bottom bar: the map, the decision tools (opens the Décider section of the drawer), the
+ * fiches and "Plus" (whole tree, with Méthode). The Assistant is a tab of the bottom sheet, so it
+ * does not appear twice.
  */
 export const BOTTOM_BAR: readonly BottomEntry[] = [
-  { id: "carte", labelKey: "bas.carte", icon: "carte", target: { path: "/", bus: { outil: null } } },
+  { id: "carte", labelKey: "bas.carte", icon: "carte", target: { path: "/", params: { ...VIEW_RESET }, bus: { outil: null } } },
+  { id: "decider", labelKey: "bas.decider", icon: "decider", opens: "decider" },
   { id: "fiches", labelKey: "bas.fiches", icon: "fiches", target: { path: "/fiches" } },
-  { id: "methode", labelKey: "bas.methode", icon: "methode", target: { path: "/methode" } },
   { id: "plus", labelKey: "bas.plus", icon: "plus", opens: null },
 ];
 
-/** Query keys kept when leaving a page for another one (language, unfolded navigation). */
-export const STICKY_KEYS = ["lang", "nav"] as const;
+/**
+ * Query keys kept when leaving a page for another one: the language. The unfolded navigation does
+ * not follow (an overlay must not reopen over the next page; the pushing column has its stored
+ * preference).
+ */
+export const STICKY_KEYS = ["lang"] as const;
 
 /** Query of `target` merged into `current` (keys set to null are removed). */
 export function mergeParams(current: URLSearchParams, params: Record<string, string | null> = {}): URLSearchParams {
@@ -159,16 +148,22 @@ function formatQs(p: URLSearchParams): string {
   return qs ? `?${qs}` : "";
 }
 
+/** Panel kept in the query only when the target asks for it: a link never reopens the Unité tab. */
+const DROPPED_ONGLETS = ["unite"];
+
 /**
  * href of a target seen from the current location: from the same path the current query is kept
- * and merged; from another path only the sticky keys follow. Bus requests of the atlas are written
- * as query keys too (onglet, outil), so the link also works when opened in a new tab.
+ * and merged (indicator, level, language), except a stale `onglet=unite`; from another path only
+ * the sticky keys follow. Bus requests of the atlas are written as query keys too (onglet, outil),
+ * so the link also works when opened in a new tab.
  */
 export function hrefFor(target: NavTarget, currentPath: string, currentSearch: URLSearchParams | string = ""): string {
   const cur = typeof currentSearch === "string" ? new URLSearchParams(currentSearch) : currentSearch;
   let base: URLSearchParams;
-  if (normalisePath(currentPath) === target.path) base = new URLSearchParams(cur);
-  else {
+  if (normalisePath(currentPath) === target.path) {
+    base = new URLSearchParams(cur);
+    if (DROPPED_ONGLETS.includes(base.get("onglet") ?? "")) base.delete("onglet");
+  } else {
     base = new URLSearchParams();
     for (const k of STICKY_KEYS) {
       const v = cur.get(k);
@@ -223,11 +218,7 @@ export function activeEntry(loc: NavLocation): ActiveEntry {
   const outil = loc.outil !== undefined ? loc.outil : (q.get("outil") as Outil | null);
   if (onglet === "assistant") return { section: "assistant", leaf: null };
   if (outil) return { section: "decider", leaf: `decider.${outil}` };
-  if (q.get("vue") === "evolution") return { section: "atlas", leaf: "atlas.evolution" };
-  if (q.get("year") === "2024" && (q.get("ind") ?? "abandon_primaire") === "abandon_primaire") {
-    return { section: "atlas", leaf: "atlas.prevision" };
-  }
-  return { section: "atlas", leaf: "atlas.carte" };
+  return { section: "atlas", leaf: null };
 }
 
 // ---------- unfolded state: URL (nav=1 / nav=0) first, then the stored preference ----------

@@ -74,7 +74,11 @@ select {
   outline-offset: 2px;
 }
 
+/* First paint before the atlas script runs: out of the flow, so its removal moves nothing. */
 .boot {
+  position: fixed;
+  inset: 0;
+  margin: 0;
   padding: 24px;
   color: var(--muted);
 }
@@ -91,10 +95,15 @@ select {
   white-space: nowrap;
 }
 
-/* 1024 to 1279 px: a narrower right panel leaves the map room. */
+/* Below 1440 px a narrower right panel leaves the map room (at least 750 px at 1366 x 768). */
 @media (min-width: 1024px) and (max-width: 1279.98px) {
   :root {
     --aside-w: 340px;
+  }
+}
+@media (min-width: 1280px) and (max-width: 1439.98px) {
+  :root {
+    --aside-w: 352px;
   }
 }
 
