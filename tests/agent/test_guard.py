@@ -38,6 +38,7 @@ def test_typography():
     t = G.typo_fr("Taux de 27,9 % : « élevé » ; voir https://exemple.org \u2014 fin!")
     assert t == "Taux de 27,9\u00a0%\u00a0: «\u00a0élevé\u00a0»\u00a0; voir https://exemple.org, fin\u00a0!"
     assert "\u2014" not in t and "\u2013" not in G.typo_fr("a \u2013 b")
+    assert G.typo_fr("Karo\u2011Peli") == "Karo-Peli"
 
 
 def test_the_loop_retries_once_then_marks_unverified(client):

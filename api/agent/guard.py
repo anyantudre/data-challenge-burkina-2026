@@ -122,7 +122,8 @@ def citations(sources: Iterable[str], docs: dict[str, S.Citation], ind_labels: d
 # --------------------------------------------------------------------------- typography
 
 def typo_fr(text: str) -> str:
-    t = text.replace("\u2014", ",").replace("\u2013", "-")
+    t = text.replace("\u2014", ",").replace("\u2015", ",").replace("\u2013", "-")
+    t = re.sub(r"[\u2010-\u2012\u2212]", "-", t)  # hyphen variants (Karo-Peli), minus sign
     t = re.sub(r"[\u200b-\u200f\u2060\ufeff]", "", t)
     t = re.sub(r"[ \t]+,", ",", t)
     t = re.sub(r"(?<=\S)[ \u202f]?([;:!?%])", "\u00a0\\1", t)
