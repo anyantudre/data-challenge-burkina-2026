@@ -141,7 +141,7 @@ Correspondance outil `ui_*` et action : `ui_set_view` donne `set_view`, `ui_high
 - `AudioSpec` : fichier précalculé `/audio/<fichier>` ; `voix_synthese` et `traduction_auto`
   valent toujours `true` et le front affiche « Voix de synthèse » et « Traduction automatique, non
   relue ».
-- `Citation` : `id`, `title`, `href` (lien interne, par exemple `/methode#modele`), `excerpt`
+- `Citation` : `id`, `title`, `href` (lien interne, par exemple `/methode#modele-fiabilite`), `excerpt`
   facultatif.
 
 ## Filtre multicritère
@@ -299,7 +299,7 @@ event: delta
 data: {"event":"delta","text":"Les valeurs de 2020/21 et 2021/22 sont signalées (écoles fermées, taux écrêté à 0) et se lisent avec prudence."}
 
 event: citations
-data: {"event":"citations","citations":[{"id":"methode:modele","title":"Le modèle de prévision","href":"/methode#modele","excerpt":null},{"id":"methode:ecretage","title":"Écrêtage à 0 et taux recalculé","href":"/methode#ecretage","excerpt":null}]}
+data: {"event":"citations","citations":[{"id":"methode:modele","title":"Le modèle de prévision","href":"/methode#modele-fiabilite","excerpt":null},{"id":"methode:ecretage","title":"Écrêtage à 0 et taux recalculé","href":"/methode#ecretage","excerpt":null}]}
 
 event: check
 data: {"event":"check","status":"ok","unverified":[]}

@@ -188,7 +188,7 @@
       {
         "event": "citations",
         "citations": [
-          { "id": "methode:modele", "title": "Le modèle de prévision", "href": "/methode#modele", "excerpt": null },
+          { "id": "methode:modele", "title": "Le modèle de prévision", "href": "/methode#modele-fiabilite", "excerpt": null },
           { "id": "methode:ecretage", "title": "Écrêtage à 0 et taux recalculé", "href": "/methode#ecretage", "excerpt": null }
         ]
       },

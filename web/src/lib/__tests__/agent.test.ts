@@ -253,7 +253,7 @@ describe("turn reducer", () => {
     expect(s.ui).toHaveLength(1);
     expect(s.outputs.map((o) => o.kind)).toEqual(["chart"]);
     expect(s.text).toMatch(/^Loroum \(Yaadga\)/);
-    expect(s.citations.map((c) => c.href)).toEqual(["/methode#modele", "/methode#ecretage"]);
+    expect(s.citations.map((c) => c.href)).toEqual(["/methode#modele-fiabilite", "/methode#ecretage"]);
     expect(s.check).toEqual({ status: "ok", unverified: [] });
     expect(s.done).toBe("end");
   });

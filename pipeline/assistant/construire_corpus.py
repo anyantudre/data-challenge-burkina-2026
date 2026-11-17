@@ -147,7 +147,7 @@ def model_summary(gold: Path) -> list[dict]:
            if it.get("couverture_test") is not None else ""),
     ]
     text = " ".join(x for x in lines if x)
-    return [{"id": "modele-evaluation", "title": "Évaluation du modèle de prévision", "href": "/methode#modele",
+    return [{"id": "modele-evaluation", "title": "Évaluation du modèle de prévision", "href": "/methode#modele-fiabilite",
              "text": text, "source": "data/gold/modele_evaluation.json"}]
 
 

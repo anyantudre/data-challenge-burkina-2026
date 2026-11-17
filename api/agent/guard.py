@@ -91,8 +91,8 @@ def unverified(text: str, allowed: set[float]) -> list[str]:
 
 FIXED = {
     "dim_unit": ("methode:decoupage", "Découpage 2025 et provinces estimées", "/methode#decoupage"),
-    "modele_evaluation.json": ("methode:modele", "Le modèle de prévision", "/methode#modele"),
-    "residus_backtest.json": ("methode:modele", "Le modèle de prévision", "/methode#modele"),
+    "modele_evaluation.json": ("methode:modele", "Le modèle de prévision", "/methode#modele-fiabilite"),
+    "residus_backtest.json": ("methode:modele", "Le modèle de prévision", "/methode#modele-fiabilite"),
 }
 ECRETAGE = ("methode:ecretage", "Écrêtage à 0 et taux recalculé", "/methode#ecretage")
 

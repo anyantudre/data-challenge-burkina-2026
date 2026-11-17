@@ -75,7 +75,7 @@ function loroum(session: string): Ev[] {
     {
       event: "citations",
       citations: [
-        { id: "methode:modele", title: "Le modèle de prévision", href: "/methode#modele", excerpt: null },
+        { id: "methode:modele", title: "Le modèle de prévision", href: "/methode#modele-fiabilite", excerpt: null },
         { id: "methode:ecretage", title: "Écrêtage à 0 et taux recalculé", href: "/methode#ecretage", excerpt: null },
       ],
     },
@@ -159,7 +159,7 @@ function above20(session: string): Ev[] {
     {
       event: "citations",
       citations: [
-        { id: "methode:modele", title: "Le modèle de prévision", href: "/methode#modele", excerpt: null },
+        { id: "methode:modele", title: "Le modèle de prévision", href: "/methode#modele-fiabilite", excerpt: null },
         { id: "methode:limites", title: "Limites", href: "/methode#limites", excerpt: null },
       ],
     },
@@ -208,7 +208,7 @@ function yaadga(session: string, unverified: boolean): Ev[] {
       text: `Dans la région de Yaadga, Loroum a la prévision la plus élevée pour 2024/25 (27,9${NB}%), devant Yatenga (14,0${NB}%). `,
     },
     { event: "delta", text: `Suivent Zondoma (10,0${NB}%, arrondi) et Passoré (7,8${NB}%).` },
-    { event: "citations", citations: [{ id: "methode:modele", title: "Le modèle de prévision", href: "/methode#modele", excerpt: null }] },
+    { event: "citations", citations: [{ id: "methode:modele", title: "Le modèle de prévision", href: "/methode#modele-fiabilite", excerpt: null }] },
   ];
   // `non vérifié` in the question: shows how the front underlines a number the guard could not match.
   ev.push(unverified ? { event: "check", status: "unverified", unverified: ["14,0"] } : { event: "check", status: "ok", unverified: [] });
@@ -228,7 +228,7 @@ function audio(session: string): Ev[] {
     },
     { event: "tool_end", id: "t1", name: "moore_audio", ok: true, duration_ms: 4, summary_fr: "Fichier précalculé" },
     { event: "delta", text: "Voici le résumé audio de Loroum en mooré, lu par une voix de synthèse." },
-    { event: "citations", citations: [{ id: "methode:doc", title: "Usage de l'IA", href: "/methode#doc", excerpt: null }] },
+    { event: "citations", citations: [{ id: "methode:doc", title: "Usage de l'IA", href: "/methode#usage-ia", excerpt: null }] },
     { event: "check", status: "ok", unverified: [] },
     { event: "done", reason: "end" },
   ];
