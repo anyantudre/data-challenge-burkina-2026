@@ -130,12 +130,91 @@ def test_build_on_tmp_dir(tmp_path, names):
 @pytest.mark.skipif(not ed.WAREHOUSE.exists(), reason="warehouse not built")
 def test_build_fails_loudly_on_forbidden_string(tmp_path, names):
     word = names[0]
-    analysis = tmp_path / "analysis"
-    analysis.mkdir()
-    (analysis / "notes.md").write_text(f"Auteur : {word}\n", encoding="utf-8")
+    extra = tmp_path / "ajout"
+    extra.mkdir()
+    (extra / "notes.md").write_text(f"Auteur : {word}\n", encoding="utf-8")
     with pytest.raises(ed.DepotError, match=word):
-        ed.build("E07", 1, out_root=tmp_path / "depots", analysis=analysis)
+        ed.build("E07", 1, out_root=tmp_path / "depots", extras={"05": [extra]})
     assert not list((tmp_path / "depots" / "v1").glob("*.zip"))
+
+
+def _zip_names(out, stage):
+    (z,) = out.glob(f"E07_{stage}-*.zip")
+    with zipfile.ZipFile(z) as zf:
+        return [n.split("/")[-1] for n in zf.namelist()], zf.read(f"{zf.namelist()[0].split('/')[0]}/LISEZ-MOI.txt").decode()
+
+
+@pytest.mark.skipif(not ed.WAREHOUSE.exists(), reason="warehouse not built")
+def test_stages_02_04_05_hold_what_they_promise(tmp_path, names):
+    a4, a5 = tmp_path / "a4", tmp_path / "a5" / "figures"
+    a4.mkdir()
+    a5.mkdir(parents=True)
+    (a4 / "Analyse exploratoire.ipynb").write_text("{}", encoding="utf-8")
+    (a5 / "carte risque.png").write_bytes(b"\x89PNG fake")
+    (a5 / ".cache").write_text("x", encoding="utf-8")
+    ed.build("E07", 1, out_root=tmp_path / "d", extras={"04": [a4], "05": [a5.parent]})
+    out = tmp_path / "d" / "v1"
+    n02, _ = _zip_names(out, "02")
+    assert not any("forecast" in n or "prevision" in n for n in n02)
+    n04, r04 = _zip_names(out, "04")
+    assert any(n.endswith(".py") and "code-modele-entrainement" in n for n in n04)
+    assert "E07_04-analyse_D1_scientist_analyse-exploratoire_v1.ipynb" in n04
+    if (ed.GOLD / "modele_evaluation.json").exists():
+        assert "E07_04-analyse_D1_scientist_modele-evaluation_v1.json" in n04
+    assert "à venir" not in r04
+    n05, r05 = _zip_names(out, "05")
+    assert any("classement-previsions-provinces" in n for n in n05)
+    assert any("classement-observe-provinces" in n for n in n05)
+    assert "E07_05-interpretation_D1_analyst_agregats-regions_v1.csv" in n05
+    assert "E07_05-interpretation_D1_scientist_figures-carte-risque_v1.png" in n05
+    assert not any("cache" in n for n in n05)
+    assert "à venir" not in r05 and "rang_probable_bas" in r05
+    rows = list(csv.DictReader((out / "MANIFESTE_DEPOT.csv").open(encoding="utf-8"), delimiter=";"))
+    assert any(r["fichier"].endswith("figures-carte-risque_v1.png") for r in rows)
+
+
+@pytest.mark.skipif(not ed.WAREHOUSE.exists(), reason="warehouse not built")
+def test_forecast_ranking_follows_the_api(tmp_path):
+    t = ed.interpretation_tables(ed.WAREHOUSE, ed.GOLD)
+    fc = t["previsions"]
+    assert len(fc) == 47 and fc.rang.min() == 1
+    assert (fc.rang_probable_bas <= fc.rang).all() and (fc.rang <= fc.rang_probable_haut).all()
+    # same displayed value, same rank
+    for _, g in fc.groupby("taux_affiche"):
+        assert g.rang.nunique() == 1
+    obs = t["observe"]
+    assert obs[obs.signalee].rang.isna().all() and obs[~obs.signalee].rang.notna().all()
+    assert set(t["regions"].niveau) == {"region 2025", "ancienne region"}
+
+
+def test_missing_extra_folder_is_refused(tmp_path, names):
+    with pytest.raises(ed.DepotError, match="introuvable"):
+        ed.build("E07", 1, out_root=tmp_path, extras={"04": [tmp_path / "absent"]})
+    with pytest.raises(ed.DepotError, match="04, 05"):
+        ed.build("E07", 1, out_root=tmp_path, extras={"03": [tmp_path]})
+
+
+def test_bronze_manifest_without_bronze_folder(tmp_path, monkeypatch):
+    monkeypatch.setattr(ed, "BRONZE", tmp_path / "bronze")
+    monkeypatch.setattr(ed, "RAW", tmp_path / "raw")
+    monkeypatch.setattr(ed, "PACK", tmp_path / "raw" / "pack")
+    monkeypatch.setattr(ed, "PACK_MANIFEST", tmp_path / "raw" / "pack" / "m.csv")
+    man = ed.bronze_manifest()
+    assert len(man) == 0 and {"source", "sha256", "origine"} <= set(man.columns)
+
+
+def test_rank_ranges_are_seeded_and_contain_the_displayed_rank():
+    items = [{"pcode": f"P{i}", "value": v, "lo": v / 3, "hi": v * 2, "group": None}
+             for i, v in enumerate([30.0, 27.25, 27.3, 9.5, 5.0])]
+    res = {"echelle": "log1p", "probs": [0, 0.1, 0.5, 0.9, 1], "quantiles": [-2, -1.37, 0.07, 1.02, 2.8]}
+    from api.main import _round1
+
+    a = ed.rank_ranges(items, res, _round1, draws=300, seed=7)
+    assert a == ed.rank_ranges(items, res, _round1, draws=300, seed=7)
+    assert a["P1"][0] <= 2 <= a["P1"][1] and a["P2"][0] <= 2 <= a["P2"][1]
+    # first values of the generator of the atlas (mulberry32, seed 1)
+    r = ed._mulberry32(1)
+    assert [round(r(), 6) for _ in range(3)] == [0.627074, 0.002736, 0.527447]
 
 
 @pytest.mark.skipif(not (SILVER / "journal_nettoyage.csv").exists(), reason="silver not built")
