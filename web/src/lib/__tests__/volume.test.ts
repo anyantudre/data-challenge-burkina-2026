@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import type { ScreenTable } from "../screen";
+import { expectedDropouts, median, quadrantOf, targetSim } from "../volume";
+
+const t: ScreenTable = {
+  BF0001: {
+    abandon_primaire: { "2023": { v: 10 }, "2024": { v: 20, kind: "forecast" } },
+    effectif_primaire: { "2022": { v: 5000 }, "2023": { v: 4000 } },
+    pop_5_14: { "2024": { v: 90000 } },
+  },
+  BF0002: {
+    abandon_primaire: { "2024": { v: 10, kind: "forecast", est: true } },
+    pop_5_14: { "2023": { v: 1000 }, "2024": { v: 3000 } },
+  },
+  BF0003: {
+    abandon_primaire: { "2024": { v: 5, kind: "forecast" } },
+    effectif_primaire: { "2023": { v: 100000 } },
+  },
+  BF0004: { abandon_primaire: { "2023": { v: 8 } }, effectif_primaire: { "2023": { v: 100 } } },
+};
+
+describe("volume", () => {
+  it("rate x enrolment of the latest year, with the year returned", () => {
+    const r1 = expectedDropouts(t, 2024).find((r) => r.pcode === "BF0001")!;
+    expect(r1).toMatchObject({ base: "effectif", baseYear: 2023, baseValue: 4000, estime: false, volume: 800 });
+  });
+
+  it("falls back to pop_5_14 and marks the volume estimated", () => {
+    const r2 = expectedDropouts(t, 2024).find((r) => r.pcode === "BF0002")!;
+    expect(r2).toMatchObject({ base: "pop_5_14", baseYear: 2024, estime: true, tauxEstime: true, volume: 300 });
+  });
+
+  it("leaves out provinces without forecast", () => {
+    expect(expectedDropouts(t, 2024).map((r) => r.pcode)).toEqual(["BF0001", "BF0002", "BF0003"]);
+  });
+
+  it("quadrants and median", () => {
+    expect(median([3, 1, 2])).toBe(2);
+    expect(median([4, 1, 2, 3])).toBe(2.5);
+    expect(quadrantOf({ taux: 12, volume: 900 }, 10, 500)).toBe("urgence");
+    expect(quadrantOf({ taux: 12, volume: 100 }, 10, 500)).toBe("poche");
+    expect(quadrantOf({ taux: 4, volume: 900 }, 10, 500)).toBe("masse");
+    expect(quadrantOf({ taux: 4, volume: 100 }, 10, 500)).toBe("veille");
+  });
+
+  it("target simulator: top k by rate against top k by volume", () => {
+    const rows = expectedDropouts(t, 2024);
+    const s = targetSim(rows, 1);
+    expect(s.byRate).toEqual(["BF0001"]);
+    expect(s.byVolume).toEqual(["BF0003"]);
+    expect(s.both).toEqual([]);
+    expect(s.total).toBe(800 + 300 + 5000);
+    expect(s.shareVolume).toBeCloseTo(5000 / 6100);
+    expect(targetSim(rows, 3).both).toEqual(["BF0001", "BF0002", "BF0003"]);
+  });
+});
