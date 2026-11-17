@@ -39,6 +39,10 @@ GOOD = [
     "devant **Nabri** (19,5\u00a0%). Les écoles fermées ne sont relevées que pour 2 provinces sur 6.",
     # A short comparison, more digits than letters.
     "Nabri\u00a0: 18,3\u00a0% en 2023/24\u00a0; Pelga\u00a0: 3,5\u00a0% en 2023/24.",
+    # A table the user asked for, as written by the model, then bullets.
+    "| Province | Taux d'abandon au primaire (CP1 \u00e0 CM1) en 2023/24 |\n|---|---|\n| Nabri | 18,3\u00a0% |\n"
+    "| Pelga | 3,5\u00a0% |\n| Tolga | 12,4\u00a0% |",
+    "Voici la comparaison demandée pour 2023/24\u00a0:\n- **Nabri**\u00a0: 18,3\u00a0%\n- **Pelga**\u00a0: 3,5\u00a0%\n\nNabri reste la plus touchée.",
 ]
 
 BAD = [
@@ -77,6 +81,11 @@ def test_markdown_emphasis_is_removed():
     assert G.plain_text("La province de **Soubri** et __Nabri__.\n## Titre") == "La province de Soubri et Nabri.\nTitre"
 
 
+def test_a_markdown_table_becomes_one_line_per_row():
+    t = G.plain_text("| Province | Taux 2023/24 |\n|:--|--:|\n| Nabri | 18,3 % |\n| Pelga | 3,5 % |")
+    assert t == "Taux 2023/24, par province\u00a0:\nNabri\u00a0: 18,3 %;\nPelga\u00a0: 3,5 %."
+
+
 def _text(evs):
     return "".join(e["text"] for e in evs if e["event"] == "delta")
 
@@ -112,6 +121,18 @@ def test_an_answer_in_markdown_is_shown_plain(client):
     use_chain(chain)
     _, evs = chat(client, "Profil de Nabri")
     assert _text(evs) == "La province de Nabri a une prévision de 24,6\u00a0% en 2024/25."
+
+
+def test_a_table_asked_for_is_shown_as_lines_not_replaced(client):
+    chain = FakeChain([
+        {"tools": [("compare_units", {"pcodes": ["BF9101", "BF9102"], "inds": ["abandon_primaire"]})]},
+        {"text": "| Province | Taux 2023/24 |\n|---|---|\n| Nabri | 18,3\u00a0% |\n| Tolga | 11,0\u00a0% |"},
+    ])
+    use_chain(chain)
+    _, evs = chat(client, "Fais un tableau comparant Nabri et Tolga sur l'abandon en 2023/24.")
+    text = _text(evs)
+    assert not text.startswith(UNUSABLE_PREFIX) and "|" not in text
+    assert "Nabri\u00a0: 18,3\u00a0%" in text and "Tolga\u00a0: 11,0\u00a0%" in text
 
 
 def test_an_unreadable_new_attempt_keeps_the_first_text(client):

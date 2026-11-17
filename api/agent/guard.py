@@ -242,10 +242,57 @@ _ODD = set(r"[]{}<>|\^~`@$")
 _MD = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*|__(?=\S)(.+?)(?<=\S)__")
 
 
+NBSP = chr(0xA0)
+_TABLE_ROW = re.compile(r"^[ \t]*\|(.*)\|?[ \t]*$")
+_TABLE_RULE = re.compile(r"^[\s|:\-]+$")
+
+
+def _cells(line: str) -> list[str]:
+    inner = line.strip().strip("|")
+    return [c.strip() for c in inner.split("|")]
+
+
+def _table_lines(rows: list[str]) -> list[str]:
+    """A Markdown table as plain lines: « Loroum : 34,3 % », the header as an introduction."""
+    cells = [_cells(r) for r in rows if not _TABLE_RULE.match(r)]
+    has_head = len(rows) > 1 and bool(_TABLE_RULE.match(rows[1]))
+    head = cells[0] if has_head and cells else []
+    body = cells[1:] if head else cells
+    out: list[str] = []
+    if head and len(head) >= 2 and any(head[1:]):
+        by = f", par {head[0][:1].lower() + head[0][1:]}" if head[0] else ""
+        out.append(", ".join(h for h in head[1:] if h) + by + NBSP + ":")
+    lines = []
+    for row in body:
+        if not any(row):
+            continue
+        first, rest = row[0], row[1:]
+        if len(rest) <= 1:
+            vals = [c for c in rest if c]
+        else:  # several columns: each value with the name of its column
+            vals = [(f"{head[i + 1]} {c}" if head and i + 1 < len(head) and head[i + 1] else c)
+                    for i, c in enumerate(rest) if c]
+        lines.append(f"{first}{NBSP}: {', '.join(vals)}" if first and vals else (first or ", ".join(vals)))
+    # A list in French: a semicolon between the rows, a full stop after the last one.
+    return out + [s + (";" if i < len(lines) - 1 else ".") for i, s in enumerate(lines)]
+
+
 def plain_text(text: str) -> str:
-    """Markdown emphasis and titles out of a model's text (« **Yagha** » reads « Yagha »)."""
+    """Markdown out of a model's text, the panel shows plain text: emphasis and titles
+    (« **Yagha** » reads « Yagha »), bullets, and tables (one line per row, « Loroum : 34,3 % »)."""
     t = _MD.sub(lambda m: m.group(1) or m.group(2), text)
-    return re.sub(r"(?m)^[ \t]*#{1,6}[ \t]+", "", t)
+    t = re.sub(r"(?m)^[ \t]*#{1,6}[ \t]+", "", t)
+    t = re.sub(r"(?m)^[ \t]*(?:[*+\u2022]|-(?!\d))[ \t]+", "", t)
+    lines, out, block = t.split("\n"), [], []
+    for line in lines + [""]:
+        if _TABLE_ROW.match(line) and line.count("|") >= 2:
+            block.append(line)
+            continue
+        if block:
+            out += _table_lines(block) if len(block) >= 2 else block
+            block = []
+        out.append(line)
+    return "\n".join(out[:-1])
 
 
 def _odd(ch: str) -> bool:
