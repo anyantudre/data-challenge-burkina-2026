@@ -39,9 +39,10 @@ FEATURES = {
 # Same-year quantities: known only after year t, so they would leak the target.
 LEAKS = {TARGET, "y_abandon_recalcule", "label_disponible"}
 
-# Joined on the same year t, with a date still to confirm upstream (calendar year t, or the last
-# report before the school year starts?). Closures during school year t are counted as dropouts,
-# so they stay out of the model until they are known to precede the start of year t.
+# INSD closed schools: published by calendar year. feat_province_annee joins calendar year t-1,
+# the figure known at the start of school year t (calendar year t falls during school year t and
+# would bring in closures counted as dropouts). Kept out of every model until that date is
+# confirmed; the retained model (mediane_province) reads the dropout history only.
 A_CONFIRMER = {"ecoles_fermees", "part_ecoles_fermees"}
 
 

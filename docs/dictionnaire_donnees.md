@@ -257,8 +257,8 @@ Table de travail du data scientist : cible de l'année t, historique t-1 et t-2,
 | `eleves_par_salle` | DOUBLE | élèves/salle | Élèves par salle de classe à la rentrée de t |
 | `ecoles` | BIGINT | écoles | Écoles primaires à la rentrée de t |
 | `pop_5_14` | DOUBLE | habitants | Population de 5 à 14 ans de la province pour le sexe de la ligne (COD-PS) |
-| `ecoles_fermees` | DOUBLE | écoles | Écoles primaires fermées pour insécurité (année civile t) ; vide = non publié |
-| `part_ecoles_fermees` | DOUBLE | % | Écoles fermées / écoles de la province |
+| `ecoles_fermees` | DOUBLE | écoles | Écoles primaires fermées pour insécurité, année civile t-1 (le chiffre de l'année civile t tombe pendant l'année scolaire t) ; vide = non publié ; écarté des modèles |
+| `part_ecoles_fermees` | DOUBLE | % | Écoles fermées / écoles de la province, les deux en t-1 ; écarté des modèles |
 | `pdi` | DOUBLE | personnes | Personnes déplacées internes, dernière situation au plus tard le 31 octobre de t |
 | `pdi_enfants` | DOUBLE | enfants | Enfants déplacés (définition CONASUR), même date |
 | `pdi_pour_1000_enfants_5_14` | DOUBLE | ‰ | Déplacés pour 1 000 enfants de 5 à 14 ans |

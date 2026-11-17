@@ -22,6 +22,9 @@ const MODEL_LABEL: Record<string, string> = {
   gbm_robuste: "Gradient boosting, perte robuste",
 };
 
+/** Candidates that read the province's own dropout history only (no context variable). */
+const HISTORY_ONLY = new Set(["persistance", "moyenne_province", "mediane_province"]);
+
 const pt = (v: number | null | undefined) => (v == null ? "n.d." : `${fmt1(v)}\u00a0pt`);
 const signedPt = (v: number | null | undefined) =>
   v == null ? "n.d." : `${v > 0 ? "+" : v < 0 ? "\u2212" : ""}${fmt1(Math.abs(v))}\u00a0pt`;
@@ -182,6 +185,15 @@ export default function ModelSection({ intro }: { intro?: ReactNode }) {
         <strong>{(MODEL_LABEL[data.modele_retenu] ?? data.modele_retenu).toLowerCase()}</strong>. L&apos;année {test}{" "}
         est gardée de côté pour le test ci-dessous.
       </p>
+      {HISTORY_ONLY.has(data.modele_retenu) ? (
+        <p>
+          Ce modèle n&apos;utilise que les taux d&apos;abandon passés de la province&nbsp;: aucune variable de
+          contexte de l&apos;INSD n&apos;y entre. Les écoles fermées pour insécurité, publiées par l&apos;INSD par
+          année civile, sont écartées de tous les candidats. Pour s&apos;en servir, il faudrait prendre l&apos;année
+          civile précédente&nbsp;: le chiffre de l&apos;année civile 2024 tombe pendant l&apos;année scolaire
+          2024/25 et n&apos;était pas connu à la rentrée.
+        </p>
+      ) : null}
       <details className={m.details}>
         <summary>{tr("methode.comparer", { count: data.candidats.length })}</summary>
       <div
