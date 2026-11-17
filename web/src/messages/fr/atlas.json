@@ -169,7 +169,7 @@
   "carte.dans_selection": "dans la sélection",
   "carte.role": "carte",
   "carte.aria_court": "{indicateur}, {niveau}, {annee}",
-  "carte.consignes": "Tab pour atteindre une unité, flèches pour passer à l'unité voisine, Origine et Fin pour la première et la dernière, Entrée pour l'ouvrir, Maj et Entrée pour l'ajouter à la sélection ou l'en retirer, + et - pour zoomer. Tab de nouveau pour quitter la carte.",
+  "carte.consignes": "Tab pour atteindre une unité, puis flèches pour passer à la voisine, Entrée pour l'ouvrir, Maj et Entrée pour l'ajouter à la sélection, + et - pour zoomer. Tab de nouveau pour quitter la carte.",
   "classement.non_classees": "Valeurs signalées, non classées ({count})",
   "classement.instable_titre": "Au moins deux années signalées dans la série\u00a0: la prévision repose sur une série instable.",
   "classement.note_instable": "prévision fondée sur une série qui compte au moins deux années signalées (taux écrêté à 0 ou exceptionnel)\u00a0: à lire avec prudence.",
@@ -261,5 +261,6 @@
   "indicateur.court.abandon_primaire_garcons": "Abandon au primaire, garçons",
   "resume.observe": "{niveau} à 20\u00a0% et plus en {annee}\u00a0: {k} sur {n}\u00a0; médiane {mediane}",
   "resume.prevision": "{niveau} en risque très élevé prévu en {annee}\u00a0: {k} sur {n}\u00a0; médiane {mediane}",
-  "titre_court": "Atlas du décrochage scolaire"
+  "titre_court": "Atlas du décrochage scolaire",
+  "carte.groupe": "Carte, {n} {niveau}"
 }

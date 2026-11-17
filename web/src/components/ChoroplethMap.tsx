@@ -483,7 +483,8 @@ function Layer(props: ChoroplethMapProps) {
       help = document.createElement("p");
       help.className = "visually-hidden";
       help.setAttribute("data-map-help", "");
-      help.id = `map-help-${Math.random().toString(36).slice(2, 8)}`;
+      // Stable id: the skip-link target around the map (#atlas-carte) is described by it too.
+      help.id = "atlas-carte-aide";
       el.appendChild(help);
     }
     help.textContent = t("carte.consignes");
@@ -547,6 +548,8 @@ function Layer(props: ChoroplethMapProps) {
       const pane = map.createPane("labels");
       pane.style.zIndex = "430";
       pane.style.pointerEvents = "none";
+      // The names are already those of the unit buttons: not read twice.
+      pane.setAttribute("aria-hidden", "true");
     }
     const group = L.layerGroup([], { pane: "labels" });
     const items = labelKey.split(",").map((pcode) => {

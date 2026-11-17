@@ -1086,7 +1086,14 @@ export default function Atlas({
           </div>
         )}
       </div>
-      <div className={s.map} id="atlas-carte" tabIndex={-1}>
+      <div
+        className={s.map}
+        id="atlas-carte"
+        tabIndex={-1}
+        role="group"
+        aria-label={t("carte.groupe", { n: units.length, niveau: levelsWord.toLowerCase() })}
+        aria-describedby="atlas-carte-aide"
+      >
         <ChoroplethMap
           geo={geo}
           level={level}
