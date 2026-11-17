@@ -44,6 +44,12 @@
     repeating-linear-gradient(45deg, var(--muted) 0 1.2px, transparent 1.2px 5px),
     repeating-linear-gradient(135deg, var(--muted) 0 1.2px, var(--tint) 1.2px 5px);
 }
+/* Value with a note shown in colour at the reader's request: ink and white diagonals over the colour, as on the map. */
+.flaggedShown {
+  background:
+    repeating-linear-gradient(45deg, var(--ink) 0 1.2px, #fff 1.2px 2.4px, transparent 2.4px 6px),
+    #6f94ba;
+}
 /* Unit the filter cannot evaluate: flat tint, dotted ink outline (no hatch). */
 .uneval {
   background: var(--tint);
