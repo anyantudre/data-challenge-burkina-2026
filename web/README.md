@@ -72,7 +72,7 @@ Le front ne contient aucune donnée : il se construit depuis git en site statiqu
    docker run --rm -p 8000:8000 -e CORS_ORIGINS=http://localhost:3000 atlas-api
    curl http://localhost:8000/health
    ```
-   Puis `docker tag` et `docker push` vers le registre privé (identifiants du registre déclarés dans l'hébergeur, jamais dans le dépôt). Les clés (`GROQ_API_KEY`, `GEMINI_API_KEY` seulement avec facturation) sont des variables d'environnement du service, `AGENT_PROVIDERS=groq` en ligne, `MOORE_MT_URL` vide.
+   Puis `docker tag` et `docker push` vers le registre privé (identifiants du registre déclarés dans l'hébergeur, jamais dans le dépôt). Les clés (`ANTHROPIC_API_KEY`, `GEMINI_API_KEY` seulement avec facturation, `GROQ_API_KEY`) sont des variables d'environnement du service, `AGENT_PROVIDERS=anthropic,gemini,groq` et `AGENT_GEMINI=1` en ligne, `MOORE_MT_URL` vide.
 3. Front statique :
    ```bash
    STATIC_EXPORT=1 NEXT_PUBLIC_API_URL=https://<api> NEXT_PUBLIC_DEMO_FALLBACK=0 npm run build   # web/out

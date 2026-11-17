@@ -14,6 +14,8 @@ fastapi==0.162.4
 uvicorn[standard]==0.54.0
 pytest==9.2.0
 httpx==0.28.1
+# SDK officiel de l'API Claude (premier fournisseur de l'assistant)
+anthropic==2.9.0
 pdfplumber==0.11.10
 pdfminer.six==20260107
 numpy==2.5.4

@@ -6,3 +6,5 @@ uvicorn[standard]==0.54.0
 pydantic==2.14.3
 # assistant: HTTP client of the LLM providers (OpenAI-compatible APIs)
 httpx==0.28.1
+# assistant: SDK officiel de l'API Claude (premier fournisseur ; il apporte httpx2)
+anthropic==2.9.0

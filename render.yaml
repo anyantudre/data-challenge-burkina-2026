@@ -16,13 +16,18 @@ services:
     envVars:
       - key: CORS_ORIGINS
         value: https://atlas-decrochage.onrender.com
+      # Claude first, Gemini then Groq as fallbacks (a provider without its key is skipped).
       - key: AGENT_PROVIDERS
-        value: groq
+        value: anthropic,gemini,groq
+      - key: AGENT_GEMINI
+        value: "1"
       # Render adds one proxy: the client is the last address of X-Forwarded-For.
       - key: AGENT_TRUSTED_HOPS
         value: "1"
       - key: ENV
         value: production
+      - key: ANTHROPIC_API_KEY
+        sync: false
       - key: GROQ_API_KEY
         sync: false
       - key: GEMINI_API_KEY

@@ -1,6 +1,10 @@
-"""One OpenAI compatible adapter (httpx, streamed) and the ordered chain of providers.
+"""The ordered chain of providers, one OpenAI compatible adapter (httpx, streamed) and the
+Claude adapter (official SDK, api/agent/llm_anthropic.py).
 
-Providers, in the order of AGENT_PROVIDERS (comma separated, default "groq"):
+Providers, in the order of AGENT_PROVIDERS (comma separated, default "anthropic,gemini,groq":
+Claude first, Gemini then Groq as fallbacks; a provider without its key is skipped):
+- anthropic: key ANTHROPIC_API_KEY, model ANTHROPIC_MODEL (default claude-opus-5-5), effort
+  ANTHROPIC_EFFORT (low by default), ANTHROPIC_BASE_URL optional;
 - free: FREE_LLM_BASE_URL (default http://127.0.0.1:3001/v1), key FREE_LLM_API, model
   FREE_LLM_MODEL (default "auto"). A local relay to free third-party services: local tests only,
   never in production;
@@ -9,8 +13,11 @@ Providers, in the order of AGENT_PROVIDERS (comma separated, default "groq"):
 
 Keys are read on the server (environment, then the git-ignored .env for local runs) and never
 written to a log, an error message or a response. A 429 or a 5xx moves to the next provider
-(a Retry-After keeps the provider aside for that long); when every provider failed the caller
-switches to the guided mode.
+(a Retry-After keeps the provider aside for that long; Claude's used-up credit or refused key,
+30 min); when every provider failed the caller switches to the guided mode.
+
+Messages follow the OpenAI chat format. Keys starting with "_" are private to one adapter (the
+cached head of the system prompt, Claude's own content blocks): OpenAICompat removes them.
 """
 
 from __future__ import annotations
@@ -29,7 +36,11 @@ import httpx
 log = logging.getLogger("api.agent.llm")
 
 ROOT = Path(__file__).resolve().parents[2]
-KNOWN = ("free", "groq", "gemini")
+KNOWN = ("free", "groq", "gemini", "anthropic")
+DEFAULT_ORDER = "anthropic,gemini,groq"
+# Private message keys (removed before an OpenAI-compatible request).
+STABLE_CHARS = "_stable_chars"  # system message: length of its head that never changes
+ANTHROPIC_CONTENT = "_anthropic_content"  # assistant message: Claude's blocks, thinking included
 DEFAULTS: dict[str, dict[str, str]] = {
     "free": {"base": "http://127.0.0.1:3001/v1", "model": "auto", "key": "FREE_LLM_API",
              "base_var": "FREE_LLM_BASE_URL", "model_var": "FREE_LLM_MODEL"},
@@ -38,6 +49,9 @@ DEFAULTS: dict[str, dict[str, str]] = {
     "gemini": {"base": "https://generativelanguage.googleapis.com/v1beta/openai",
                "model": "gemini-2.5-flash", "key": "GEMINI_API_KEY", "base_var": "GEMINI_BASE_URL",
                "model_var": "GEMINI_MODEL"},
+    # base "": the SDK default (it also reads ANTHROPIC_BASE_URL itself).
+    "anthropic": {"base": "", "model": "claude-opus-5-5", "key": "ANTHROPIC_API_KEY",
+                  "base_var": "ANTHROPIC_BASE_URL", "model_var": "ANTHROPIC_MODEL"},
 }
 
 _dotenv_cache: dict[str, dict[str, str]] = {}
@@ -93,7 +107,7 @@ def _local(url: str) -> bool:
 
 
 def provider_order() -> list[str]:
-    raw = setting("AGENT_PROVIDERS", "groq")
+    raw = setting("AGENT_PROVIDERS", DEFAULT_ORDER)
     names = [n.strip().lower() for n in raw.split(",") if n.strip()]
     out = []
     for n in names:
@@ -142,13 +156,22 @@ class Reply:
     model: str
     tokens: int = 0
     finish_reason: str | None = None  # "length": cut by max_tokens
+    # Claude's content blocks (thinking included), passed back unchanged on the next round.
+    raw_content: list[dict[str, Any]] | None = field(default=None, repr=False)
 
     def message(self) -> dict[str, Any]:
         """Message to append to the conversation: content empty when it carries tool calls."""
         msg: dict[str, Any] = {"role": "assistant", "content": "" if self.tool_calls else self.content}
         if self.tool_calls:
             msg["tool_calls"] = self.tool_calls
+        if self.raw_content:
+            msg[ANTHROPIC_CONTENT] = self.raw_content
         return msg
+
+
+def public(msg: dict[str, Any]) -> dict[str, Any]:
+    """The message without its private keys: Groq and Gemini refuse an unknown field."""
+    return {k: v for k, v in msg.items() if not k.startswith("_")}
 
 
 def _retry_after(resp: httpx.Response) -> int | None:
@@ -185,7 +208,7 @@ class OpenAICompat:
         self.timeout = timeout
 
     def _body(self, messages: list[dict], tools: list[dict] | None, max_tokens: int) -> dict:
-        body: dict[str, Any] = {"model": self.provider.model, "messages": messages,
+        body: dict[str, Any] = {"model": self.provider.model, "messages": [public(m) for m in messages],
                                 "max_tokens": max_tokens, "stream": True, "temperature": 0.2}
         if tools:
             body["tools"] = tools
@@ -271,10 +294,21 @@ class LLMChain:
     """Providers tried in order. `complete` raises ProviderError when every one failed."""
 
     def __init__(self, provs: list[Provider] | None = None,
-                 transport: httpx.AsyncBaseTransport | None = None):
+                 transport: httpx.AsyncBaseTransport | None = None, anthropic_transport: Any = None):
         self.providers = providers() if provs is None else provs
         self.transport = transport
+        self.anthropic_transport = anthropic_transport  # httpx2 transport of the SDK, for the tests
         self.current: Provider | None = self.providers[0] if self.providers else None
+        # Tools of the conversation: a round without tools still declares them to Claude when
+        # the history holds tool calls.
+        self.tools: list[dict] | None = None
+
+    def adapter(self, p: Provider) -> Any:
+        if p.name == "anthropic":
+            from api.agent.llm_anthropic import AnthropicAdapter
+
+            return AnthropicAdapter(p, self.anthropic_transport, declared=self.tools)
+        return OpenAICompat(p, self.transport)
 
     @property
     def available(self) -> bool:
@@ -290,6 +324,8 @@ class LLMChain:
 
     async def complete(self, messages: list[dict], tools: list[dict] | None, max_tokens: int) -> Reply:
         last: ProviderError | None = None
+        if tools:
+            self.tools = tools
         now = time.monotonic()
         order = sorted(self.providers, key=lambda p: (self.current is not None and p is not self.current))
         for p in order:
@@ -298,14 +334,14 @@ class LLMChain:
                 continue
             try:
                 try:
-                    reply = await OpenAICompat(p, self.transport).complete(messages, tools, max_tokens)
+                    reply = await self.adapter(p).complete(messages, tools, max_tokens)
                 except ProviderError as exc:  # a short wait (per-minute cap): wait once, same provider
                     wait = exc.retry_after
                     if exc.code != "quota" or wait is None or wait > float(setting("AGENT_RETRY_WAIT_S", "8")):
                         raise
                     log.info("fournisseur %s : nouvel essai dans %s s", p.name, wait)
                     await asyncio.sleep(wait)
-                    reply = await OpenAICompat(p, self.transport).complete(messages, tools, max_tokens)
+                    reply = await self.adapter(p).complete(messages, tools, max_tokens)
             except ProviderError as exc:
                 log.warning("fournisseur %s indisponible (%s, %s)", p.name, exc.code, exc)
                 if exc.retry_after:

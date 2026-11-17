@@ -24,8 +24,8 @@ from api.agent.guard import (
     allowed_numbers, citations, plain_names, plain_text, residue, strip_quotes, tool_strings, trim_tail, typo_fr,
     unusable, unverified, wrong_counts,
 )
-from api.agent.llm import LLMChain, ProviderError
-from api.agent.prompts import RETRY, system_prompt
+from api.agent.llm import STABLE_CHARS, LLMChain, ProviderError
+from api.agent.prompts import RETRY, stable_prompt, system_prompt
 from api.agent.ratelimit import budget_left, seconds_to_tomorrow, spend
 from api.agent.tools_data import DATA_TOOLS, ToolError, clean, indicators, units
 from api.agent.tools_ui import UI_TOOLS
@@ -348,7 +348,10 @@ async def final_events(text: str, turn: Turn, bad: list[str]) -> AsyncIterator[B
 
 async def run_llm(req: S.ChatRequest, chain: LLMChain) -> AsyncIterator[BaseModel]:
     """LLM mode. Raises ProviderError before the meta event when the first call fails."""
-    messages: list[dict[str, Any]] = [{"role": "system", "content": system_prompt(req.context)}]
+    # The stable head of the system prompt is marked for the providers that cache it (private
+    # key, removed before an OpenAI-compatible request).
+    messages: list[dict[str, Any]] = [{"role": "system", "content": system_prompt(req.context),
+                                       STABLE_CHARS: len(stable_prompt())}]
     messages += [{"role": m.role, "content": m.content} for m in req.messages[-S.LIMITS["messages"]:]]
     tools = compact_tools(S.tool_definitions(OFFERED))
     turn = Turn(req)

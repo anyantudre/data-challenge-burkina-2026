@@ -124,8 +124,14 @@ def context_text(ctx: S.ChatContext) -> str:
     return ("Ce que l'utilisateur voit : " + "; ".join(parts) + ".") if parts else ""
 
 
+def stable_prompt() -> str:
+    """Head of the system prompt, the same for every request (rules, catalog): the part a
+    provider may cache. The view of the map comes after it."""
+    return RULES + "\n\n" + catalog()
+
+
 def system_prompt(ctx: S.ChatContext) -> str:
-    out = RULES + "\n\n" + catalog()
+    out = stable_prompt()
     c = context_text(ctx)
     if c:
         out += "\n\n" + c + " « ici », « cette province » ou « ces provinces » renvoient à cette vue."

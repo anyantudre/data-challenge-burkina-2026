@@ -420,7 +420,7 @@ export default function MethodePage() {
           <dl className={m.defs}>
             <dt>Assistant</dt>
             <dd>
-              Un modèle de langage hébergé par un service externe (Groq, modèle gpt-oss-120b), relié à des
+              Un modèle de langage hébergé par un service externe (Claude, d&apos;Anthropic&nbsp;; Gemini puis Groq en secours), relié à des
               outils&nbsp;: la question et le contexte de la carte lui sont envoyés. Le texte est rédigé par ce modèle
               et peut contenir des erreurs. Les chiffres viennent d&apos;outils qui interrogent les mêmes données que la
               carte&nbsp;; la réponse est comparée aux résultats de ces outils avant affichage, et un chiffre qui

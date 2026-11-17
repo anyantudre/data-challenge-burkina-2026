@@ -11,6 +11,7 @@ from typing import Any
 
 import duckdb
 import httpx
+import httpx2
 import pytest
 
 REGIONS = [("BF91", "Nordia"), ("BF92", "Sudia"), ("BF93", "Centria")]
@@ -121,7 +122,9 @@ def isolated(warehouse, monkeypatch, tmp_path):
     monkeypatch.setattr(main, "WAREHOUSE", warehouse / "warehouse.duckdb")
     monkeypatch.setattr(main, "MODEL_DIR", warehouse)
     monkeypatch.setattr(main, "AUDIO_DIR", warehouse / "audio")
-    for var in ("GROQ_API_KEY", "GEMINI_API_KEY", "FREE_LLM_API", "MOORE_MT_URL", "AGENT_GEMINI"):
+    for var in ("GROQ_API_KEY", "GEMINI_API_KEY", "FREE_LLM_API", "MOORE_MT_URL", "AGENT_GEMINI",
+                "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_MODEL",
+                "ANTHROPIC_EFFORT"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("AGENT_ENV_FILE", "")
     monkeypatch.setenv("AGENT_PROVIDERS", "")
@@ -132,6 +135,9 @@ def isolated(warehouse, monkeypatch, tmp_path):
 
     monkeypatch.setattr(httpx.HTTPTransport, "handle_request", no_network)
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", no_network)
+    # The Anthropic SDK runs on httpx2, a separate package.
+    monkeypatch.setattr(httpx2.HTTPTransport, "handle_request", no_network)
+    monkeypatch.setattr(httpx2.AsyncHTTPTransport, "handle_async_request", no_network)
     prompts._catalog.cache_clear()
     docsearch.index.cache_clear()
     tools_ui._pre = None
