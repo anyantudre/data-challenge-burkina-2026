@@ -196,3 +196,75 @@ legend.label + * {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+
+/* ---- compact variant: items of a settings bar (the parent is a wrapping flex row). The order
+   values place them among the bar's own items: 2 indicator, 3 definition, 4 level, 9 notes. ---- */
+.barIndicator {
+  order: 2;
+  flex: 0 1 180px;
+  min-width: 140px;
+}
+.barLevel {
+  order: 4;
+  flex: 0 1 158px;
+  min-width: 150px;
+}
+.barIndicator .select,
+.barLevel .select {
+  padding-right: 32px;
+}
+.barIndicator::after,
+.barLevel::after {
+  right: 14px;
+}
+/* Definition: a popover under its summary. */
+.barDef {
+  order: 3;
+  position: relative;
+}
+.barDef .defBox {
+  margin: 0;
+}
+.barDef .defBox > summary {
+  min-height: 44px;
+  padding: 0 4px;
+}
+.barDef .def {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 4px);
+  left: 0;
+  width: min(340px, 80vw);
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-2);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+.barNotes {
+  order: 9;
+  flex: 1 0 100%;
+}
+.barNotes:empty {
+  display: none;
+}
+.barNotes > :first-child {
+  margin-top: 0;
+}
+@media (max-width: 1023.98px) {
+  .barIndicator {
+    flex: 1 1 100%;
+  }
+  .barLevel {
+    flex: 1 1 140px;
+  }
+  /* Definition at the end of the level's line, its popover opening to the left. */
+  .barDef {
+    order: 5;
+  }
+  .barDef .def {
+    left: auto;
+    right: 0;
+  }
+}

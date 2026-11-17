@@ -757,86 +757,6 @@
 .dotFc {
   background: var(--fc-3);
 }
-/* Controls lays out the indicator list, its definition and its messages as items of the bar. */
-.viewSettings,
-.viewSettings.viewSettings > *,
-.viewSettings fieldset {
-  display: contents;
-}
-.viewSettings label[for="indicator"],
-.viewSettings fieldset > legend,
-.viewSettings fieldset > div {
-  display: none;
-}
-.viewSettings div:has(> [id="indicator"]) {
-  order: 2;
-  flex: 0 1 180px;
-  min-width: 140px;
-}
-.viewSettings [id="indicator"],
-.levelSelect {
-  min-height: 44px;
-  border-radius: var(--r-2);
-}
-.viewSettings details {
-  order: 3;
-  position: relative;
-}
-.viewSettings details > p {
-  position: absolute;
-  z-index: 3;
-  top: calc(100% + 4px);
-  left: 0;
-  width: min(340px, 80vw);
-  padding: 10px 12px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-2);
-  background: var(--surface);
-  box-shadow: var(--shadow-2);
-}
-.viewSettings [role="status"],
-.viewSettings fieldset > p {
-  order: 9;
-  flex: 1 0 100%;
-  margin: 0;
-}
-.levelWrap {
-  position: relative;
-  order: 4;
-  flex: 0 1 158px;
-  min-width: 150px;
-}
-.levelWrap::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  right: 14px;
-  width: 7px;
-  height: 7px;
-  margin-top: -6px;
-  border-right: 1.5px solid var(--ink);
-  border-bottom: 1.5px solid var(--ink);
-  transform: rotate(45deg);
-  pointer-events: none;
-}
-.levelSelect {
-  display: block;
-  width: 100%;
-  padding: 0 32px 0 12px;
-  border: 1px solid var(--rule-strong);
-  background: var(--surface);
-  color: var(--ink);
-  font-size: 15px;
-  -webkit-appearance: none;
-  appearance: none;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: pointer;
-}
-.levelSelect:hover {
-  border-color: var(--ink);
-}
 .acts {
   position: relative;
   order: 5;
@@ -1006,15 +926,6 @@
   }
   .mode {
     flex: 1 1 100%;
-  }
-  .viewSettings div:has(> [id="indicator"]) {
-    flex: 1 1 100%;
-  }
-  .viewSettings details {
-    order: 6;
-  }
-  .levelWrap {
-    flex: 1 1 140px;
   }
   .inShell .map {
     flex: none;

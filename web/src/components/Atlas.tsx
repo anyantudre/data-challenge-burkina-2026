@@ -13,7 +13,7 @@ import { useSearchParams } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, type ModelSummary, type Source } from "@/lib/api";
 import { FORECAST_PALETTE, isRiskIndicator, quantileClasses, RISK_LABELS, RISK_THRESHOLDS, riskClasses, riskOfRow, type Classes } from "@/lib/classify";
-import { fmt, LEVEL_COUNT, schoolYear, yearLabel } from "@/lib/format";
+import { fmt, schoolYear, yearLabel } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { closestAtLevel, indicatorAtLevel, isForecastable } from "@/lib/indicators";
 import { mapBus as defaultBus, useMapState, useMapUrlSync, type MapBus } from "@/lib/mapBus";
@@ -1370,49 +1370,27 @@ export default function Atlas({
             ]}
           />
         )}
-        {/* Indicator list, its definition and its messages; the level list of Controls gives way
-            to the compact select below (atlas.module.css). */}
-        <div className={s.viewSettings}>
-          <Controls
-            indicators={indicators}
-            levelIndicators={levelIndicators}
-            indicator={indicator}
-            unpublished={unpublished}
-            suggestion={suggestion}
-            level={level}
-            levelOptions={levelOptions}
-            region13Available={region13Available}
-            level13Unavailable={level13Unavailable}
-            onIndicator={(id) => {
-              setPlaying(false);
-              set({ ind: id, year: null });
-            }}
-            onLevel={(l) => {
-              setPlaying(false);
-              set({ level: l, unit: null });
-            }}
-          />
-        </div>
-        <label className="visually-hidden" htmlFor="atlas-niveau">
-          {t("reglages.niveau")}
-        </label>
-        <span className={s.levelWrap}>
-          <select
-            id="atlas-niveau"
-            className={s.levelSelect}
-            value={level}
-            onChange={(e) => {
-              setPlaying(false);
-              set({ level: e.target.value, unit: null });
-            }}
-          >
-            {levelOptions.map((l) => (
-              <option key={l} value={l}>
-                {t(`niveau_option.${l}`)} ({LEVEL_COUNT[l]})
-              </option>
-            ))}
-          </select>
-        </span>
+        {/* Indicator, definition, level and their messages, as items of this bar. */}
+        <Controls
+          compact
+          indicators={indicators}
+          levelIndicators={levelIndicators}
+          indicator={indicator}
+          unpublished={unpublished}
+          suggestion={suggestion}
+          level={level}
+          levelOptions={levelOptions}
+          region13Available={region13Available}
+          level13Unavailable={level13Unavailable}
+          onIndicator={(id) => {
+            setPlaying(false);
+            set({ ind: id, year: null });
+          }}
+          onLevel={(l) => {
+            setPlaying(false);
+            set({ level: l, unit: null });
+          }}
+        />
         <div
           className={s.acts}
           ref={shareRef}
