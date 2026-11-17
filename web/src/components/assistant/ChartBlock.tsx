@@ -31,7 +31,8 @@ function fmt(v: number | null | undefined, unit?: string): string {
   return fmtBase(v, unit);
 }
 
-export default function ChartBlock({ chart }: { chart: ChartSpec }) {
+/** `names`: always name the curves in the key, even a single one (a report with several zones). */
+export default function ChartBlock({ chart, names = false }: { chart: ChartSpec; names?: boolean }) {
   const t = useT("assistant");
   const tc = useT("common");
   const titleId = useId();
@@ -43,7 +44,7 @@ export default function ChartBlock({ chart }: { chart: ChartSpec }) {
         {chart.title}
         {chart.unit && <span className={s.chartUnit}> ({chart.unit})</span>}
       </figcaption>
-      {chart.kind === "line" ? <Lines series={series.slice(0, 4)} unit={chart.unit} title={chart.title} /> : <Rows series={series} unit={chart.unit} kind={chart.kind} />}
+      {chart.kind === "line" ? <Lines series={series.slice(0, 4)} unit={chart.unit} title={chart.title} names={names} /> : <Rows series={series} unit={chart.unit} kind={chart.kind} />}
       <p className={s.chartSource}>{tc("source.label", { source: chart.source })}</p>
       <details className={s.chartData}>
         <summary>{t("graphique.valeurs")}</summary>
@@ -60,7 +61,7 @@ interface LineRow {
   [key: string]: number | null | [number, number] | undefined;
 }
 
-function Lines({ series, unit, title }: { series: ChartSeries[]; unit: string; title: string }) {
+function Lines({ series, unit, title, names }: { series: ChartSeries[]; unit: string; title: string; names: boolean }) {
   const t = useT("assistant");
   const years = [...new Set(series.flatMap((x) => x.points.map((p) => p.year)))].sort((a, b) => a - b);
   const single = series.length === 1;
@@ -157,7 +158,7 @@ function Lines({ series, unit, title }: { series: ChartSeries[]; unit: string; t
         </ResponsiveContainer>
       </div>
       <ul className={s.chartKey}>
-        {!single &&
+        {(!single || names) &&
           series.map((x, i) => (
             <li key={x.pcode}>
               <svg className={s.keyLine} viewBox="0 0 24 8" aria-hidden="true">

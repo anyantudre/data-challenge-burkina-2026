@@ -207,7 +207,7 @@ function yaadga(session: string, unverified: boolean): Ev[] {
       event: "delta",
       text: `Dans la région de Yaadga, Loroum a la prévision la plus élevée pour 2024/25 (27,9${NB}%), devant Yatenga (14,0${NB}%). `,
     },
-    { event: "delta", text: `Zondoma et Passoré restent sous 10${NB}%.` },
+    { event: "delta", text: `Suivent Zondoma (10,0${NB}%, arrondi) et Passoré (7,8${NB}%).` },
     { event: "citations", citations: [{ id: "methode:modele", title: "Le modèle de prévision", href: "/methode#modele", excerpt: null }] },
   ];
   // `non vérifié` in the question: shows how the front underlines a number the guard could not match.

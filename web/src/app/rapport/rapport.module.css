@@ -1,0 +1,290 @@
+/* Printable comparison report. On screen: an A4 sheet (210 mm wide, 14 mm padding) on a tinted
+   ground, with a toolbar. In print: the page margins of globals.css (@page A4, 14 mm) replace the
+   padding, the toolbar and the « Voir les valeurs » toggles disappear, sections do not split. */
+
+.page {
+  min-height: 100vh;
+  background: var(--tint);
+  padding: 0 0 40px;
+}
+
+/* ---------- screen toolbar ---------- */
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 6px 20px;
+  background: #fff;
+  border-bottom: 1px solid var(--rule);
+  font-size: 14px;
+}
+.spacer {
+  flex: 1;
+}
+.ico {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  text-decoration: none;
+}
+.back:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.demo {
+  font-size: 13px;
+  color: var(--warn-ink);
+  background: var(--warn-bg);
+  padding: 3px 8px;
+}
+.print {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--accent);
+  border-radius: 0;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.print:hover {
+  background: var(--accent-ink);
+  border-color: var(--accent-ink);
+}
+.print:disabled {
+  background: #fff;
+  color: var(--muted);
+  border-color: var(--rule);
+  cursor: default;
+}
+
+/* ---------- sheet ---------- */
+.sheet {
+  width: 210mm;
+  max-width: calc(100% - 32px);
+  min-height: 297mm;
+  margin: 24px auto 0;
+  padding: 14mm;
+  background: #fff;
+  border: 1px solid var(--rule);
+}
+.head {
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--ink);
+}
+.title {
+  font-size: 26px;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.meta {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.state {
+  margin: 24px 0;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+
+.sec {
+  margin-top: 22px;
+}
+.h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  line-height: 1.25;
+}
+.lead {
+  margin: -2px 0 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.units {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px;
+}
+.units li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+}
+.unitName {
+  font-family: var(--font-serif-stack);
+  font-size: 16px;
+  font-weight: 600;
+}
+.unitMeta {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+.table th,
+.table td {
+  padding: 6px 10px 6px 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+}
+.table thead th {
+  font-weight: 600;
+  color: var(--ink-2);
+  border-bottom: 1px solid var(--ink);
+}
+.table tbody th {
+  max-width: 34ch;
+  color: var(--ink-2);
+}
+.val {
+  font-weight: 600;
+  color: var(--ink);
+}
+.year {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+.flag {
+  display: inline-block;
+  margin-top: 2px;
+  margin-right: 4px;
+  padding: 0 4px;
+  border: 1px dashed var(--rule-strong);
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+.nd {
+  color: var(--muted);
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.chart {
+  min-width: 0;
+}
+
+.limits {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.limits li + li {
+  margin-top: 4px;
+}
+.foot {
+  margin: 14px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+  color: var(--muted);
+}
+.foot a {
+  color: var(--accent-ink);
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .toolbar {
+    padding: 4px 16px;
+  }
+  .sheet {
+    width: auto;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 20px 16px;
+    border: 0;
+  }
+  .charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .title {
+    font-size: 22px;
+  }
+}
+
+@media print {
+  .page {
+    min-height: 0;
+    padding: 0;
+    background: #fff;
+  }
+  .toolbar {
+    display: none;
+  }
+  .sheet {
+    width: auto;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .sheet * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .sheet details {
+    display: none;
+  }
+  .sec,
+  .chart,
+  .units li,
+  .table tr {
+    break-inside: avoid;
+  }
+  .h2 {
+    break-after: avoid;
+  }
+}
