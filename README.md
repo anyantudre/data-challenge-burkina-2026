@@ -75,7 +75,6 @@ Documents de référence :
 |---|---|
 | [docs/sources_donnees.md](docs/sources_donnees.md) | chaque source : origine exacte, extraction, qualité, limites |
 | [docs/strategie_etl.md](docs/strategie_etl.md) | décisions d'architecture, étoile, contrôles qualité, table de travail |
-| [docs/principes_data_engineering.md](docs/principes_data_engineering.md) | principes de data engineering appliqués |
 | [docs/api-contract.md](docs/api-contract.md) | contrat de l'API |
 | [docs/sources/](docs/sources/) | une fiche par source intégrée |
 

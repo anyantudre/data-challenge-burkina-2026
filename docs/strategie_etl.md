@@ -1,6 +1,6 @@
 # Stratégie d'ingestion, de transformation et de service (ETL)
 
-Décisions arrêtées le 14 novembre 2026. L'analyse détaillée est dans `advisor_etl.md`, les principes du cours dans `principes_data_engineering.md`.
+Décisions arrêtées le 14 novembre 2026.
 
 ## 1. Décisions
 

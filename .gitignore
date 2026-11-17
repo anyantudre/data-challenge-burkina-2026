@@ -27,3 +27,14 @@ depots/
 .venv-tts/
 data/work/
 /models/
+
+# Internal working notes, kept local only (never published)
+docs/principes_data_engineering.md
+docs/advisor_etl.md
+docs/analyse_challenge.md
+docs/organisation_equipe.md
+docs/planification.md
+docs/schemas/directions/
+docs/schemas/src/direction_a_cycle_de_vie.py
+docs/schemas/src/direction_c_etl.py
+docs/schemas/src/direction_d_medallion.py

@@ -2,9 +2,8 @@
 
 | Fichier | Contenu |
 |---|---|
-| `01_pipeline_donnees` | architecture de la plateforme : sources, ingestion, couches bronze / silver / gold, transformation dbt, service, usages et garanties (direction « architecture » retenue) |
+| `01_pipeline_donnees` | architecture de la plateforme : sources, ingestion, couches bronze / silver / gold, transformation dbt, service, usages et garanties |
 | `02_lignage_donnees` | lignage : comment chaque source devient une table silver, puis un modèle dbt, puis un produit servi |
-| `directions/` | les quatre directions étudiées pour le schéma 1 (A cycle de vie, B architecture, C processus ETL, D couches) |
 
 Chaque schéma existe en `.excalidraw` (modifiable), `.png` et `.svg`.
 

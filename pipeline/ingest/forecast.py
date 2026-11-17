@@ -2,7 +2,7 @@
 
 Input  data/gold/forecast_province.parquet (written by `make model`, never committed), one row per
        former province (45), school year and sex: province_pcode_old, annee, sexe, indicator_id,
-       value, lo, hi, model. Contract: docs/organisation_equipe.md.
+       value, lo, hi, model. Contract: docs/strategie_etl.md (model output).
 Output data/silver/forecast_province.parquet, same rows with the indicator of each sex
        (abandon_primaire, abandon_primaire_filles, abandon_primaire_garcons). Without an input
        file the output is an empty table with the same columns, so dbt builds either way.
