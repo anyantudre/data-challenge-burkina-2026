@@ -481,7 +481,7 @@ export default function MethodePage() {
                     <dd>
                       Les libellés courts de l&apos;interface et les résumés des fiches sont traduits par un modèle
                       NLLB-200 600M affiné, chrF++ d&apos;environ 29. Chaque texte mooré porte la mention
-                      «&nbsp;traduction automatique, non relue&nbsp;». La page Méthode, les notes et la fiche imprimable
+                      «&nbsp;traduction automatique&nbsp;». La page Méthode, les notes et la fiche imprimable
                       restent en français.
                     </dd>
                   </div>

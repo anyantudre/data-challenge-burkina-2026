@@ -48,7 +48,7 @@ LINE_PATTERN = r"^[^\x00-\x1f\x7f]*$"
 HREF_PATTERN = r"^/[A-Za-z0-9/_#.?=&%,:-]*$"
 # Precomputed audio file, with an optional version (`?v=`, changes when the file is regenerated).
 AUDIO_URL_PATTERN = r"^/audio/[A-Za-z0-9_.-]+(\?v=[0-9a-f]{8,64})?$"
-MT_MENTION = "traduction automatique, non relue"
+MT_MENTION = "traduction automatique"
 
 Pcode = Annotated[str, Field(pattern=PCODE_PATTERN)]
 IndicatorId = Annotated[str, Field(pattern=INDICATOR_PATTERN)]
@@ -566,7 +566,7 @@ class TranslateRequest(_Strict):
 class TranslateResponse(_Strict):
     text_mos: str | None
     source: TranslateSource
-    mention: Literal["traduction automatique, non relue"] = MT_MENTION
+    mention: Literal["traduction automatique"] = MT_MENTION
 
 
 # ---------- registries used by the checker and the docs ----------

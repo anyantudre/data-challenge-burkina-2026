@@ -377,7 +377,7 @@ export async function fakeFetch(url: string, init?: RequestInit): Promise<Respon
   if (path.endsWith("/agent/translate")) {
     await delay(400, init?.signal);
     // No Mooré is written here: without the translation service the server answers `none`.
-    return json({ text_mos: null, source: "none", mention: "traduction automatique, non relue" });
+    return json({ text_mos: null, source: "none", mention: "traduction automatique" });
   }
   if (path.endsWith("/agent/chat")) {
     let req: ChatRequest;
