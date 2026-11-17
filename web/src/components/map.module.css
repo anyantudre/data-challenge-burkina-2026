@@ -1,6 +1,164 @@
-/* Choropleth map (direction B): no basemap, white ground. Leaflet's own controls are styled in globals.css. */
+/* Choropleth map: a plate without basemap, framed like a printed map (double rule, graticule,
+   graduations in the margin, scale bar), rounded tools top right. */
 .map {
+  /* Local tones derived from the tokens. */
+  --grat: color-mix(in srgb, var(--ink) 7%, transparent);
+  --tick: var(--rule-strong);
   background: var(--map-bg);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-2);
+}
+/* Forecast year: dashed frame in the forecast hue. */
+.forecast {
+  border-style: dashed;
+  border-color: var(--fc-3);
+}
+
+/* Graticule under the units (the map panes sit at z-index 400). */
+.grat {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.grat line {
+  stroke: var(--grat);
+  stroke-width: 1;
+}
+/* Inner rule and graduations, above the units. */
+.frame {
+  position: absolute;
+  z-index: 450;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.rule2 {
+  fill: none;
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+.ticks line {
+  stroke: var(--tick);
+  stroke-width: 1;
+}
+.ticks text {
+  font: 500 10px var(--font-text);
+  fill: var(--muted);
+}
+.ticks {
+  transition: opacity var(--d-2) var(--ease-out);
+}
+/* During a zoom the graduations fade, then come back at their new place. */
+.moving .ticks {
+  opacity: 0;
+}
+
+/* Scale bar, bottom left: follows the zoom. */
+.scale {
+  position: absolute;
+  z-index: 450;
+  left: 14px;
+  bottom: 14px;
+  pointer-events: none;
+}
+.scaleBar {
+  display: flex;
+  height: 5px;
+  border: 1px solid var(--ink-2);
+}
+.scaleBar i {
+  flex: 1;
+}
+.scaleBar i:nth-child(odd) {
+  background: var(--ink-2);
+}
+.scaleLab {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tools: zoom in, zoom out, fit, in one rounded box top right. */
+.tools {
+  position: absolute;
+  z-index: 790;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-2);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+}
+.tool {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  isolation: isolate;
+}
+.tool + .tool {
+  border-top: 1px solid var(--rule);
+}
+/* Hover: a veil of the ink faded in. */
+.tool::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--ink);
+  opacity: 0;
+  transition: opacity var(--d-2) var(--ease-out);
+}
+.tool:hover:not(:disabled) {
+  color: var(--ink);
+}
+.tool:hover:not(:disabled)::after {
+  opacity: 0.06;
+}
+.tool:active:not(:disabled) svg {
+  transform: scale(0.9);
+}
+.tool svg {
+  transition: transform var(--d-1) var(--ease-out);
+}
+.tool:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -3px;
+}
+.tool:disabled {
+  color: var(--rule-strong);
+  cursor: default;
+}
+/* Touch phones zoom with two fingers: only the fit button stays, so the east is not covered. */
+@media (pointer: coarse) and (max-width: 767.98px) {
+  .zoomOnly {
+    display: none;
+  }
+  .tools {
+    top: 10px;
+    right: 10px;
+  }
+}
+
+/* Highlight line of the assistant and the tools (drawn in by the map). */
+.hlLine {
+  stroke-linejoin: round;
 }
 
 /* Tooltip: own element inside the map box, placed next to the pointer and flipped at the edges. */
@@ -13,7 +171,9 @@
   max-width: calc(100% - 12px);
   padding: 10px 12px;
   background: var(--surface);
-  border: 1px solid var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-2);
+  box-shadow: var(--shadow-2);
   color: var(--ink);
   font-size: 13.5px;
   line-height: 1.4;
@@ -38,8 +198,8 @@
   align-items: baseline;
   gap: 10px;
   border-top: 1px solid var(--rule);
-  padding-top: 4px;
-  margin-top: 4px;
+  padding-top: 5px;
+  margin-top: 5px;
   font-variant-numeric: tabular-nums;
 }
 .tipRow strong {
@@ -63,13 +223,14 @@
 .tipNote {
   margin-top: 6px;
   padding: 5px 7px;
-  background: var(--tint);
+  background: var(--surface-2);
   border-left: 2px solid var(--ink);
+  border-radius: 0 var(--r-1) var(--r-1) 0;
   font-size: 12.5px;
   line-height: 1.35;
 }
 
-/* Permanent labels: centred on the unit, on a white plate for legibility on the dark classes. */
+/* Permanent labels: name and value centred on the unit, with a halo of the ground for the dark classes. */
 .labelIcon {
   width: 0;
   height: 0;
@@ -82,21 +243,30 @@
   transform: translate(-50%, -50%);
   color: var(--ink);
   font-family: var(--font-text);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.25;
   white-space: nowrap;
   padding: 1px 4px;
-  background: color-mix(in srgb, var(--map-bg) 88%, transparent);
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    -1px -1px 0 var(--map-bg),
+    1px -1px 0 var(--map-bg),
+    -1px 1px 0 var(--map-bg),
+    1px 1px 0 var(--map-bg),
+    0 0 4px var(--map-bg);
+}
+.labelValue {
+  font-weight: 500;
 }
 .labelSel {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
 }
 
-/* Keyboard focus on a unit: a thick ink outline drawn on the shape itself (SVG paths ignore CSS outline). */
+/* Keyboard focus on a unit: a thick outline of the focus colour drawn on the shape itself (SVG paths ignore CSS outline). */
 .map :global(path.leaflet-interactive:focus-visible) {
   outline: none;
-  stroke: var(--ink);
+  stroke: var(--focus);
   stroke-width: 3px;
 }

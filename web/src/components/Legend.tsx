@@ -1,10 +1,12 @@
 "use client";
 
-// Map legend, laid over the map (top left): title with the unit, then either the four classes
-// of the dropout rates (blue in observed years, orange-red in the forecast year) or the five quantile classes of the
-// other indicators, then only the marks present on the map shown (no data, flagged value, filter
-// cannot evaluate, estimated units, dimmed units).
-import { PALETTE, RISK_KEYS, RISK_PALETTE, type Classes } from "@/lib/classify";
+// Map legend as a cartouche in cells (title, classes, marks, most affected units, flagged values
+// and notes), laid out by its own width: one row of cells under a wide map, two columns or one
+// stack when narrow. Classes: the four classes of the dropout rates on the two ramps (blue
+// observed, orange-red forecast, the ramp of the other kind of year in retreat) or the five
+// quantile classes of the other indicators. Marks: only those present on the map shown (no data,
+// flagged value, filter cannot evaluate, estimated units, dimmed units).
+import { FORECAST_PALETTE, isRiskIndicator, OBSERVED_PALETTE, PALETTE, RISK_KEYS, type Classes } from "@/lib/classify";
 import { fmt, numberFormat } from "@/lib/format";
 import { useT, type Translator } from "@/lib/i18n";
 import { genderOf } from "@/lib/indicators";
@@ -34,6 +36,24 @@ interface Props {
   maxShown?: number | null;
   /** School year shown (« 2023/24 »). */
   yearLabel?: string;
+  /** The indicator has a forecast year at this level: its ramp is shown, in retreat. */
+  hasForecast?: boolean;
+  /** Most affected units of the year shown (the ranking's first rows), with their marks. */
+  top?: LegendTop[];
+  /** Opens a unit of the most affected list. */
+  onPick?: (pcode: string) => void;
+  /** Flagged values drawn in colour; with onShowFlagged, the checkbox is in the cartouche. */
+  showFlagged?: boolean;
+  onShowFlagged?: (show: boolean) => void;
+}
+
+export interface LegendTop {
+  pcode: string;
+  name: string;
+  value: number;
+  estimated?: boolean;
+  instable?: boolean;
+  flagged?: boolean;
 }
 
 /** Counts read "en nombre d'élèves" rather than "en élèves". */
@@ -102,6 +122,11 @@ export default function Legend({
   hasDimmed,
   maxShown,
   yearLabel,
+  hasForecast = false,
+  top,
+  onPick,
+  showFlagged = false,
+  onShowFlagged,
 }: Props) {
   const t = useT("atlas");
   const tc = useT("common");
@@ -110,7 +135,9 @@ export default function Legend({
   const gender = indicator ? genderOf(indicator.id) : "";
   const title = risk
     ? forecastView
-      ? tc("risque.titre")
+      ? isRiskIndicator(indicator?.id)
+        ? t("legende.titre_prevu")
+        : tc("risque.titre")
       : t(gender === "filles" ? "legende.titre_observe_filles" : gender === "garcons" ? "legende.titre_observe_garcons" : "legende.titre_observe")
     : indicator
       ? indicator.label
@@ -118,79 +145,133 @@ export default function Legend({
   const estimatedKey =
     level === "region" ? "legende.estimee_region" : indicator?.unit === "%" ? "legende.estimee" : "legende.estimee_compte";
   const phrase = indicator && !risk ? unitPhrase(indicator.unit, indicator.label, t) : null;
-  const rows: { color: string; label: string; range?: string }[] | null = classes
-    ? risk
-      ? RISK_KEYS.map((k, i) => ({ color: (classes.palette ?? RISK_PALETTE)[i], label: tc(`risque.${k}`), range: t(`legende.risque_${k}`) }))
-      : quantileRows(classes, t)
-    : null;
+  // Ramps of the risk classes: observed for the dropout rates, forecast when the indicator has one;
+  // the ramp of the other kind of year stays in retreat.
+  const ramps: { key: string; label: string; palette: string[]; active: boolean }[] = [];
+  if (risk && isRiskIndicator(indicator?.id)) ramps.push({ key: "obs", label: t("legende.observe"), palette: OBSERVED_PALETTE, active: !forecastView });
+  if (risk && (forecastView || hasForecast)) ramps.push({ key: "fc", label: t("legende.prevu"), palette: FORECAST_PALETTE, active: forecastView });
+  if (risk && ramps.length === 0) ramps.push({ key: "obs", label: t("legende.observe"), palette: classes?.palette ?? OBSERVED_PALETTE, active: true });
+  const rows = classes && !risk ? quantileRows(classes, t) : null;
+  const marks = [
+    hasEstimated ? { cls: s.estimated, label: t(estimatedKey) } : null,
+    hasFlagged ? { cls: s.flagged, label: t("legende.signalee") } : null,
+    flaggedShown ? { cls: s.flaggedShown, label: t("legende.signalee_affichee") } : null,
+    hasNoData ? { cls: s.noData, label: t("legende.pas_de_donnee") } : null,
+    hasUnevaluable ? { cls: s.uneval, label: tc("carte.non_evaluable") } : null,
+    hasDimmed ? { cls: s.dimmed, label: t("legende.estompee") } : null,
+  ].filter((m): m is { cls: string; label: string } => !!m);
+  const unit = indicator?.unit;
+  const sub = [t(`niveaux.${level}`), yearLabel ? t(forecastView ? "legende.vue_prevue" : "legende.vue_observee", { annee: yearLabel }) : null]
+    .filter(Boolean)
+    .join(", ");
+  const canFlag = !!onShowFlagged && (!!hasFlagged || flaggedShown);
+  const topTitle = forecastView ? "legende.top_prevision" : isRiskIndicator(indicator?.id) ? "legende.top_touchees" : "legende.top_neutre";
 
   return (
     <div className={`${s.legend} ${forecastView ? s.forecast : ""}`}>
-      <p className={s.title}>
-        {title}
-        {phrase ? `, ${phrase}` : null}
-      </p>
-      <ul className={`${s.list} ${risk ? s.riskList : ""}`}>
-        {rows?.map((r) => (
-          <li key={r.color} className={risk ? s.riskItem : undefined}>
-            <span className={s.swatch} style={{ background: r.color }} aria-hidden="true" />
-            {r.range ? (
-              <span>
-                {r.label}
-                <span className={s.sep}>{"\u00a0: "}</span>
-                <span className={s.range}>{r.range}</span>
-              </span>
+      <div className={s.grid}>
+        <div className={`${s.cell} ${s.head}`}>
+          <p className={s.title}>
+            {title}
+            {phrase ? `, ${phrase}` : null}
+          </p>
+          {sub && <p className={s.sub}>{sub}</p>}
+        </div>
+
+        {classes && (
+          <div className={`${s.cell} ${s.classes}`}>
+            <p className={s.h}>{risk && forecastView ? tc("risque.titre") : t("legende.classes")}</p>
+            {risk ? (
+              <div className={s.ramps}>
+                {ramps.map((r) => (
+                  <div key={r.key} className={`${s.ramp} ${r.active ? "" : s.idle}`}>
+                    <span className={s.rl}>{r.label}</span>
+                    {r.palette.map((c) => (
+                      <i key={c} style={{ background: c }} aria-hidden="true" />
+                    ))}
+                  </div>
+                ))}
+                <ul className={s.words}>
+                  {RISK_KEYS.map((k) => (
+                    <li key={k}>
+                      <span className={s.word}>{tc(`risque.${k}`)}</span>
+                      <span className={s.range}>{t(`legende.risque_${k}`)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ) : (
-              <span>{r.label}</span>
+              <ul className={s.list}>
+                {rows?.map((r) => (
+                  <li key={r.color}>
+                    <span className={s.swatch} style={{ background: r.color }} aria-hidden="true" />
+                    <span>{r.label}</span>
+                  </li>
+                ))}
+              </ul>
             )}
-          </li>
-        ))}
-        {hasNoData && (
-          <li>
-            <span className={`${s.swatch} ${s.noData}`} aria-hidden="true" />
-            <span>{t("legende.pas_de_donnee")}</span>
-          </li>
+          </div>
         )}
-        {hasFlagged && (
-          <li>
-            <span className={`${s.swatch} ${s.flagged}`} aria-hidden="true" />
-            <span>{t("legende.signalee")}</span>
-          </li>
+
+        {marks.length > 0 && (
+          <div className={s.cell}>
+            <p className={s.h}>{t("legende.motifs")}</p>
+            <ul className={s.list}>
+              {marks.map((m) => (
+                <li key={m.label}>
+                  <span className={`${s.swatch} ${m.cls}`} aria-hidden="true" />
+                  <span>{m.label}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
-        {flaggedShown && (
-          <li>
-            <span className={`${s.swatch} ${s.flaggedShown}`} aria-hidden="true" />
-            <span>{t("legende.signalee_affichee")}</span>
-          </li>
+
+        {top && top.length > 0 && (
+          <div className={s.cell}>
+            <p className={s.h}>{t(topTitle)}</p>
+            <ol className={s.top}>
+              {top.map((r) => (
+                <li key={r.pcode}>
+                  {onPick ? (
+                    <button type="button" className={s.pick} onClick={() => onPick(r.pcode)}>
+                      {r.name}
+                    </button>
+                  ) : (
+                    <span className={s.pickText}>{r.name}</span>
+                  )}
+                  <span className={s.topValue}>
+                    {fmt(r.value, unit)}
+                    {r.flagged ? <span className={s.mark}>{t("top.signalee")}</span> : null}
+                    {r.estimated ? <span className="badge-estime">{tc("mention.estimee")}</span> : null}
+                    {r.instable ? <span className="badge-instable">{tc("mention.instable")}</span> : null}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
         )}
-        {hasUnevaluable && (
-          <li>
-            <span className={`${s.swatch} ${s.uneval}`} aria-hidden="true" />
-            <span>{tc("carte.non_evaluable")}</span>
-          </li>
+
+        {(classes || canFlag) && (
+          <div className={`${s.cell} ${s.foot}`}>
+            {canFlag && (
+              <label className={s.check}>
+                <input type="checkbox" checked={showFlagged} onChange={(e) => onShowFlagged?.(e.target.checked)} />
+                <span>{t("frise.afficher_signalees")}</span>
+              </label>
+            )}
+            {classes && (
+              <details className={s.about}>
+                <summary>{t("legende.apropos")}</summary>
+                {!risk && stretchedTop(classes) && maxShown != null && (
+                  <p className={s.extreme}>{t("legende.max_annee", { v: fmt(maxShown, unit), annee: yearLabel ?? "" })}</p>
+                )}
+                <p className={s.note}>{t(risk ? (forecastView ? "legende.note_risque" : "legende.note_seuils") : "legende.note_quantiles")}</p>
+              </details>
+            )}
+          </div>
         )}
-        {hasEstimated && (
-          <li>
-            <span className={`${s.swatch} ${s.estimated}`} aria-hidden="true" />
-            <span>{t(estimatedKey)}</span>
-          </li>
-        )}
-        {hasDimmed && (
-          <li>
-            <span className={`${s.swatch} ${s.dimmed}`} aria-hidden="true" />
-            <span>{t("legende.estompee")}</span>
-          </li>
-        )}
-      </ul>
-      {classes && (
-        <details className={s.about}>
-          <summary>{t("legende.apropos")}</summary>
-          {!risk && stretchedTop(classes) && maxShown != null && (
-            <p className={s.extreme}>{t("legende.max_annee", { v: fmt(maxShown, indicator?.unit), annee: yearLabel ?? "" })}</p>
-          )}
-          <p className={s.note}>{t(risk ? (forecastView ? "legende.note_risque" : "legende.note_seuils") : "legende.note_quantiles")}</p>
-        </details>
-      )}
+      </div>
     </div>
   );
 }
