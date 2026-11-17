@@ -89,7 +89,8 @@ def test_nombres():
         assert not re.search(r"\d", moore(n)[0])
 
 
-@pytest.mark.skipif(not AUDIO.exists(), reason="fiches non générées (data/ hors git)")
+# The folder can exist without any sheet (e.g. on the CI runner), so skip on the files, not the folder.
+@pytest.mark.skipif(not any(AUDIO.glob("*.json")), reason="fiches non générées (data/ hors git)")
 def test_fiches_generees():
     fiches = [json.loads(p.read_text(encoding="utf-8")) for p in AUDIO.glob("*.json")]
     assert len(fiches) == 77
