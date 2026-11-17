@@ -1,7 +1,10 @@
-/* Audio summary in Mooré: plain player, synthetic voice and machine translation said next to it. */
+/* Audio summary in Mooré: a card with a round play button, synthetic voice and machine
+   translation said next to it. */
 .audio {
+  padding: 10px var(--sp-3) var(--sp-3);
   border: 1px solid var(--rule);
-  padding: 10px 12px 12px;
+  border-radius: var(--r-2);
+  background: var(--surface);
 }
 .head {
   display: flex;
@@ -23,12 +26,13 @@
   list-style: none;
 }
 .tag {
-  padding: 1px 6px;
-  border: 1px solid var(--rule-strong);
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  background: var(--warn-bg);
   color: var(--ink-2);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.5;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 20px;
 }
 .dur {
   color: var(--muted);
@@ -54,14 +58,18 @@
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid var(--ink);
-  border-radius: 0;
-  background: var(--bg);
-  color: var(--ink);
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--on-ink);
   cursor: pointer;
+  transition: transform var(--d-1) var(--ease-out);
 }
 .play:hover {
-  background: var(--tint);
+  opacity: 0.9;
+}
+.play:active {
+  transform: scale(0.94);
 }
 .seek {
   flex: 1;
@@ -113,7 +121,7 @@
   border-right: 1.5px solid currentColor;
   border-bottom: 1.5px solid currentColor;
   transform: rotate(-45deg);
-  transition: transform 160ms ease-out;
+  transition: transform var(--d-2) var(--ease-out);
 }
 .text[open] summary::before {
   transform: rotate(45deg);
@@ -128,7 +136,8 @@
   line-height: 1.5;
 }
 @media (prefers-reduced-motion: reduce) {
-  .text summary::before {
+  .text summary::before,
+  .play {
     transition: none;
   }
 }

@@ -1,38 +1,43 @@
-/* Decision tools (filter, comparator, rank range, matrix, simulator). Charter: square corners,
-   no shadow, no gradient, blue ramp of lib/classify.ts, one accent. Fits a 288 px rail and a
-   400 px right column; never wider than its container. */
+/* Decision tools (filter, comparator, rank range, matrix, simulator), skin of the redesign:
+   surfaces and radii of the foundation, the accent for interaction only, blue and orange kept for
+   the data. Fits a 288 px rail and a 400 px right column; never wider than its container. */
 .panel {
-  --wash: var(--tint-accent);
+  /* Series of the comparator, derived from the two ramps (blue observed, red forecast). */
+  --s1: var(--obs-4);
+  --s2: var(--fc-4);
+  --s3: color-mix(in srgb, var(--obs-4) 45%, var(--fc-4));
+  --s4: var(--ink-2);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--sp-4);
   min-width: 0;
-  padding: 14px 0 20px;
+  padding: var(--sp-4) 0 var(--sp-5);
   font-size: 14px;
   line-height: 1.45;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
 .title {
-  font-family: var(--font-display);
-  font-weight: 500;
-  font-size: 20px;
-  line-height: 1.2;
+  font-family: var(--font-text);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
 }
 .lead {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
   color: var(--ink-2);
 }
 .muted {
   color: var(--muted);
 }
 .small {
+  margin: 0;
   font-size: 13px;
 }
 .section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-2);
   min-width: 0;
 }
 .sectionTitle {
@@ -42,129 +47,112 @@
   font-weight: 600;
   color: var(--ink-2);
 }
-.rule {
-  border-top: 1px solid var(--rule);
-  padding-top: 12px;
-}
-
-/* ---------- buttons ---------- */
-.button,
-.buttonQuiet {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--ink);
-  border-radius: 0;
-  background: var(--bg);
-  color: var(--ink);
-  font-weight: 600;
-  text-align: center;
-  cursor: pointer;
-}
-.button:hover,
-.buttonQuiet:hover {
-  background: var(--tint);
-}
-.button:disabled,
-.buttonQuiet:disabled {
-  border-color: var(--rule-strong);
-  color: var(--muted);
-  background: var(--bg);
-  cursor: not-allowed;
-}
-.buttonQuiet {
-  border-color: var(--rule-strong);
-  font-weight: 400;
-}
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-2);
 }
-.iconButton {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 0;
-  background: transparent;
-  color: var(--ink-2);
-  cursor: pointer;
+/* A long label (« Comparer Yagha, Loroum, Séno ») wraps instead of widening the panel. */
+.wrapButton {
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.3;
+  text-align: left;
 }
-.iconButton:hover {
-  border-color: var(--rule-strong);
+
+/* Warning line: indicative list, arbitration aid. */
+.verify {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-2) 10px;
+  border-radius: var(--r-1);
+  background: var(--warn-bg);
   color: var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
 }
-.icon {
+.verifyIcon {
   flex: none;
+  margin-top: 2px;
+  color: var(--warn-ink);
 }
 
 /* ---------- presets ---------- */
 .presets {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .preset {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
   min-height: 44px;
-  padding: 8px 10px;
+  padding: 10px var(--sp-3);
   border: 1px solid var(--rule-strong);
-  border-radius: 0;
-  background: var(--bg);
+  border-radius: var(--r-2);
+  background: var(--surface);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
+  transition: transform var(--d-1) var(--ease-out);
 }
 .preset:hover {
-  border-color: var(--ink);
+  border-color: var(--ink-2);
+}
+.preset:active {
+  transform: scale(0.98);
+}
+.preset:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 .preset[aria-pressed="true"] {
-  border-color: var(--selected-bg);
-  background: var(--selected-bg);
-  color: var(--selected-ink);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .presetName {
   font-weight: 600;
 }
+.preset[aria-pressed="true"] .presetName {
+  color: var(--accent-ink);
+}
 .presetRule {
+  color: var(--ink-2);
   font-size: 12px;
   line-height: 1.35;
-}
-.verify {
-  margin: 0;
-  padding: 6px 8px;
-  background: var(--warn-bg);
-  color: var(--warn-ink);
-  font-size: 13px;
 }
 
 /* ---------- counter ---------- */
 .counter {
-  padding: 10px 12px;
-  background: var(--tint);
-  border-top: 2px solid var(--accent-ink);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-3);
+  background: var(--surface);
 }
 .counterMain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
   margin: 0;
-  font-family: var(--font-text);
-  font-size: 18px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.big {
+  font-size: 26px;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1;
+  letter-spacing: -0.02em;
 }
 .counterSub {
-  margin: 2px 0 0;
-  color: var(--ink-2);
+  margin: 4px 0 0;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -179,13 +167,13 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 8px 0 10px;
+  padding: 6px 0 10px;
   border-bottom: 1px solid var(--rule);
 }
 .criterionHead {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   min-height: 44px;
 }
 .check {
@@ -200,35 +188,36 @@
 }
 .check input {
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   margin: 0;
-  accent-color: var(--accent-ink);
+  accent-color: var(--accent);
 }
 .checkText {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.checkYear {
-  display: block;
-  font-weight: 400;
-  color: var(--muted);
-  font-size: 12px;
-}
 .opButton {
   flex: none;
   min-width: 72px;
-  min-height: 44px;
-  padding: 0 8px;
+  min-height: 36px;
+  padding: 0 10px;
   border: 1px solid var(--rule-strong);
-  border-radius: 0;
-  background: var(--bg);
+  border-radius: var(--r-pill);
+  background: var(--surface);
   color: var(--ink);
   font-size: 13px;
   cursor: pointer;
+  position: relative;
+}
+/* 44 px to the touch */
+.opButton::before {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
 }
 .opButton:hover:not(:disabled) {
-  border-color: var(--ink);
+  border-color: var(--ink-2);
 }
 .opButton:disabled {
   color: var(--muted);
@@ -244,25 +233,25 @@
   width: 100%;
   min-height: 44px;
   margin: 0;
-  accent-color: var(--accent-ink);
+  accent-color: var(--accent);
   background: transparent;
 }
 .range:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
 }
 .number {
   width: 100%;
   min-height: 44px;
-  padding: 0 8px;
+  padding: 0 10px;
   border: 1px solid var(--rule-strong);
-  border-radius: 0;
-  background: var(--bg);
+  border-radius: var(--r-2);
+  background: var(--surface);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 .number:disabled {
   color: var(--muted);
-  background: var(--tint);
+  background: var(--surface-2);
 }
 .coverage {
   margin: 0;
@@ -277,7 +266,7 @@
 .units {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -285,19 +274,19 @@
 .unitChip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-height: 44px;
-  padding: 0 10px;
+  padding: 0 14px;
   border: 1px solid var(--rule);
-  border-radius: 0;
-  background: var(--bg);
+  border-radius: var(--r-pill);
+  background: var(--surface);
   color: var(--ink);
   cursor: pointer;
 }
 .unitChip:hover,
 .unitChip[data-hover="true"] {
-  border-color: var(--accent-ink);
-  background: var(--wash);
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 .unitRows {
   margin: 0;
@@ -308,10 +297,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sp-2);
   width: 100%;
   min-height: 44px;
-  padding: 4px 6px;
+  padding: 6px var(--sp-2);
   border: 0;
   border-bottom: 1px solid var(--rule);
   border-radius: 0;
@@ -320,54 +309,81 @@
   text-align: left;
   cursor: pointer;
 }
-.unitRow:hover,
+.unitRow:hover {
+  background: var(--surface-2);
+}
 .unitRow[data-hover="true"] {
-  background: var(--wash);
+  background: var(--accent-soft);
+}
+.unitRow:focus-visible {
+  outline-offset: -2px;
 }
 .unitRowMain {
   min-width: 0;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .unitRowSub {
   display: block;
   color: var(--muted);
   font-size: 12px;
+  font-weight: 400;
 }
 .unitRowValue {
   flex: none;
   text-align: right;
 }
-.nonEval {
-  background: var(--hatch);
-}
 .details summary {
   display: flex;
   align-items: center;
+  gap: var(--sp-2);
   min-height: 44px;
   cursor: pointer;
   font-weight: 600;
+  list-style: none;
+}
+.details summary::-webkit-details-marker {
+  display: none;
+}
+/* Disclosure marker drawn in CSS (the flex summary hides the native one). */
+.details summary::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--d-2) var(--ease-out);
+}
+.details[open] summary::before {
+  transform: rotate(45deg);
 }
 
 /* ---------- comparator ---------- */
 .basketList {
+  display: grid;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--rule);
 }
 .basketItem {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  border-bottom: 1px solid var(--rule);
+  gap: var(--sp-2);
+  min-height: 48px;
+  padding-left: var(--sp-3);
+  border-radius: var(--r-2);
+  background: var(--surface-2);
 }
 .basketName {
   flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .swatch {
@@ -378,7 +394,7 @@
 .adders {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .field {
   display: flex;
@@ -391,10 +407,10 @@
 .select {
   width: 100%;
   min-height: 44px;
-  padding: 0 8px;
+  padding: 0 10px;
   border: 1px solid var(--rule-strong);
-  border-radius: 0;
-  background: var(--bg);
+  border-radius: var(--r-2);
+  background: var(--surface);
   color: var(--ink);
 }
 .chart {
@@ -406,34 +422,9 @@
   width: 100%;
   height: 300px;
 }
-.quad {
-  position: absolute;
-  z-index: 1;
-  padding: 1px 4px;
-  background: var(--surface);
-  border: 1px solid var(--rule);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink);
-  pointer-events: none;
-}
-.quadTL {
-  top: 12px;
-  left: 68px;
-}
-.quadTR {
-  top: 12px;
-  right: 16px;
-}
-.quadBL {
-  bottom: 52px;
-  left: 68px;
-}
-.quadBR {
-  bottom: 52px;
-  right: 16px;
-}
 .legendNotes {
+  display: grid;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -443,6 +434,7 @@
 .tableWrap {
   max-width: 100%;
   overflow-x: auto;
+  border-radius: var(--r-1);
 }
 .table {
   width: 100%;
@@ -450,13 +442,13 @@
   font-size: 13px;
 }
 .table caption {
-  text-align: left;
-  font-weight: 600;
   padding-bottom: 6px;
+  font-weight: 600;
+  text-align: left;
 }
 .table th,
 .table td {
-  padding: 6px 4px;
+  padding: 8px 6px;
   border-bottom: 1px solid var(--rule);
   text-align: right;
   vertical-align: top;
@@ -467,10 +459,14 @@
   color: var(--ink-2);
 }
 .table thead th {
+  color: var(--muted);
+  font-size: 11.5px;
   font-weight: 600;
-  color: var(--ink);
-  border-bottom-color: var(--ink);
   overflow-wrap: anywhere;
+}
+.table thead th:first-child {
+  color: var(--muted);
+  font-weight: 600;
 }
 .cellYear {
   display: block;
@@ -486,6 +482,7 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 2px;
+  color: var(--ink);
 }
 .flag {
   text-decoration: underline dotted;
@@ -493,39 +490,41 @@
   cursor: help;
 }
 .totals {
+  display: grid;
+  gap: 4px;
   margin: 0;
-  padding: 10px 12px;
-  background: var(--tint);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-2);
+  background: var(--surface-2);
 }
 .totals p {
   margin: 0;
 }
-.totals p + p {
-  margin-top: 4px;
-}
 .tag {
   display: inline-block;
-  margin-left: 4px;
-  padding: 0 5px;
-  border: 1px solid var(--rule-strong);
-  font-size: 12px;
+  margin-left: 6px;
+  padding: 0 7px;
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--r-pill);
+  font-size: 11px;
   line-height: 18px;
   color: var(--ink-2);
   white-space: nowrap;
 }
 .notice {
   margin: 0;
-  padding-left: 8px;
-  border-left: 1px dashed var(--ink);
+  padding: var(--sp-2) 10px;
+  border-radius: var(--r-1);
+  background: var(--surface-2);
   color: var(--ink-2);
   font-size: 13px;
 }
 
-/* ---------- rank range ---------- */
+/* ---------- rank range: the same bar as the ranking ---------- */
 .rank {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 6px;
   min-width: 0;
 }
 .rankText {
@@ -533,38 +532,138 @@
   line-height: 1.35;
 }
 .rankBar {
+  position: relative;
   display: block;
   width: 100%;
   max-width: 220px;
+  height: 8px;
+  margin: 3px 0;
+  border-radius: 4px;
+  background: var(--surface-3);
+}
+.rankBar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 4px;
+  background: var(--fc-2);
+}
+.rankBar b {
+  position: absolute;
+  top: -3px;
+  width: 3px;
   height: 14px;
-  overflow: visible;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--ink);
 }
 
 /* ---------- matrix ---------- */
 .thresholds {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: var(--sp-4);
+}
+.slider {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sliderLabel {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.sliderLabel b {
+  color: var(--ink);
+  font-weight: 600;
+}
+/* Quadrant names in the corners of the plot, above the points. */
+.quad {
+  position: absolute;
+  z-index: 1;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.quadUrgent {
+  color: var(--fc-4);
+}
+.quadTL {
+  top: 14px;
+  left: 70px;
+}
+.quadTR {
+  top: 14px;
+  right: 20px;
+}
+.quadBL {
+  bottom: 54px;
+  left: 70px;
+}
+.quadBR {
+  bottom: 54px;
+  right: 20px;
 }
 .quadrants {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-2);
+}
+.quadCard {
+  display: grid;
+  align-content: start;
   gap: 4px;
-}
-.quadrantTitle {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
   min-height: 44px;
+  padding: var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-2);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
   cursor: pointer;
+  transition: transform var(--d-1) var(--ease-out);
 }
-.quadrantTitle strong {
+.quadCard:active {
+  transform: scale(0.98);
+}
+.quadCard[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.quadCardUrgent {
+  background: color-mix(in srgb, var(--fc-1) 70%, var(--surface));
+  border-color: var(--fc-3);
+}
+.quadHead {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  font-size: 14px;
   font-weight: 600;
 }
+.quadCardUrgent .quadHead {
+  color: var(--fc-4);
+}
+.quadDef {
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.quadNames {
+  font-size: 12.5px;
+  line-height: 1.45;
+}
 .tooltip {
-  padding: 6px 8px;
-  border: 1px solid var(--ink);
-  background: var(--bg);
+  padding: var(--sp-2) 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-2);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
   font-size: 12px;
   line-height: 1.4;
 }
@@ -578,7 +677,39 @@
 .columns {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px;
+  gap: var(--sp-4);
+}
+.ranked {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: r;
+}
+.ranked li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: var(--r-1);
+  background: var(--surface-2);
+  font-size: 13.5px;
+}
+.ranked li::before {
+  counter-increment: r;
+  content: counter(r);
+  flex: none;
+  width: 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ranked li.inBoth {
+  background: var(--accent-soft);
+}
+.ranked li[data-hover="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 /* Name on its line, badges wrap under it, never over the figure. */
 .simName {
@@ -591,47 +722,105 @@
   display: inline-block;
   margin-top: 2px;
 }
-.share {
-  margin: 0;
-  font-family: var(--font-text);
-  font-size: 18px;
+.simValue {
+  flex: none;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+.bothTag {
+  flex: none;
+  color: var(--accent-ink);
+  font-size: 11.5px;
   font-weight: 600;
+  white-space: nowrap;
 }
-.ranked {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: r;
-}
-.ranked li {
-  display: flex;
-  align-items: center;
+.share {
+  display: grid;
   gap: 6px;
-  min-height: 32px;
-  border-bottom: 1px solid var(--rule);
+  margin-top: 4px;
   font-size: 13px;
 }
-.ranked li::before {
-  counter-increment: r;
-  content: counter(r);
-  flex: none;
-  width: 20px;
-  color: var(--muted);
-  text-align: right;
+.share p {
+  margin: 0;
 }
-.inBoth {
+.shareBar {
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+/* The bar grows from the left to the share (transform only), and follows a new envelope. */
+.shareBar i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  transform: scaleX(var(--s, 0));
+  transform-origin: left;
+  transition: transform var(--d-4) var(--ease-out);
+  animation: grow 800ms var(--ease-out) 150ms backwards;
+}
+.shareRate {
+  background: var(--fc-3);
+}
+.shareVolume {
+  background: var(--obs-3);
+}
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Active preset: its rule, read only, above the criteria. */
+.presetActive {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--sp-3);
+  margin: 0 0 10px;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-2);
+  background: var(--accent-soft);
+}
+.presetActive p {
+  margin: 0;
+}
+.ruleChip {
+  display: inline;
+  color: var(--ink-2);
+}
+
+/* The tools do not follow the girls or boys indicator of the map: warning box at the top. */
+.warnBox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  padding: 10px var(--sp-3);
+  border-radius: var(--r-2);
+  background: var(--warn-bg);
+  color: var(--ink);
+  font-size: 14px;
+}
+.warnBox p {
+  margin: 0;
+  flex: 1 1 200px;
   font-weight: 600;
 }
-.mark {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  background: var(--accent-ink);
+
+/* Badges of the tools: pills, the unstable forecast on the warning tint. */
+.panel :global(.badge-estime),
+.panel :global(.badge-instable) {
+  padding: 0 7px;
+  border-radius: var(--r-pill);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
 }
-.markEmpty {
-  flex: none;
-  width: 8px;
-  height: 8px;
+.panel :global(.badge-instable) {
+  border-color: transparent;
+  background: var(--warn-bg);
 }
 
 @media (max-width: 420px) {
@@ -640,68 +829,12 @@
     grid-template-columns: 1fr;
   }
 }
-
-/* Disclosure marker drawn in CSS (the flex summary hides the native one). */
-.details summary {
-  list-style: none;
-  gap: 8px;
-}
-.details summary::-webkit-details-marker {
-  display: none;
-}
-.details summary::before {
-  content: "";
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  transform: rotate(-45deg);
-}
-.details[open] summary::before {
-  transform: rotate(45deg);
-}
-
-/* Active preset: its rule, read only, above the criteria. */
-.presetActive {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  margin: 0 0 10px;
-  padding: 8px 10px;
-  border-left: 3px solid var(--selected-bg);
-  background: var(--tint);
-}
-.presetActive p {
-  margin: 0;
-}
-.ruleChip {
-  display: inline-block;
-  padding: 0 6px;
-  border: 1px solid var(--rule-strong);
-  background: var(--surface);
-}
-
-/* The tools do not follow the girls or boys indicator of the map: warning box at the top. */
-.warnBox {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--warn-ink);
-  background: var(--warn-bg);
-  color: var(--ink);
-  font-size: 14px;
-}
-.warnBox p {
-  margin: 0;
-  flex: 1 1 220px;
-  font-weight: 600;
-}
-
-/* A link styled as a button (print the list). */
-a.button {
-  text-decoration: none;
+@media (prefers-reduced-motion: reduce) {
+  .preset,
+  .quadCard,
+  .shareBar i,
+  .details summary::before {
+    transition: none;
+    animation: none;
+  }
 }

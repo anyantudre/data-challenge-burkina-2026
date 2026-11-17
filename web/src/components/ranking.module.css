@@ -1,93 +1,108 @@
-/* Ranking of units (direction A), right column. */
+/* Ranking of units, right column: rank, name with badges, value, class swatch and word, and in
+   the forecast view the probable rank as a bar (rank 1 on the left) with « a à b ». */
 .ranking {
-  --wash: var(--tint-accent);
-  padding-top: 16px;
+  container-type: inline-size;
+  padding-top: var(--sp-4);
   font-variant-numeric: tabular-nums;
 }
 .head {
-  margin-bottom: 10px;
+  margin-bottom: var(--sp-3);
 }
 .title {
-  font-family: var(--font-display);
-  font-weight: 500;
-  font-size: 20px;
-  line-height: 1.2;
+  font-family: var(--font-text);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
 }
 .sub {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
   color: var(--muted);
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.4;
 }
 .empty {
-  margin: 12px 0 0;
+  margin: var(--sp-3) 0 0;
   color: var(--ink-2);
   font-size: 14px;
 }
 
-/* rank, unit, value, class (forecast view: then the probable rank range). The region column
-   appears only when the column is wide enough (container query). */
-.ranking {
-  container-type: inline-size;
+/* Observed or forecast: one switch, the forecast option in the orange of the forecast ramp. */
+.ranking .mode {
+  display: grid;
+  width: 100%;
+  margin-bottom: var(--sp-3);
 }
+.dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--obs-3);
+}
+.dotFc {
+  border-radius: 50%;
+  background: var(--fc-3);
+}
+
+/* rank, unit, value, class (forecast view: then the probable rank). The region column appears
+   only when the column is wide enough (container query). */
 .grid {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) 58px 72px;
-  column-gap: 8px;
+  grid-template-columns: 30px minmax(0, 1fr) 60px 92px;
+  column-gap: var(--sp-2);
   align-items: center;
 }
 .grid.noClass {
-  grid-template-columns: 32px minmax(0, 1fr) 64px;
-}
-.grid.withRange {
-  grid-template-columns: 32px minmax(0, 1fr) 58px 64px 56px;
+  grid-template-columns: 30px minmax(0, 1fr) 64px;
 }
 .grid .parent {
   display: none;
 }
-/* Narrow panel (1024 px screens, phones): the probable rank goes under the class, on the badge
-   line, so the name column keeps room for « Namentenga » next to its rate. */
-@container (max-width: 379.98px) {
-  .grid.withRange {
-    grid-template-columns: 32px minmax(0, 1fr) 58px 72px;
-  }
-  .grid.withRange .range {
-    grid-row: 2;
-    grid-column: 3 / -1;
-    justify-self: end;
-  }
-  .grid.withRange .badges {
-    grid-column: 2 / 3;
-  }
-  .cols.withRange > :last-child {
-    display: none;
-  }
-  .grid.withRange .rangeLabel {
-    display: inline;
-  }
+/* Narrow column (right panel, phones): the probable rank takes a second line under the value
+   and the class, with its own label. */
+.grid.withRange .range {
+  grid-row: 2;
+  grid-column: 2 / -1;
+  justify-self: end;
 }
-.rangeLabel {
+.cols.withRange .rangeHead {
   display: none;
 }
 @container (min-width: 520px) {
+  .grid.withRange {
+    grid-template-columns: 30px minmax(0, 1fr) 60px 92px 128px;
+  }
+  .grid.withRange .range {
+    grid-row: auto;
+    grid-column: auto;
+    justify-self: start;
+  }
+  .grid.withRange .rangeLabel {
+    display: none;
+  }
+  .cols.withRange .rangeHead {
+    display: block;
+  }
+}
+@container (min-width: 600px) {
   .grid.withParent {
-    grid-template-columns: 32px minmax(0, 1fr) 96px 58px 72px;
+    grid-template-columns: 30px minmax(0, 1fr) 110px 60px 92px;
   }
   .grid.withParent.noClass {
-    grid-template-columns: 32px minmax(0, 1fr) 96px 64px;
+    grid-template-columns: 30px minmax(0, 1fr) 110px 64px;
   }
   .grid.withParent.withRange {
-    grid-template-columns: 32px minmax(0, 1fr) 96px 58px 64px 56px;
+    grid-template-columns: 30px minmax(0, 1fr) 110px 60px 92px 128px;
   }
   .grid.withParent .parent {
     display: block;
   }
 }
 .cols {
-  padding: 4px;
-  border-bottom: 1px solid var(--ink);
-  color: var(--ink-2);
-  font-size: 12.5px;
+  padding: 0 6px 8px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: 11.5px;
   font-weight: 600;
   line-height: 1.2;
   align-items: end;
@@ -104,36 +119,54 @@
   position: relative;
   width: 100%;
   min-height: 44px;
-  padding: 4px;
+  padding: 6px;
+  row-gap: 2px;
   border: 0;
   border-bottom: 1px solid var(--rule);
   background: transparent;
   color: var(--ink);
-  font-size: 15px;
+  font-size: 14px;
   text-align: left;
   cursor: pointer;
-  transition: background-color 160ms ease-out;
+  isolation: isolate;
 }
-.row:hover,
-.row.hl {
-  background: var(--wash);
+/* Hover and the unit hovered on the map: a wash faded in (opacity only). */
+.row::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--surface-2);
+  opacity: 0;
+  transition: opacity var(--d-2) var(--ease-out);
 }
-.row.hl .name {
-  min-width: 0;
-  font-weight: 600;
-  line-height: 1.25;
-  word-break: normal;
-  overflow-wrap: normal;
-  hyphens: manual;
+.row:hover::before {
+  opacity: 1;
 }
-/* Badges under the name, from the name column to the end of the row; never abbreviated. */
-.badges {
-  grid-row: 2;
-  grid-column: 2 / -1;
+.row.hl::before {
+  background: var(--accent-soft);
+  opacity: 1;
+}
+.row:focus-visible {
+  outline-offset: -2px;
+}
+.rank {
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.name {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin: 1px 0 2px;
+  align-items: center;
+  gap: 2px 6px;
+  min-width: 0;
+}
+.nameText {
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+  hyphens: manual;
 }
 .parent {
   min-width: 0;
@@ -146,7 +179,6 @@
 .val {
   position: relative;
   padding-right: 7px;
-  font-weight: 600;
   text-align: right;
   white-space: nowrap;
 }
@@ -158,16 +190,70 @@
   color: var(--ink);
   cursor: help;
 }
+/* Class: a swatch of the map ramp (blue observed, orange forecast) and the word. */
 .cls {
-  color: var(--ink-2);
-  font-size: 13.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 13px;
   line-height: 1.2;
-}
-.range {
-  color: var(--ink-2);
-  font-size: 13.5px;
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+.sw {
+  flex: none;
+  width: 12px;
+  height: 8px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--map-stroke);
+}
+
+/* Probable rank: the span on a track from rank 1 to the last, a tick at the forecast rank. */
+.range {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--ink-2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.rangeLabel {
+  color: var(--muted);
+  font-size: 12px;
+}
+.rbar {
+  position: relative;
+  flex: none;
+  width: 64px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-3);
+}
+.rbar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 4px;
+  background: var(--fc-2);
+  transform-origin: var(--o, 50%) 50%;
+  animation: grow var(--d-4) var(--ease-out) 120ms backwards;
+}
+.rbar b {
+  position: absolute;
+  top: -3px;
+  width: 3px;
+  height: 14px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.rangeText {
+  min-width: 4.5em;
+}
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
 }
 
 /* row added under the top 10 when the hovered unit ranks lower */
@@ -181,57 +267,63 @@
   border-top: 1px dotted var(--rule-strong);
 }
 .more {
-  min-height: 44px;
-  margin-top: 8px;
-  padding: 0 14px;
-  border: 1px solid var(--ink);
-  border-radius: 0;
-  background: var(--bg);
-  font-weight: 600;
-  cursor: pointer;
+  width: 100%;
+  margin-top: var(--sp-3);
 }
-.more:hover {
-  background: var(--tint);
+.notes {
+  display: grid;
+  gap: 6px;
+  margin-top: var(--sp-3);
 }
 .note {
-  margin: 12px 0 0;
-  color: var(--ink-2);
-  font-size: 13px;
-  line-height: 1.45;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
 }
-.note + .note {
-  margin-top: 6px;
+
+/* Badges of the list: pills, the unstable forecast on the warning tint. */
+.ranking :global(.badge-estime),
+.ranking :global(.badge-instable) {
+  padding: 0 7px;
+  border-radius: var(--r-pill);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.ranking :global(.badge-instable) {
+  border-color: transparent;
+  background: var(--warn-bg);
 }
 
 @media (max-width: 1023.98px) {
   .ranking {
-    padding-top: 12px;
+    padding-top: var(--sp-3);
   }
 }
-/* Phones and 200 % zoom: the columns tighten, names wrap at word boundaries, never sideways. */
 @media (max-width: 380px) {
   .grid {
-    grid-template-columns: 30px minmax(0, 1fr) 54px 64px;
+    grid-template-columns: 26px minmax(0, 1fr) 56px 86px;
     column-gap: 6px;
   }
   .grid.noClass {
-    grid-template-columns: 30px minmax(0, 1fr) 60px;
-  }
-  .grid.withRange {
-    grid-template-columns: 30px minmax(0, 1fr) 54px 60px 50px;
+    grid-template-columns: 26px minmax(0, 1fr) 60px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .row {
+  .row::before {
     transition: none;
+  }
+  .rbar i {
+    animation: none;
   }
 }
 
 /* Flagged values listed after the ranking, without a rank. */
 .groupTitle {
-  margin: 16px 0 4px;
+  margin: var(--sp-4) 0 var(--sp-1);
   font-family: var(--font-text);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--ink-2);
 }

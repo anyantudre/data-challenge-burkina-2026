@@ -3,12 +3,14 @@
 // by expected dropouts (lib/volume.ts), the share of expected dropouts each rule covers, and the
 // provinces both rules keep. An arbitration aid, never an automatic allocation. The map shows
 // either list through mapBus highlight.
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { numberFormat, schoolYear } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { mapBus, useMapState, type MapBus } from "@/lib/mapBus";
 import { fmtRate, useModelInfo, useProvinceTable } from "@/lib/useProvinceTable";
 import { expectedDropouts, targetSim } from "@/lib/volume";
+import { Icon } from "@/components/shell/icons";
+import { buttonClass } from "@/components/ui/Button";
 import AllPupilsNote from "./AllPupilsNote";
 import s from "./decision.module.css";
 
@@ -46,6 +48,16 @@ export default function TargetSim({ bus = mapBus, hideTitle }: TargetSimProps) {
 
   // The map changes only on the reader's click (buttons under the lists), never on opening.
 
+  // Share of the expected dropouts a rule covers: the words, then a bar that grows to it.
+  const share = (x: number, kind: "rate" | "volume") => (
+    <div className={s.share}>
+      <p>{t("sim.part_couverte", { part: pct(x) })}</p>
+      <span className={s.shareBar} aria-hidden="true">
+        <i className={kind === "rate" ? s.shareRate : s.shareVolume} style={{ "--s": Math.max(0, Math.min(1, x)) } as CSSProperties} />
+      </span>
+    </div>
+  );
+
   const list = (ps: string[], key: "taux" | "volume") => (
     <ol className={s.ranked}>
       {ps.map((p) => {
@@ -55,11 +67,10 @@ export default function TargetSim({ bus = mapBus, hideTitle }: TargetSimProps) {
           <li
             key={p}
             className={both ? s.inBoth : undefined}
+            data-hover={state.hover === p}
             onMouseEnter={() => bus.setHover(p)}
             onMouseLeave={() => bus.setHover(null)}
-            style={state.hover === p ? { background: "var(--tint-accent)" } : undefined}
           >
-            <span className={both ? s.mark : s.markEmpty} aria-hidden="true" />
             <span className={s.simName}>
               {name(p)}
               {r?.tauxEstime ? (
@@ -91,9 +102,14 @@ export default function TargetSim({ bus = mapBus, hideTitle }: TargetSimProps) {
                   <span className="badge-instable">{tc("mention.instable")}</span>
                 </>
               ) : null}
-              {both && <span className="visually-hidden">, {t("sim.commun_marque")}</span>}
             </span>
-            <span className={s.muted}>{r ? (key === "taux" ? fmtRate(r.taux) : nf0.format(r.volume)) : ""}</span>
+            {both && (
+              <span className={s.bothTag}>
+                <span className="visually-hidden">, </span>
+                {t("sim.commun_marque")}
+              </span>
+            )}
+            <span className={s.simValue}>{r ? (key === "taux" ? fmtRate(r.taux) : nf0.format(r.volume)) : ""}</span>
           </li>
         );
       })}
@@ -107,7 +123,10 @@ export default function TargetSim({ bus = mapBus, hideTitle }: TargetSimProps) {
           {t("sim.titre")}
         </h2>
       )}
-      <p className={s.verify}>{t("sim.avertissement")}</p>
+      <p className={s.verify}>
+        <Icon name="methode.limites" size="sm" className={s.verifyIcon} />
+        <span>{t("sim.avertissement")}</span>
+      </p>
       <AllPupilsNote />
       {table.status === "loading" && <p className={s.muted}>{tc("etat.chargement")}</p>}
       {table.status === "error" && <p className={s.notice}>{tc("etat.erreur")}</p>}
@@ -116,8 +135,9 @@ export default function TargetSim({ bus = mapBus, hideTitle }: TargetSimProps) {
         <>
           <p className={`${s.lead} ${s.small}`}>{t("sim.intro", { k: kk })}</p>
           <div className={s.section}>
-            <label className={s.field} htmlFor="sim-k">
-              {t("sim.k")}&nbsp;: <strong>{kk}</strong>
+            <label className={s.sliderLabel} htmlFor="sim-k">
+              <span>{t("sim.k")}</span>
+              <b>{kk}</b>
             </label>
             <input
               id="sim-k"
@@ -134,19 +154,18 @@ export default function TargetSim({ bus = mapBus, hideTitle }: TargetSimProps) {
           <div className={s.columns} aria-live="polite">
             <div className={s.section}>
               <h3 className={s.sectionTitle}>{t("sim.par_taux", { k: kk })}</h3>
-              <p className={s.share}>{t("sim.part", { part: pct(sim.shareRate) })}</p>
               {list(sim.byRate, "taux")}
+              {share(sim.shareRate, "rate")}
             </div>
             <div className={s.section}>
               <h3 className={s.sectionTitle}>{t("sim.par_volume", { k: kk })}</h3>
-              <p className={s.share}>{t("sim.part", { part: pct(sim.shareVolume) })}</p>
               {list(sim.byVolume, "volume")}
+              {share(sim.shareVolume, "volume")}
             </div>
           </div>
 
           <p className={s.small}>
-            <span className={s.mark} style={{ display: "inline-block", marginRight: 6 }} aria-hidden="true" />
-            {t("sim.commun", { count: sim.both.length })}
+            <span className={s.bothTag}>{t("sim.commun_marque")}</span> {t("sim.commun", { count: sim.both.length })}
           </p>
           {estimated.length > 0 && (
             <p className={`${s.small} ${s.muted}`}>
@@ -156,13 +175,13 @@ export default function TargetSim({ bus = mapBus, hideTitle }: TargetSimProps) {
           )}
 
           <div className={s.actions}>
-            <button type="button" className={s.button} onClick={() => show(sim.byRate, t("sim.label_taux", { k: kk }))}>
+            <button type="button" className={buttonClass({ size: "sm" })} onClick={() => show(sim.byRate, t("sim.label_taux", { k: kk }))}>
               {t("sim.voir_taux")}
             </button>
-            <button type="button" className={s.button} onClick={() => show(sim.byVolume, t("sim.label_volume", { k: kk }))}>
+            <button type="button" className={buttonClass({ size: "sm" })} onClick={() => show(sim.byVolume, t("sim.label_volume", { k: kk }))}>
               {t("sim.voir_volume")}
             </button>
-            <button type="button" className={s.buttonQuiet} onClick={() => show(union, t("sim.label_commun", { k: kk }))}>
+            <button type="button" className={buttonClass({ size: "sm" })} onClick={() => show(union, t("sim.label_commun", { k: kk }))}>
               {t("sim.voir_commun")}
             </button>
           </div>
