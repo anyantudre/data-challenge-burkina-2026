@@ -128,21 +128,19 @@ export const NAV_TREE: readonly NavSection[] = [
   },
 ];
 
-/** Entries of the mobile bottom bar (below 1024 px). "plus" opens the whole tree. */
+/** Entries of the mobile bottom bar (below 1024 px). "plus" opens the drawer with the whole tree. */
 export type BottomEntry =
-  | { id: "carte"; labelKey: string; icon: IconName; target: NavTarget }
-  | { id: "decider"; labelKey: string; icon: IconName; opens: SectionId }
-  | { id: "fiches"; labelKey: string; icon: IconName; target: NavTarget }
+  | { id: "carte" | "decider" | "assistant" | "fiches"; labelKey: string; icon: IconName; target: NavTarget }
   | { id: "plus"; labelKey: string; icon: IconName; opens: null };
 
 /**
- * Mobile bottom bar: the map, the decision tools (opens the Décider section of the drawer), the
- * fiches and "Plus" (whole tree, with Méthode). The Assistant is a tab of the bottom sheet, so it
- * does not appear twice.
+ * Mobile bottom bar: the map, the Décider and Assistant panels (they raise the bottom sheet), the
+ * fiches and "Plus" (the drawer, with Méthode).
  */
 export const BOTTOM_BAR: readonly BottomEntry[] = [
   { id: "carte", labelKey: "bas.carte", icon: "carte", target: { path: "/", params: { ...VIEW_RESET }, bus: { outil: null } } },
-  { id: "decider", labelKey: "bas.decider", icon: "decider", opens: "decider" },
+  { id: "decider", labelKey: "bas.decider", icon: "decider", target: { path: "/", bus: { onglet: "selection" } } },
+  { id: "assistant", labelKey: "bas.assistant", icon: "assistant", target: { path: "/", bus: { onglet: "assistant" } } },
   { id: "fiches", labelKey: "bas.fiches", icon: "fiches", target: { path: "/fiches" } },
   { id: "plus", labelKey: "bas.plus", icon: "plus", opens: null },
 ];

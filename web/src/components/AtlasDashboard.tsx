@@ -1,5 +1,5 @@
 "use client";
-// Atlas page as a dashboard: the shell (navigation rail, context panel, right tabs) around the
+// Atlas page as a dashboard: the shell (top bar, icon rail, drawer, right tabs) around the
 // atlas, with the decision tools and the assistant in the right tabs. Every part talks through
 // the map bus: a filter, a highlight or a view set by the assistant reaches the map the same way
 // as a click.
@@ -186,10 +186,10 @@ export default function AtlasDashboard() {
           skipTarget="atlas-carte"
           skipLabel={tc("evitement.carte")}
           moreSkips={[{ href: "#atlas-tab-assistant", label: tc("evitement.assistant"), onActivate: goToAssistant }]}
-          // Open only where it pushes the map (1440 px and up); narrower, the settings stay
-          // visible beside the map and the tree waits behind "Menu".
-          defaultNavOpen
           context={p.context}
+          commands={p.commands}
+          commandUnits={p.commandUnits}
+          mapKeys
           aside={p.right}
           optionalTools={OPTIONAL_TOOLS}
           syncMapUrl

@@ -214,3 +214,19 @@
     transition: none;
   }
 }
+
+/* ---------- theme button: the new icon turns in (transform and opacity) ---------- */
+.themeBtn svg {
+  animation: themeIn var(--d-4) var(--spring);
+}
+@keyframes themeIn {
+  from {
+    opacity: 0;
+    transform: rotate(-60deg) scale(0.6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .themeBtn svg {
+    animation: none;
+  }
+}
