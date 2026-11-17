@@ -1,7 +1,8 @@
 """Guards of the answer: every number must come from a tool output, every answer cites its sources.
 
 - `numbers_in` reads the numbers of a French text (decimal comma, spaces between thousands),
-  school years (2023/24) and plain years left aside;
+  school years (2023/24) left aside, and a plain year (1900 to 2099) only when the tools gave it
+  or a year word announces it (en 2023, année 2023, depuis 2019, de 2018 à 2022);
 - `allowed_numbers` collects the numbers of the tool outputs of the turn (and of the question);
 - `unverified` gives the numbers of the answer that none of them explains, with a rounding
   tolerance (27,9 matches 27.89; 28 matches 27.6);
@@ -19,17 +20,46 @@ from api.agent import schemas as S
 
 _SCHOOL_YEAR = re.compile(r"\b(19|20)\d{2}\s*[/-]\s*\d{2,4}\b")
 _YEAR = re.compile(r"(?<![\d,.])(19|20)\d{2}(?![\d,]\d)")
+# A plain year is announced by a year word just before it (\u00ab en 2023 \u00bb, \u00ab l'ann\u00e9e 2023 \u00bb,
+# \u00ab depuis 2019 \u00bb), or it is one end of \u00ab de 2018 \u00e0 2022 \u00bb.
+_YEAR_WORD = re.compile(r"\b(?:en|ann[\u00e9e]es?|depuis)[ \u00a0\u202f]+$", re.I)
+_YEAR_RANGE = re.compile(
+    r"\bde[ \u00a0\u202f]+((?:19|20)\d{2})[ \u00a0\u202f]+(?:\u00e0|au)[ \u00a0\u202f]+((?:19|20)\d{2})\b", re.I)
 _NUM = re.compile(
     r"(?<![\w,./])(-?\d{1,3}(?:[ \u00a0\u202f]\d{3})+|-?\d+)(?:[,.](\d+))?(?![\w/])"
 )
 
 
-def numbers_in(text: str, keep_years: bool = False) -> list[tuple[str, float, int]]:
-    """(raw text, value, number of decimals) of each number of a French text."""
+def _blank(text: str, spans: list[tuple[int, int]]) -> str:
+    """`text` with each span replaced by spaces (the offsets of the other numbers do not move)."""
+    chars = list(text)
+    for a, b in spans:
+        chars[a:b] = " " * (b - a)
+    return "".join(chars)
+
+
+def _year_spans(text: str, allowed: set[float] | None) -> list[tuple[int, int]]:
+    """Plain years to leave aside: given by the tools (`allowed`), announced by a year word, or
+    ends of \u00ab de AAAA \u00e0 AAAA \u00bb. Any other four-digit number (\u00ab 2024 enfants \u00bb) stays a number."""
+    spans = []
+    for m in _YEAR_RANGE.finditer(text):
+        spans += [m.span(1), m.span(2)]
+    for m in _YEAR.finditer(text):
+        if (allowed is not None and float(m.group(0)) in allowed) or _YEAR_WORD.search(text[:m.start()]):
+            spans.append(m.span())
+    return spans
+
+
+def numbers_in(text: str, keep_years: bool = False,
+               allowed: set[float] | None = None) -> list[tuple[str, float, int]]:
+    """(raw text, value, number of decimals) of each number of a French text.
+
+    Unless `keep_years`, school years (2023/24) are left aside, and so is a plain year in
+    `allowed` or announced by a year word (`_year_spans`)."""
     t = text
     if not keep_years:
-        t = _SCHOOL_YEAR.sub(" ", t)
-        t = _YEAR.sub(" ", t)
+        t = _blank(t, [m.span() for m in _SCHOOL_YEAR.finditer(t)])
+        t = _blank(t, _year_spans(t, allowed))
     out = []
     for m in _NUM.finditer(t):
         whole = re.sub(r"[ \u00a0\u202f]", "", m.group(1))
@@ -81,7 +111,7 @@ def matches(v: float, decimals: int, allowed: Iterable[float]) -> bool:
 
 def unverified(text: str, allowed: set[float]) -> list[str]:
     out = []
-    for raw, v, d in numbers_in(text):
+    for raw, v, d in numbers_in(text, allowed=allowed):
         if not matches(v, d, allowed) and raw not in out:
             out.append(raw)
     return out[:20]

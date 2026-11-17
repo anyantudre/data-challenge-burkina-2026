@@ -14,6 +14,22 @@ def test_french_numbers_are_read_and_years_left_aside():
     assert got == [("27,9", 27.9, 1), ("47", 47.0, 0), ("4\u00a0700", 4700.0, 0)]
 
 
+def test_a_four_digit_number_is_a_year_only_when_announced_or_given():
+    nums = lambda t, allowed=None: [v for _, v, _ in G.numbers_in(t, allowed=allowed)]  # noqa: E731
+    # year words: en, année(s), depuis, de ... à ...
+    assert nums("en 2023, l'année 2022, depuis 2019, de 2018 à 2021") == []
+    # a count that looks like a year is read as a number
+    assert nums("2024 enfants déplacés") == [2024.0]
+    assert nums("soit 1950 élèves") == [1950.0]
+    # unless the tools gave that very number
+    assert nums("2024 enfants déplacés", allowed={2024.0}) == []
+    # outside 1900-2099, always a number
+    assert nums("en 2150") == [2150.0]
+    allowed = G.allowed_numbers({"valeur": 12.3})
+    assert G.unverified("12,3 % en 2023 et 2024 enfants", allowed) == ["2024"]
+    assert G.unverified("12,3 % de 2018 à 2022", allowed) == []
+
+
 def test_a_fake_number_is_detected_and_rounding_is_tolerated():
     allowed = G.allowed_numbers({"valeur": 27.89, "bas": 6.31, "rang": 2, "liste": [1, 2, 3]}, ["seuil 10 %"])
     assert G.unverified("27,9\u00a0% ; de 6,3 ; 2e ; 3 unités ; seuil de 10\u00a0%", allowed) == []
