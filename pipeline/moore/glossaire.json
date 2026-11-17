@@ -23,8 +23,10 @@
     "*.audio_detail",
     "traduction.mention",
     "source.*",
-    "*.unite",
-    "*.sigle"
+    "niveau.unite", "niveaux.unite", "ecoles.unite", "personnes.unite", "eleves.unite",
+    "*.sigle",
+    "legende.de_a",
+    "unite.intervalle_valeur"
   ],
   "groupes_distincts": [
     ["risque.faible", "risque.modere", "risque.eleve", "risque.tres_eleve"]

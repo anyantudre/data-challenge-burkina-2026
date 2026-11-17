@@ -37,25 +37,6 @@
 
 /* Mooré interface: the machine translation notice, Mooré first, then the French mention at body
    size (a mention of honesty, never smaller than the text it qualifies). */
-.mtBanner {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 2px 12px;
-  margin: 0;
-  padding: 6px 16px;
-  border-bottom: 1px solid var(--warn-ink);
-  background: var(--warn-bg);
-  color: var(--warn-ink);
-  font-size: 15px;
-  line-height: 1.35;
-  text-align: center;
-}
-.mtMos {
-  font-weight: 600;
-}
-
 /* ---------- top bar ---------- */
 
 .topbar {
@@ -1055,15 +1036,6 @@
   .scrim,
   .drawer {
     display: none !important;
-  }
-  /* The machine translation mention is printed with the Mooré texts. */
-  .mtBanner {
-    padding: 2px 0;
-    border: 0;
-    border-bottom: 0.5pt solid #000;
-    background: none;
-    font-size: 9pt;
-    text-align: left;
   }
   .main {
     overflow: visible;

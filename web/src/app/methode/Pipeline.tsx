@@ -16,12 +16,14 @@ import {
   TreeStructure,
   type Icon,
 } from "@phosphor-icons/react";
+import { useT } from "@/lib/i18n";
 import { SECTIONS, useActiveSection, type SectionId } from "./sections";
 import m from "./methode.module.css";
 
 interface Step {
   href: string;
   section: SectionId;
+  /** Catalogue keys (messages/<lang>/methode.json). */
   title: string;
   detail: string;
   icon: Icon;
@@ -32,59 +34,59 @@ const STEPS: Step[] = [
   {
     href: "sources",
     section: "sources",
-    title: "Sources",
-    detail: "DGESS, INSD, OCHA HDX, WorldPop, CONASUR, AlphaEarth",
+    title: "etapes.sources.titre",
+    detail: "etapes.sources.detail",
     icon: Database,
   },
   {
     href: "chaine",
     section: "chaine",
-    title: "Ingestion",
-    detail: "copie, empreinte, licence, journal de nettoyage",
+    title: "etapes.chaine.titre",
+    detail: "etapes.chaine.detail",
     icon: Stack,
   },
   {
     href: "entrepot",
     section: "chaine",
-    title: "Entrepôt dbt",
-    detail: "DuckDB, schéma en étoile, tests",
+    title: "etapes.entrepot.titre",
+    detail: "etapes.entrepot.detail",
     icon: TreeStructure,
   },
   {
     href: "modele-fiabilite",
     section: "modele-fiabilite",
-    title: "Modèle",
-    detail: "candidats comparés, test sur une année gardée de côté",
+    title: "etapes.modele-fiabilite.titre",
+    detail: "etapes.modele-fiabilite.detail",
     icon: FunctionIcon,
   },
   {
     href: "incertitude",
     section: "incertitude",
-    title: "Intervalle",
-    detail: "fourchette tirée des erreurs passées",
+    title: "etapes.incertitude.titre",
+    detail: "etapes.incertitude.detail",
     icon: ChartLineUp,
     forecast: true,
   },
   {
     href: "rang",
     section: "incertitude",
-    title: "Classement",
-    detail: "rang prévu, classe de risque, rang probable",
+    title: "etapes.rang.titre",
+    detail: "etapes.rang.detail",
     icon: Ranking,
   },
-  { href: "api", section: "api", title: "API", detail: "contours, indicateurs, fiches, modèle", icon: PlugsConnected },
+  { href: "api", section: "api", title: "etapes.api.titre", detail: "etapes.api.detail", icon: PlugsConnected },
   {
     href: "usage-ia",
     section: "usage-ia",
-    title: "Assistant",
-    detail: "outils, nombres comparés avant affichage",
+    title: "etapes.usage-ia.titre",
+    detail: "etapes.usage-ia.detail",
     icon: Robot,
   },
   {
     href: "traduction",
     section: "usage-ia",
-    title: "Mooré",
-    detail: "traduction et voix de synthèse",
+    title: "etapes.traduction.titre",
+    detail: "etapes.traduction.detail",
     icon: Translate,
   },
 ];
@@ -102,6 +104,7 @@ const THREAD = STEPS.slice(1).reduce(
 );
 
 export default function Pipeline() {
+  const t = useT("methode");
   const ref = useRef<HTMLElement>(null);
   const inView = useInView(ref, { once: true, amount: 0.35 });
   const active = SECTIONS[useActiveSection()]?.id;
@@ -131,8 +134,8 @@ export default function Pipeline() {
                     <I size={24} aria-hidden="true" />
                   </span>
                   <span className={m.nodeTxt}>
-                    <b>{s.title}</b>
-                    <small>{s.detail}</small>
+                    <b>{t(s.title)}</b>
+                    <small>{t(s.detail)}</small>
                   </span>
                 </a>
               </li>
@@ -141,10 +144,7 @@ export default function Pipeline() {
         </ol>
       </div>
       <figcaption id="pipe-cap" className={m.pipeCap}>
-        <span>
-          La chaîne de traitement, des sources à la voix en mooré. Chaque étape renvoie à sa section&nbsp;; les fichiers
-          d&apos;origine ne sont jamais modifiés.
-        </span>
+        <span>{t("etapes.legende")}</span>
       </figcaption>
     </figure>
   );

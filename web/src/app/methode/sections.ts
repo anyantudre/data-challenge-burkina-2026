@@ -1,22 +1,23 @@
 "use client";
 // Sections of the Méthode page, in reading order (ids are deep-link targets of the atlas, the
-// navigation and the assistant's citations: never rename one), and the section being read.
+// navigation and the assistant's citations: never rename one), with the catalogue key of their
+// label (messages/<lang>/methode.json), and the section being read.
 import { useEffect, useState } from "react";
 
 export const SECTIONS = [
-  { id: "montre", label: "Ce que montre l'atlas" },
-  { id: "annee", label: "Convention d'année" },
-  { id: "sources", label: "Sources" },
-  { id: "chaine", label: "Chaîne et entrepôt" },
-  { id: "decoupage", label: "Découpage 2025" },
-  { id: "ecretage", label: "Écrêtage à 0" },
-  { id: "modele-fiabilite", label: "Modèle et fiabilité" },
-  { id: "incertitude", label: "Intervalle et rang" },
-  { id: "api", label: "API" },
-  { id: "usage-ia", label: "Usage de l'IA" },
-  { id: "limites", label: "Limites" },
-  { id: "sources-licences", label: "Licences" },
-  { id: "code", label: "Code et reproductibilité" },
+  { id: "montre", label: "sommaire.montre" },
+  { id: "annee", label: "sommaire.annee" },
+  { id: "sources", label: "sommaire.sources" },
+  { id: "chaine", label: "sommaire.chaine" },
+  { id: "decoupage", label: "sommaire.decoupage" },
+  { id: "ecretage", label: "sommaire.ecretage" },
+  { id: "modele-fiabilite", label: "sommaire.modele-fiabilite" },
+  { id: "incertitude", label: "sommaire.incertitude" },
+  { id: "api", label: "sommaire.api" },
+  { id: "usage-ia", label: "sommaire.usage-ia" },
+  { id: "limites", label: "sommaire.limites" },
+  { id: "sources-licences", label: "sommaire.sources-licences" },
+  { id: "code", label: "sommaire.code" },
 ] as const;
 
 export type SectionId = (typeof SECTIONS)[number]["id"];
