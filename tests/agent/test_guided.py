@@ -117,3 +117,44 @@ def test_french_number_format():
     assert guided.fmt(1234.56) == "1\u00a0234,6\u00a0%"
     assert guided.fmt(None) == "n.d."
     assert guided.school_year(2023) == "2023/24"
+
+
+def test_counts_without_decimal_and_partial_coverage_is_said(client):
+    _, evs = chat(client, "Quelles provinces ont le plus d'écoles fermées ?")
+    t = _text(evs)
+    assert "Nabri (35 écoles)" in t and "Tolga (3 écoles)" in t and "35,0" not in t
+    assert "fermetures pendant 2023/24, relevé 2024/25" in t  # year A counts the closures of A-1
+    hl = next(a for a in _ui(evs) if a["type"] == "highlight")
+    assert "2024/25" in hl["label"]  # the front adds no second year to the label
+    assert "données disponibles pour 2 provinces sur 6 seulement" in t
+    assert "pas un classement national" in t
+    assert next(e for e in evs if e["event"] == "check")["status"] == "ok"
+    assert guided.fmt(384.0, "écoles") == "384 écoles" and guided.fmt(12.25) == "12,3\u00a0%"
+
+
+def test_two_criteria_none_ignored_in_silence(client):
+    _, evs = chat(client, "Quelles provinces ont le plus fort abandon des filles et des écoles fermées ?")
+    rank = next(e for e in evs if e["event"] == "tool_start")
+    assert rank["args"]["ind"] == "abandon_primaire_filles" and rank["args"]["year"] == 2023
+    t = _text(evs)
+    assert t.startswith("Taux d'abandon au primaire (filles), valeur observée 2023/24")
+    assert "Soubri (20,5\u00a0%)" in t
+    assert ("Autre critère de la question\u00a0: écoles primaires fermées (données disponibles pour 2 "
+            "provinces sur 6 seulement, fermetures pendant 2023/24, relevé 2024/25), non croisé ici.") in t
+    assert "Décider > Filtrer les provinces" in t
+    assert next(e for e in evs if e["event"] == "check")["status"] == "ok"
+
+
+def test_girls_indicator_only_when_named(client):
+    _, evs = chat(client, "Quelles provinces ont le plus fort abandon ?")
+    assert next(e for e in evs if e["event"] == "tool_start")["args"]["ind"] == "abandon_primaire"
+
+
+def test_compare_since_a_year_gives_the_first_and_the_latest_observed(client):
+    _, evs = chat(client, "Compare Nabri et Pelga sur l'abandon depuis 2019/20.")
+    t = _text(evs)
+    assert "Nabri\u00a0: 12,0\u00a0% en 2019/20, 18,3\u00a0% en 2023/24 (dernière année observée)" in t
+    assert "24,6\u00a0% en 2024/25 (prévision)" in t
+    assert "Pelga\u00a0: 2,0\u00a0% en 2019/20" in t
+    assert "|" not in t  # no table
+    assert next(e for e in evs if e["event"] == "check")["status"] == "ok"

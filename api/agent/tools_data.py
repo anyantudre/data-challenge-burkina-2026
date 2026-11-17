@@ -24,6 +24,8 @@ MAIN_INDS = ["abandon_primaire", "taux_achevement_primaire", "redoublement_prima
              "tbs_primaire", "ecoles_fermees_primaire_province", "pdi_enfants", "pop_5_14"]
 LEVEL_FR = {"region": "région", "province": "province", "commune": "commune",
             "region13": "ancienne région"}
+# Units of a count: the value is a whole number (384 écoles, never 384,0); rates keep one decimal.
+COUNT_UNITS = {"écoles", "élèves", "habitants", "personnes", "enfants"}
 SRC_UNITS = "dim_unit"
 SRC_MODEL = "modele_evaluation.json"
 
@@ -67,6 +69,43 @@ def r2(x: float | None) -> float | None:
     """Value as the interface shows it: one decimal, half up (api.main._round1), so that the
     assistant quotes 12,3 % where the map shows 12,3 % (12.25 would read 12,2 otherwise)."""
     return None if x is None else M()._round1(float(x))
+
+
+def is_count(unit: Any) -> bool:
+    return (clean(unit, 20) or "").strip().lower() in COUNT_UNITS
+
+
+def as_count(x: float | None) -> int | None:
+    """A count as the interface writes it: a whole number, half up."""
+    if x is None:
+        return None
+    from decimal import ROUND_HALF_UP, Decimal
+
+    return int(Decimal(str(float(x))).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+def counts_whole(items: list[dict], keys: tuple[str, ...] = ("valeur", "bas", "haut")) -> None:
+    """Values of a count indicator as whole numbers, in place."""
+    for it in items:
+        for k in keys:
+            if isinstance(it.get(k), (int, float)) and not isinstance(it.get(k), bool):
+                it[k] = as_count(it[k])
+
+
+def level_total(level: str, parent: str | None = None, all_units: dict[str, dict] | None = None) -> int:
+    """Number of units of `level` (inside `parent` when given): the base of a coverage."""
+    all_units = all_units or units()
+    if parent:
+        return len(children(unit_or_fail(parent, all_units), level, all_units))
+    return sum(1 for u in all_units.values() if u["level"] == level)
+
+
+def coverage_text(n: int, total: int, level: str) -> str | None:
+    """« données disponibles pour 4 provinces sur 47 » when some units have no value, else None."""
+    if total <= 0 or n >= total:
+        return None
+    name = LEVEL_FR.get(level, level)
+    return f"données disponibles pour {n} {name}{'s' if n > 1 else ''} sur {total}"
 
 
 def src_ind(ind: str) -> str:
@@ -285,8 +324,12 @@ def unit_profile(a: S.UnitProfileArgs) -> dict:
         entry: dict[str, Any] = {"indicateur": ind, "libelle": clean(d["label"]) if d else ind,
                                  "unite": clean(d["unit"], 20) if d else None,
                                  "serie": [point(r) for r in rows[-9:]]}
+        if d and is_count(d["unit"]):
+            counts_whole(entry["serie"])
         delta = _delta(rows)
         if delta:
+            if d and is_count(d["unit"]) and isinstance(delta.get("variation"), float):
+                delta["variation"] = as_count(delta["variation"])
             entry["variation_derniere_annee"] = delta
         if ind.startswith(CLOSED_PREFIX):
             entry["lecture"] = "l'année A compte les écoles fermées pendant l'année A-1"
@@ -346,6 +389,14 @@ def rank_units(a: S.RankUnitsArgs) -> dict:
            "sources": [src_ind(a.ind), SRC_UNITS]}
     out["n_classees"] = len(sel)
     out["n_affichees"] = len(out["unites"])
+    # Units of the level (in the parent) without a value that year: a partial ranking is said so.
+    out["n_total"] = level_total(a.level, a.parent, all_units)
+    cov = coverage_text(len(sel), out["n_total"], a.level)
+    if cov:
+        out["couverture"] = cov + " : classement partiel, pas un classement de toutes les unités"
+    if is_count(d["unit"]):
+        counts_whole(out["unites"])
+        counts_whole([out["stats"]], ("mediane", "q1", "q3", "min", "max"))
     _estimated_groups(out["unites"])
     if a.ind.startswith(CLOSED_PREFIX):
         out["lecture"] = "l'année A compte les écoles fermées pendant l'année A-1"
@@ -377,8 +428,10 @@ def compare_units(a: S.CompareUnitsArgs) -> dict:
             else:  # latest observed and the forecast, when there is one
                 obs = [r for r in rows if r["kind"] == "observed" and r["value"] is not None]
                 pick = obs[-1:] + [r for r in rows if r["kind"] == "forecast"]
-            line["valeurs"].append({"pcode": u["pcode"], "nom": clean(u["name"]),
-                                    "points": [point(r) for r in pick]})
+            pts = [point(r) for r in pick]
+            if is_count(inds[ind]["unit"]):
+                counts_whole(pts)
+            line["valeurs"].append({"pcode": u["pcode"], "nom": clean(u["name"]), "points": pts})
         table.append(line)
     return {"unites": [unit_brief(u) for u in us], "comparaison": table,
             "sources": [SRC_UNITS, *[src_ind(i) for i in a.inds]]}
@@ -481,7 +534,7 @@ def screen_units(a: S.ScreenUnitsArgs) -> dict:
         for c in a.filtre.criteres:
             v = _criterion_value(cells, p, c)
             if v is not None:
-                b[c.indicateur] = r2(v)
+                b[c.indicateur] = as_count(v) if is_count(inds[c.indicateur]["unit"]) else r2(v)
         return b
 
     out = {"filtre": a.filtre.model_dump(), "annee_prevision": y,

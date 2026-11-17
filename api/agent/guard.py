@@ -227,6 +227,70 @@ def plain_names(text: str, unit_names: dict[str, str], ind_labels: dict[str, str
     return t
 
 
+# --------------------------------------------------------------------------- unusable answers
+
+# Pieces of JSON or of markup left in a text: ["…, …"], "…">, {"…, "clé": valeur, \n, ```.
+_RESIDUE = re.compile(
+    r"\[\s*\"|\"\s*\]|\{\s*\"|\"\s*\}|\"/?>|</?\"|\"[a-z_]{2,30}\"\s*:\s*[\"\[{\d-]|\\[nt\"]|```")
+# Keys of the tool outputs and raw ids: never words of a French answer.
+_TECH = re.compile(
+    r"\b[a-z]+(?:_[a-z0-9]+)+\b|(?<![^\W\d_])libelle(?![^\W\d_])|\bpcodes?\b|\bnull\b|\b(?:true|false)\b"
+    r"|(?:R13_)?BF\d{2,8}", re.I)
+_WORD = re.compile(r"[^\W\d_]{2,}")
+_ODD = set(r"[]{}<>|\^~`@$")
+# Bold, italics and titles of Markdown: the panel shows plain text.
+_MD = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*|__(?=\S)(.+?)(?<=\S)__")
+
+
+def plain_text(text: str) -> str:
+    """Markdown emphasis and titles out of a model's text (« **Yagha** » reads « Yagha »)."""
+    t = _MD.sub(lambda m: m.group(1) or m.group(2), text)
+    return re.sub(r"(?m)^[ \t]*#{1,6}[ \t]+", "", t)
+
+
+def _odd(ch: str) -> bool:
+    """A character no French answer needs: brackets, braces, pipes, controls, private use, letters
+    of another script (a model that switches language mid-answer)."""
+    import unicodedata
+
+    if ch in _ODD or unicodedata.category(ch) in ("Cc", "Co", "Cn", "Cs"):
+        return True
+    return ch.isalpha() and ord(ch) > 0x24F
+
+
+def residue(text: str) -> bool:
+    """JSON or markup left in a raw model text, even when polishing would hide part of it."""
+    return bool(_RESIDUE.search(strip_tags(text or "")))
+
+
+def unusable(text: str) -> list[str]:
+    """Why a model's text cannot be shown (empty list when it can): JSON or markup residue, technical
+    keys or raw ids, too short to be a sentence, unusual characters, too few letters. Calibrated
+    on real French answers with figures, percentages, school years, « » quotations and Markdown
+    emphasis, which pass."""
+    t = strip_tags(text or "").strip()
+    reasons: list[str] = []
+    words = _WORD.findall(t)
+    ends = bool(re.search(r"[.!?)\u00bb\u2026]\s*$", t))
+    if not any(len(w) >= 4 for w in words) or len(words) < 2 or (len(words) < 3 and not ends):
+        reasons.append("trop court")
+    elif len(words) < 6 and not ends:
+        reasons.append("pas une phrase")
+    if residue(t):
+        reasons.append("résidu de JSON ou de balise")
+    tech = _TECH.findall(t)
+    if re.search(r"BF\d{2,8}[^\W\d_]|[^\W\d_]BF\d{2,8}", t) or len(tech) >= 2:
+        reasons.append("clés techniques")
+    visible = re.sub(r"\s", "", t)
+    if visible:
+        if sum(map(_odd, visible)) / len(visible) > 0.03:
+            reasons.append("caractères inhabituels")
+        # « Loroum : 34,3 % en 2023/24 ; Yagha : 22,8 % en 2023/24. » has a third of letters.
+        if sum(ch.isalpha() for ch in visible) / len(visible) < 0.25:
+            reasons.append("trop peu de lettres")
+    return reasons
+
+
 # --------------------------------------------------------------------------- typography
 
 def _half_up(raw: str) -> str:

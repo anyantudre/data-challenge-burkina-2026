@@ -194,3 +194,15 @@ def test_the_model_is_never_offered_free_sql_files_or_mooree_writing():
     defs = json.dumps(S.tool_definitions(OFFERED))
     for word in ("sql", "file_path", "url\""):
         assert word not in defs.lower()
+
+
+def test_counts_are_whole_numbers_and_a_partial_ranking_says_its_coverage():
+    out = D.rank_units(S.RankUnitsArgs(ind="ecoles_fermees_primaire_province", n=5))
+    assert [(u["nom"], u["valeur"]) for u in out["unites"]] == [("Nabri", 35), ("Tolga", 3)]
+    assert all(isinstance(u["valeur"], int) for u in out["unites"])
+    assert out["n_classees"] == 2 and out["n_total"] == 6
+    assert out["couverture"].startswith("données disponibles pour 2 provinces sur 6")
+    full = D.rank_units(S.RankUnitsArgs(ind="abandon_primaire", n=2))
+    assert "couverture" not in full and isinstance(full["unites"][0]["valeur"], float)
+    cmp_ = D.compare_units(S.CompareUnitsArgs(pcodes=["BF9101", "BF9102"], inds=["ecoles_fermees_primaire_province"]))
+    assert cmp_["comparaison"][0]["valeurs"][0]["points"][0]["valeur"] == 35
