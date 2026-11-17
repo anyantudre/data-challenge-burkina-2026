@@ -55,13 +55,15 @@
   cursor: progress;
 }
 
+/* Main action in solid ink, like the thumb of the segments; the accent stays for focus and the
+   active states. */
 .primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-ink);
 }
 .primary::after {
-  background: var(--on-accent);
+  background: var(--on-ink);
 }
 .secondary {
   border-color: var(--rule-strong);
@@ -114,8 +116,8 @@
   color: var(--accent-ink);
 }
 .iconBtn.primary {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--ink);
+  color: var(--on-ink);
 }
 
 /* ---------- loading: a ring that turns inside the button ---------- */
