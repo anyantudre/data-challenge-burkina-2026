@@ -76,22 +76,25 @@ Documents de référence :
 | [docs/sources_donnees.md](docs/sources_donnees.md) | chaque source : origine exacte, extraction, qualité, limites |
 | [docs/strategie_etl.md](docs/strategie_etl.md) | décisions d'architecture, étoile, contrôles qualité, table de travail |
 | [docs/api-contract.md](docs/api-contract.md) | contrat de l'API |
-| [docs/sources/](docs/sources/) | une fiche par source intégrée |
+| [docs/sources/](docs/sources/) | une fiche par source intégrée : producteur, publication, licence, extraction, contrôles |
 
 ## Sources intégrées
 
 | Source | Maille | Années |
 |---|---|---|
 | DGESS, fichier principal du challenge (Excel) | 13 anciennes régions, national | 2015/16 à 2024/25 |
-| DGESS, annuaires du primaire (taux de promotion, redoublement, abandon) | 45 provinces × classe × sexe | 2017/18 à 2024/25 |
+| DGESS, annuaires du primaire (taux de promotion, redoublement, abandon) | 45 provinces × classe × sexe | annuaires 2017/18 à 2024/25, soit les abandons de 2016/17 à 2023/24 |
 | INSD, annuaires statistiques régionaux 2024 | province, commune | 2013/14 à 2023/24 |
 | OCHA HDX, limites administratives COD-AB v03 | 17 régions, 47 provinces, 351 communes | 2025 |
 | OCHA HDX, population COD-PS | 45 provinces | 2023, 2024 |
 | WorldPop R2025A, population 5-14 ans | commune | 2020 à 2026 |
 | Google Earth Engine, plongements satellitaires AlphaEarth | commune | 2017 à 2025 |
-| DGESS, rapports mensuels ESU (écoles fermées), via le Data Pack | province, région, national | nov. 2021 à févr. 2026 |
-| CONASUR via OCHA HDX, personnes déplacées internes, via le Data Pack | commune | janv. 2019 à mars 2023 |
+| CONASUR via OCHA HDX, personnes déplacées internes, via le Data Pack | commune (servies par province) | janv. 2019 à mars 2023 |
 | INSD, profils régionaux de pauvreté, via le Data Pack | province | 2019 |
+
+Lus, non utilisés : les rapports mensuels ESU (écoles fermées, nov. 2021 à févr. 2026, via le Data Pack) sont lus et nettoyés en silver, mais aucune table de l'entrepôt ne s'en sert ; les écoles fermées viennent des annuaires de l'INSD, qui citent ces rapports. De même pour les tableaux de l'EDS 2021.
+
+Convention d'année : l'annuaire de la DGESS d'une année scolaire publie les abandons de l'année précédente (un abandon ne se constate qu'à la rentrée suivante). L'atlas range chaque taux sous l'année pendant laquelle les élèves ont quitté l'école : annuaires 2017/18 à 2024/25, données 2016/17 à 2023/24, comme sur la page Méthode.
 
 Les fichiers fournis par les organisateurs (Excel principal, Data Pack) sont réservés au concours : ils ne sont pas dans le dépôt et se placent à la main dans `data/raw/challenge/` (voir plus bas).
 
@@ -103,10 +106,13 @@ copiez-le en `.env` et remplissez seulement ce qui sert.
 
 La partie mooré (`make audio-mt`, `make audio-tts`, `make ui-mos`) n'est pas reproductible pendant la
 revue à l'aveugle : les modèles mooré affinés ne sont pas publiés, pour l'anonymat (`MOORE_MT_REPO`,
-`MOORE_TTS_DIR` et `HF_TOKEN` sont nécessaires). Les textes et les audios sont fournis précalculés.
+`MOORE_TTS_DIR` et `HF_TOKEN` sont nécessaires). Les résultats sont fournis précalculés : les chaînes d'interface en mooré sont dans le dépôt (`web/src/messages/mos/`) ; les textes et les audios des fiches ne sont pas dans git (`data/` est exclu) et voyagent dans le paquet de service de l'API (`data/serving/audio/`, `make serve-bundle`). Code de la voix : `pipeline/fiches/audio_moore.py`.
+
+Sur une copie neuve, `make all` lit AlphaEarth dans le cache `data/bronze/alphaearth/`, qui n'est pas dans git : lancez d'abord `make alphaearth` (compte Earth Engine, voir plus bas), sinon l'étape `features` s'arrête en nommant les années manquantes.
 
 ```bash
 make setup        # environnement Python + dépendances du front
+make alphaearth   # copie neuve seulement : remplit le cache AlphaEarth (compte Earth Engine)
 make all          # toute la chaîne : sources, silver, entrepôt, modèle, prévision servie
 make test         # tests Python
 make api          # API sur http://localhost:8000 (documentation : /docs)
@@ -125,17 +131,17 @@ make web          # carte sur http://localhost:3017
 | 6 | `forecast` puis `transform-forecast` | la nouvelle prévision entre dans l'entrepôt (seuls les modèles qui la lisent sont reconstruits) |
 | 7 | `residus` | quantiles des résidus du backtest, vérifiés contre l'intervalle de la prévision (data/gold/residus_backtest.json) |
 
-`make demo` fait les étapes 3 à 7 à partir des données nettoyées déjà présentes dans `data/silver` (sans téléchargement ni lecture des PDF). Autres cibles :
+`make demo` fait les étapes 3 à 7 à partir des données nettoyées de `data/silver` (sans téléchargement ni lecture des PDF) : il suppose que `data/silver` existe déjà, après un `make ingest` et un `make features`. Autres cibles :
 
 ```bash
 make build        # étapes 1 à 4 seulement
 make livraison    # tables de travail du modèle dans data/gold/livraison_v0.zip
 make fiches       # textes des fiches audio (data/gold/audio/*.json)
-make corpus       # corpus de documentation de l'assistant
+make corpus       # corpus de documentation de l'assistant (à lancer avant make serve-bundle)
 make audio-mt     # traduction mooré des fiches (GPU local, MOORE_PY)
 make audio-tts    # voix de synthèse mooré (GPU local, TTS_PY)
 make ui-mos       # chaînes d'interface en mooré (traduction automatique)
-make serve-bundle # paquet de service de l'API hébergée (jamais dans git)
+make serve-bundle # paquet de service de l'API hébergée (jamais dans git ; s'arrête sans le corpus)
 make test-web     # tests vitest du front
 ```
 
@@ -161,15 +167,15 @@ pipeline/
   ingest/        un module par source (bronze -> silver)
   model/         modèle d'abandon : contrat, candidats, backtest, prévision, résidus
   assistant/     corpus de documentation de l'assistant
-  fiches/        textes des fiches audio
-  moore/         traduction et voix mooré (GPU local), chaînes d'interface
+  fiches/        textes des fiches audio, traduction et voix mooré des fiches (audio_moore.py, GPU local)
+  moore/         traduction automatique mooré (modèle, service local), chaînes d'interface
   export_livraison.py   tables de travail pour le modèle
 dbt/
   models/        staging -> intermediate -> marts (étoile)
   tests/         contrôles qualité (complétude, sommes, absence de fuite)
 api/             FastAPI en lecture seule sur l'entrepôt
   agent/         assistant : boucle d'outils, garde-fous, mode guidé, routes /agent
-scripts/         paquet de service (export_serving.py) et contrôles d'anonymat
+scripts/         paquet de service et son contrôle d'anonymat (export_serving.py), contrôle du contrat de l'assistant
 Dockerfile.api   image de l'API hébergée (registre privé seulement)
 render.yaml      hébergement : site statique et API, noms neutres
 web/             Next.js + Leaflet (voir web/README.md)
@@ -183,11 +189,20 @@ docs/            documentation
 - **Tests dbt** : unicité et non-nullité des clés, relations, 45 provinces chaque année, promotion + redoublement + abandon = 100, conservation de la population lors du passage au découpage 2025, plages de valeurs plausibles, absence de fuite d'information dans la table de travail.
 - **Tests Python** : lecteurs de fichiers, harmonisation des noms, totaux régionaux égaux au total national.
 - **Journal de nettoyage** : `data/silver/journal_nettoyage.csv` (source, localisation, valeur lue, valeur retenue, règle).
-- **Notes cachées** : les fichiers fournis contiennent des notes destinées aux assistants d'IA. Elles sont reconnues par empreinte SHA-256 (le texte n'est écrit nulle part dans le code), retirées à l'ingestion et consignées dans le journal. La CI échoue si une empreinte ou un nom de la liste `DEPOT_MOTS_INTERDITS` (secret du dépôt) apparaît dans les fichiers livrés par `git archive`.
+- **Notes cachées** : les fichiers fournis contiennent des notes destinées aux assistants d'IA. Elles sont reconnues par empreinte SHA-256 (le texte n'est écrit nulle part dans le code), retirées à l'ingestion et consignées dans le journal.
+- **Anonymat** : `tests/test_anonymat.py` vérifie qu'aucune empreinte ni aucun nom de la liste `DEPOT_MOTS_INTERDITS` (secret du dépôt) n'apparaît dans les fichiers livrés par `git archive` ; `python scripts/export_serving.py --scan DOSSIER` fait le même contrôle sur le paquet de service et sur l'export statique du front (`web/out`). Les dépôts de la plateforme (`pipeline/export_depots.py`) refusent aussi tout fichier qui contient l'un de ces noms.
 
 ## Intégration continue
 
 `.github/workflows/ci.yml` lance, sur chaque push et chaque pull request, les tests Python, `dbt parse`, le contrôle d'anonymat par empreinte, le lint, les tests vitest et le build du front. Les tâches tournent sur un exécuteur auto-hébergé (étiquette `dcb`).
+
+## Livrer le code
+
+```bash
+git archive --format=zip -o code.zip HEAD^{tree}
+```
+
+Archiver l'arbre (`HEAD^{tree}`) plutôt que le commit laisse l'identifiant du commit hors de l'archive. Seuls les fichiers suivis par git y entrent : ni `data/`, ni `.env`.
 
 ## Licence
 
