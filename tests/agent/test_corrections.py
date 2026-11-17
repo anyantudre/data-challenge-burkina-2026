@@ -73,6 +73,26 @@ def test_rank_keeps_ties_and_forecast_says_unstable_and_both_errors():
     assert q["mae_test"] == 3.2 and q["mae_backtest"] == 9.5
 
 
+def test_ranks_are_read_on_the_displayed_value():
+    from api.main import _ranks
+
+    # 27.25 and 27.30 both show « 27,3 % »: same rank; 9.04 and 9.0 both show « 9,0 % ».
+    assert _ranks([30.0, 27.25, 27.3, 9.04, 9.0]) == [1, 2, 2, 4, 4]
+    assert _ranks([9.0, 9.04, 30.0], descending=False) == [1, 1, 3]
+
+
+def test_rank_units_and_forecast_share_the_rank_of_a_displayed_tie(monkeypatch):
+    base = D.ind_rows("abandon_primaire", "province")
+    shown = {"BF9101": 21.74, "BF9302": 21.71}  # both show « 21,7 % »
+    rows = [dict(r, value=shown.get(r["pcode"], r["value"])) if r["year"] in (2023, 2024) else r for r in base]
+    monkeypatch.setattr(D, "ind_rows", lambda ind, level: rows)
+    out = D.rank_units(S.RankUnitsArgs(ind="abandon_primaire", level="province", year=2023, n=3))
+    top = {u["pcode"]: u["rang"] for u in out["unites"]}
+    assert top["BF9101"] == top["BF9302"] == 1
+    fc = {i["pcode"]: i["rang"] for i in D.forecast(S.ForecastArgs(level="province"))["previsions"]}
+    assert fc["BF9101"] == fc["BF9302"] == 1
+
+
 def test_keep_ties_helper():
     items = [{"rang": 1}, {"rang": 2}, {"rang": 3}, {"rang": 3}, {"rang": 5}]
     assert len(D._keep_ties(items, 3)) == 4 and len(D._keep_ties(items, 2)) == 2

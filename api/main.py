@@ -251,6 +251,17 @@ def _round1(value: float) -> float:
     return float(Decimal(repr(float(value))).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
 
 
+def _ranks(values: list[float], descending: bool = True) -> list[int]:
+    """Competition ranks (1, 2, 2, 4) of `values`, read on the displayed value (`_round1`): two
+    units the reader sees at 27,3 % share their rank even when the stored rates differ."""
+    shown = [_round1(v) for v in values]
+    order = sorted(shown, reverse=descending)
+    first: dict[float, int] = {}
+    for i, v in enumerate(order):
+        first.setdefault(v, i + 1)
+    return [first[v] for v in shown]
+
+
 def _audio_url(name: str) -> str | None:
     """URL of a generated audio file, versioned by its size and modification time (`?v=`): the
     voice step rewrites `<pcode>.mp3` in place and /audio sends no Cache-Control, so a browser could
@@ -273,7 +284,8 @@ def _risk(indicator_id: str, value: float | None, kind: str) -> str | None:
 
 def _forecast_card(level: str, pcode: str) -> dict | None:
     """Forecast summary of a unit for the main dropout indicator: risk class and rank among the
-    units of its level (highest rate first, ties share the rank), for the latest forecast year."""
+    units of its level (highest displayed rate first, ties share the rank, `_ranks`), for the latest
+    forecast year."""
     rows = _query(
         """
         with f as (
@@ -282,11 +294,13 @@ def _forecast_card(level: str, pcode: str) -> dict | None:
               and year = (select max(year) from fct_indicator
                           where kind = 'forecast' and indicator_id = ? and level = ?)
         )
-        select pcode, year, value, rank() over (order by value desc) as rank, count(*) over () as n
+        select pcode, year, value, count(*) over () as n
         from f
         """,
         [DROPOUT_PREFIX, level, DROPOUT_PREFIX, level],
     )
+    for r, rank in zip(rows, _ranks([r["value"] for r in rows])):
+        r["rank"] = rank
     row = next((r for r in rows if r["pcode"] == pcode), None)
     if row is None:
         return None
