@@ -323,7 +323,9 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
           // Said once: the error if any, else the answer, and « Réponse terminée » only after a text.
           const text = acc.text.trim();
           const full = !!text && !isThinAnswer(text);
-          const first = acc.error && acc.error !== "no_key" ? t(ERROR_KEYS[acc.error] ?? "erreur.provider") : "";
+          // A full backup answer is not announced as a failure (same rule as the message view).
+          const backup = full && (acc.error === "provider" || acc.error === "timeout" || acc.error === "quota");
+          const first = acc.error && acc.error !== "no_key" && !backup ? t(ERROR_KEYS[acc.error] ?? "erreur.provider") : "";
           setAnnounce(
             [
               first,

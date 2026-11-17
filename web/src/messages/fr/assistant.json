@@ -95,6 +95,7 @@
   "erreur.quota_delai_other": "Limite d'utilisation atteinte. Réessayez dans {count}\u00a0secondes.",
   "erreur.timeout": "La réponse a pris trop de temps. Réessayez, ou posez une question plus courte.",
   "erreur.provider": "Le service de langage ne répond pas. Réessayez dans un moment.",
+  "erreur.repli": "Réponse du mode guidé : le service de langage n'a pas répondu.",
   "erreur.invalid": "Cette question n'a pas pu être traitée telle quelle. Reformulez-la.",
   "erreur.network": "Mode guidé\u00a0: le service de l'assistant est injoignable. La carte et les fiches restent utilisables.",
   "erreur.unavailable": "Mode guidé\u00a0: l'assistant n'est pas encore installé sur ce serveur. La carte et les fiches restent utilisables.",

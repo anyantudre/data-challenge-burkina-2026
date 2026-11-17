@@ -162,6 +162,11 @@ export function AnswerView({
             : t(ERROR_KEYS[err.code] ?? "erreur.provider");
   }
   const guided = turn.meta?.mode === "guide";
+  // A backup answer is already on screen: one calm line, never « ne répond pas » under a full answer,
+  // and nothing more when the answer itself starts with its notice (« réponse en mode guidé »).
+  const backup = !!err && !!turn.text && ["provider", "timeout", "quota"].includes(err.code);
+  const noticed = backup && /mode guidé/.test(turn.text.slice(0, 160));
+  const backupText = noticed ? null : backup ? t("erreur.repli") : errorText;
 
   return (
     <article className={s.msgAssistant} aria-label={t("message.assistant")} aria-busy={streaming}>
@@ -240,7 +245,8 @@ export function AnswerView({
 
       {unverified.length > 0 && <p className={s.checkNote}>{t("check.non_verifie")}</p>}
 
-      {failed > 0 && (
+      {/* Steps of an abandoned model attempt say nothing useful under a backup answer. */}
+      {failed > 0 && !backup && (
         // Says which data could not be read, and offers to ask again (kept in every case).
         <p className={s.note}>
           {t("trace.incomplet", { count: failed, etapes: [...new Set(failedSteps.map((x) => x.label))].join(", ") })}{" "}
@@ -274,7 +280,8 @@ export function AnswerView({
       {/* A backup answer was served: the service problem is a discreet line, not an alert box. */}
       {err && turn.text && (
         <p className={s.note}>
-          {errorText}{" "}
+          {backupText}
+          {backupText ? " " : null}
           {err.code !== "no_key" && err.code !== "invalid" && !streaming && (
             <button type="button" className={s.linkBtn} onClick={onRetry}>
               {t("reessayer")}
