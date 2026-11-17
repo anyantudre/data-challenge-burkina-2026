@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Source_Sans_3, Source_Serif_4 } from "next/font/google";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
+import { LangProvider } from "@/lib/i18n";
 
 const serif = Source_Serif_4({ subsets: ["latin"], variable: "--font-serif", display: "swap" });
 const sans = Source_Sans_3({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
@@ -19,7 +20,11 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fr" className={`${serif.variable} ${sans.variable}`}>
-      <body>{children}</body>
+      <body>
+        {/* Language of the interface (URL `lang`, then stored choice); pages add AppShell themselves,
+            so the printable fiche stays without any shell. */}
+        <LangProvider>{children}</LangProvider>
+      </body>
     </html>
   );
 }

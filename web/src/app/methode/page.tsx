@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import AppShell from "@/components/shell/AppShell";
+import AgentEval from "./AgentEval";
+import ModelSection from "./ModelSection";
 import m from "./methode.module.css";
 
 // "Méthode et sources" (direction B), static reading page. Every statement follows the
@@ -18,8 +21,10 @@ const TOC: [string, string][] = [
   ["sources", "D'où viennent les données"],
   ["decoupage", "Découpage 2025 et provinces estimées"],
   ["ecretage", "Écrêtage à 0 et taux recalculé"],
-  ["modele", "Le modèle de prévision"],
+  ["modele-fiabilite", "Modèle et fiabilité"],
+  ["sources-licences", "Sources et licences"],
   ["limites", "Limites"],
+  ["usage-ia", "Usage de l'IA dans le produit"],
   ["code", "Code et reproductibilité"],
 ];
 
@@ -92,28 +97,11 @@ const SOURCES: SourceItem[] = [
 
 export default function MethodePage() {
   return (
-    <div className={m.page}>
-      <a className={m.skip} href="#doc">
-        Aller au contenu
-      </a>
-      <header className={m.top}>
-        <div className={m.brand}>
-          <p className={m.brandTitle}>Atlas du risque de décrochage scolaire</p>
-          <p className={m.brandSub}>Burkina Faso, découpage administratif 2025</p>
-        </div>
-        <Link className={m.back} href="/">
-          <svg viewBox="0 0 24 24" aria-hidden="true" className={m.ico}>
-            <path d="M5 12h14M5 12l6 6M5 12l6-6" />
-          </svg>
-          Retour à l&apos;atlas
-        </Link>
-      </header>
-
-      <main className={m.doc} id="doc">
+    <AppShell syncMapUrl={false}>
+      <article className={m.doc}>
         <h1>Méthode et sources</h1>
         <p className={m.lead}>
-          Définitions, conventions et origine de chaque donnée affichée dans l&apos;atlas et dans les fiches
-          province.
+          Définitions, conventions et origine de chaque donnée affichée dans l&apos;atlas et dans les fiches province.
         </p>
 
         <nav className={m.toc} aria-label="Sommaire">
@@ -132,28 +120,27 @@ export default function MethodePage() {
           <dl className={m.defs}>
             <dt>Indicateur principal</dt>
             <dd>
-              Taux d&apos;abandon au primaire, du CP1 au CM1&nbsp;: part des élèves inscrits dans une classe qui ne
-              sont ni promus ni redoublants l&apos;année suivante. Pour chaque province, c&apos;est la moyenne des taux
+              Taux d&apos;abandon au primaire, du CP1 au CM1&nbsp;: part des élèves inscrits dans une classe qui ne sont
+              ni promus ni redoublants l&apos;année suivante. Pour chaque province, c&apos;est la moyenne des taux
               publiés par la DGESS pour les cinq classes, pondérée par les effectifs de chaque classe en début
               d&apos;année. Le CM2 n&apos;a pas de taux d&apos;abandon publié.
             </dd>
             <dt>Autres indicateurs</dt>
             <dd>
-              Une quarantaine au total&nbsp;: abandon des filles et des garçons, redoublement, admission,
-              scolarisation, achèvement, élèves par enseignant, écoles fermées, population de 5 à 14 ans,
-              personnes déplacées internes, pauvreté en 2019. Chacun n&apos;existe qu&apos;aux niveaux où sa source le
-              publie.
+              Une quarantaine au total&nbsp;: abandon des filles et des garçons, redoublement, admission, scolarisation,
+              achèvement, élèves par enseignant, écoles fermées, population de 5 à 14 ans, personnes déplacées internes,
+              pauvreté en 2019. Chacun n&apos;existe qu&apos;aux niveaux où sa source le publie.
             </dd>
             <dt>Niveaux</dt>
             <dd>
-              Régions 2025 (17), régions avant 2025 (13), provinces (47) et communes (351). Les taux
-              d&apos;abandon et de redoublement des régions sont recalculés à partir des provinces, pondérés par les
-              effectifs, et jamais répartis à partir d&apos;un taux régional.
+              Régions 2025 (17), régions avant 2025 (13), provinces (47) et communes (351). Les taux d&apos;abandon et
+              de redoublement des régions sont recalculés à partir des provinces, pondérés par les effectifs, et jamais
+              répartis à partir d&apos;un taux régional.
             </dd>
             <dt>Classes de couleur</dt>
             <dd>
-              Cinq classes par quantiles, calculées une seule fois sur toutes les années de l&apos;indicateur au
-              niveau affiché. Une même couleur garde le même sens d&apos;une année à l&apos;autre.
+              Cinq classes par quantiles, calculées une seule fois sur toutes les années de l&apos;indicateur au niveau
+              affiché. Une même couleur garde le même sens d&apos;une année à l&apos;autre.
             </dd>
             <dt>Pas de donnée</dt>
             <dd>Hachures grises. Une valeur absente n&apos;est jamais remplacée par zéro.</dd>
@@ -164,9 +151,9 @@ export default function MethodePage() {
           <h2 id="h-annee">Convention d&apos;année</h2>
           <p>
             Un abandon ne se constate qu&apos;à la rentrée suivante&nbsp;: les taux imprimés dans l&apos;annuaire
-            d&apos;une année décrivent le passage de l&apos;année précédente à celle-ci. Le recalcul des taux à
-            partir des effectifs confirme ce sens. L&apos;atlas affiche toujours l&apos;année scolaire pendant
-            laquelle les élèves ont quitté l&apos;école.
+            d&apos;une année décrivent le passage de l&apos;année précédente à celle-ci. Le recalcul des taux à partir
+            des effectifs confirme ce sens. L&apos;atlas affiche toujours l&apos;année scolaire pendant laquelle les
+            élèves ont quitté l&apos;école.
           </p>
           <div className={m.tblwrap}>
             <table className={m.tbl}>
@@ -204,18 +191,17 @@ export default function MethodePage() {
             </table>
           </div>
           <p>
-            Les données de contexte suivent la même clé. Les déplacés internes sont la dernière situation
-            connue au 31 octobre. Les écoles fermées sont la valeur annuelle des annuaires de l&apos;INSD, rangée
-            sous l&apos;année scolaire qui commence la même année&nbsp;; l&apos;INSD ne précise pas la date de la
-            mesure.
+            Les données de contexte suivent la même clé. Les déplacés internes sont la dernière situation connue au 31
+            octobre. Les écoles fermées sont la valeur annuelle des annuaires de l&apos;INSD, rangée sous l&apos;année
+            scolaire qui commence la même année&nbsp;; l&apos;INSD ne précise pas la date de la mesure.
           </p>
         </section>
 
         <section id="sources" aria-labelledby="h-sources">
           <h2 id="h-sources">D&apos;où viennent les données</h2>
           <p>
-            Les données remises par les organisateurs du concours passent en premier. Une source extérieure
-            n&apos;est ajoutée que si elle est publique, sous licence ouverte et utile à une question précise.
+            Les données remises par les organisateurs du concours passent en premier. Une source extérieure n&apos;est
+            ajoutée que si elle est publique, sous licence ouverte et utile à une question précise.
           </p>
           <ul className={m.sources}>
             {SOURCES.map((s) => (
@@ -246,21 +232,21 @@ export default function MethodePage() {
           <dl className={m.defs}>
             <dt>Découpage 2025</dt>
             <dd>
-              17 régions et 47 provinces depuis la réforme d&apos;août 2025. Les annuaires antérieurs sont publiés
-              en 45 provinces et 13 régions. La province est la clé stable entre les deux découpages&nbsp;: chaque
-              région de 2025 est une réunion de provinces entières.
+              17 régions et 47 provinces depuis la réforme d&apos;août 2025. Les annuaires antérieurs sont publiés en 45
+              provinces et 13 régions. La province est la clé stable entre les deux découpages&nbsp;: chaque région de
+              2025 est une réunion de provinces entières.
             </dd>
             <dt>Provinces estimées</dt>
             <dd>
-              Deux anciennes provinces, le Soum et la Tapoa, ont été scindées en deux provinces chacune. Ces
-              quatre provinces n&apos;ont pas de série propre&nbsp;: elles reprennent le taux de l&apos;ancienne province
-              dont elles sont issues, et leurs effectifs sont répartis selon la part de la population de 5 à 14
-              ans (WorldPop 2024). Sur la carte, leur contour est en pointillé.
+              Deux anciennes provinces, le Soum et la Tapoa, ont été scindées en deux provinces chacune. Ces quatre
+              provinces n&apos;ont pas de série propre&nbsp;: elles reprennent le taux de l&apos;ancienne province dont
+              elles sont issues, et leurs effectifs sont répartis selon la part de la population de 5 à 14 ans (WorldPop
+              2024). Sur la carte, leur contour est en pointillé.
             </dd>
             <dt>Conséquence</dt>
             <dd>
-              Deux provinces issues de la même ancienne province affichent le même taux&nbsp;: l&apos;écart entre
-              elles n&apos;est pas mesuré.
+              Deux provinces issues de la même ancienne province affichent le même taux&nbsp;: l&apos;écart entre elles
+              n&apos;est pas mesuré.
             </dd>
           </dl>
         </section>
@@ -271,77 +257,130 @@ export default function MethodePage() {
             <dt>Taux ramené à 0</dt>
             <dd>
               Le taux d&apos;abandon est calculé par différence&nbsp;: 100 moins la promotion moins le redoublement.
-              Quand une classe reçoit plus d&apos;élèves qu&apos;elle n&apos;en perd (arrivées, retours, élèves déplacés),
-              le résultat est négatif et l&apos;annuaire publie 0. C&apos;est le cas d&apos;environ une classe sur cinq.
+              Quand une classe reçoit plus d&apos;élèves qu&apos;elle n&apos;en perd (arrivées, retours, élèves
+              déplacés), le résultat est négatif et l&apos;annuaire publie 0. C&apos;est le cas d&apos;environ une
+              classe sur cinq.
             </dd>
             <dt>Lecture d&apos;un 0</dt>
             <dd>
-              Un taux de 0&nbsp;% indique que les entrées ont compensé les sorties&nbsp;; des élèves ont pu
-              quitter l&apos;école la même année. La courbe et l&apos;infobulle affichent alors une note.
+              Un taux de 0&nbsp;% indique que les entrées ont compensé les sorties&nbsp;; des élèves ont pu quitter
+              l&apos;école la même année. La courbe et l&apos;infobulle affichent alors une note.
             </dd>
             <dt>Taux recalculé</dt>
             <dd>
-              Le taux est aussi reconstitué à partir des effectifs et des redoublants de deux annuaires
-              successifs (méthode de l&apos;UNESCO dite de la cohorte reconstituée), sans le ramener à 0. Il
-              n&apos;est retenu que si l&apos;effectif de la province n&apos;a ni doublé ni diminué de moitié d&apos;une année
-              sur l&apos;autre. Il sert de contrôle et de variable pour le modèle&nbsp;; il n&apos;est pas cartographié.
+              Le taux est aussi reconstitué à partir des effectifs et des redoublants de deux annuaires successifs
+              (méthode de l&apos;UNESCO dite de la cohorte reconstituée), sans le ramener à 0. Il n&apos;est retenu que
+              si l&apos;effectif de la province n&apos;a ni doublé ni diminué de moitié d&apos;une année sur
+              l&apos;autre. Il sert de contrôle et de variable pour le modèle&nbsp;; il n&apos;est pas cartographié.
             </dd>
             <dt>Années atypiques</dt>
             <dd>
-              Quand de nombreuses écoles ferment ou rouvrent, les effectifs d&apos;une province varient fortement et
-              un taux calculé sur les totaux ne décrit plus le parcours des élèves. Le taux de ces années est
-              alors très élevé ou nul. Une note accompagne tout taux d&apos;abandon publié à 0 et tout taux de
-              50&nbsp;% ou plus.
+              Quand de nombreuses écoles ferment ou rouvrent, les effectifs d&apos;une province varient fortement et un
+              taux calculé sur les totaux ne décrit plus le parcours des élèves. Le taux de ces années est alors très
+              élevé ou nul. Une note accompagne tout taux d&apos;abandon publié à 0 et tout taux de 50&nbsp;% ou plus.
             </dd>
           </dl>
         </section>
 
-        <section id="modele" aria-labelledby="h-modele">
-          <h2 id="h-modele">Le modèle de prévision</h2>
+        <section id="modele-fiabilite" aria-labelledby="h-modele">
+          <h2 id="h-modele">Modèle et fiabilité</h2>
           <p>
             Le modèle prévoit le taux d&apos;abandon de l&apos;année scolaire 2024/25 pour chacune des 45 anciennes
             provinces, pour les filles, les garçons et l&apos;ensemble. Il n&apos;utilise que des données connues au
-            début de l&apos;année. Les 47 provinces de 2025 et les régions sont ensuite obtenues comme pour les
-            valeurs observées.
+            début de l&apos;année. Les 47 provinces de 2025 et les régions sont ensuite obtenues comme pour les valeurs
+            observées.
           </p>
+          <ModelSection />
           <dl className={m.defs}>
-            <dt>Choix du modèle</dt>
-            <dd>
-              Six candidats ont été comparés, des plus simples (dernière valeur connue, moyenne ou médiane de la
-              province) à des régressions sur l&apos;historique et les variables de contexte. Le choix se fait sur les années
-              d&apos;apprentissage seulement&nbsp;: chaque candidat prévoit 2020/21, 2021/22 et 2022/23 à partir des
-              années précédentes, et l&apos;erreur moyenne la plus faible l&apos;emporte. La médiane des taux passés
-              de la province a gagné. Elle résiste mieux que les autres aux années de fermetures d&apos;écoles.
-            </dd>
-            <dt>Fiabilité</dt>
-            <dd>
-              Sur l&apos;année 2023/24, gardée de côté pour le test, l&apos;erreur moyenne est de 4,1 points de
-              pourcentage. Le classement prévu suit le classement réel (corrélation de rang de 0,57) et retrouve 7
-              des 10 provinces les plus touchées.
-            </dd>
-            <dt>Intervalle</dt>
-            <dd>
-              Intervalle à 80&nbsp;%, tiré des erreurs du modèle sur les années 2021/22 à 2023/24. Il est large,
-              environ 25 points pour une province médiane, parce que ces années comptent des chocs. Sur l&apos;année
-              de test, 91&nbsp;% des valeurs réelles tombent dans l&apos;intervalle calculé de la même façon.
-              L&apos;intervalle figure dans le panneau et la fiche, pas sur la carte.
-            </dd>
             <dt>Rang et classe de risque</dt>
             <dd>
-              Le rang prévu classe les unités d&apos;un même niveau du taux prévu le plus élevé au plus faible.
-              La classe de risque suit le taux prévu : faible sous 5&nbsp;%, modéré de 5 à 10&nbsp;%, élevé de 10 à
+              Le rang prévu classe les unités d&apos;un même niveau du taux prévu le plus élevé au plus faible. La
+              classe de risque suit le taux prévu&nbsp;: faible sous 5&nbsp;%, modéré de 5 à 10&nbsp;%, élevé de 10 à
               20&nbsp;%, très élevé à 20&nbsp;% et plus.
             </dd>
           </dl>
         </section>
 
+        <section id="sources-licences" aria-labelledby="h-licences">
+          <h2 id="h-licences">Sources et licences</h2>
+          <p>
+            Les sources extérieures sont publiques et sous licence ouverte. Les licences ci-dessous sont celles
+            qu&apos;affichent les pages de téléchargement de chaque producteur.
+          </p>
+          <div className={m.tblwrap} tabIndex={0} role="region" aria-label="Licences des sources extérieures">
+            <table className={m.tbl}>
+              <thead>
+                <tr>
+                  <th scope="col">Donnée</th>
+                  <th scope="col">Producteur</th>
+                  <th scope="col">Licence</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Contours administratifs COD-AB v03</td>
+                  <td>OCHA, via le Humanitarian Data Exchange (HDX)</td>
+                  <td>
+                    <a href="https://creativecommons.org/licenses/by/3.0/igo/" rel="noopener noreferrer">
+                      CC BY-IGO
+                    </a>
+                  </td>
+                </tr>
+                <tr>
+                  <td>Population de 5 à 14 ans, R2025A (100 m)</td>
+                  <td>WorldPop, Université de Southampton</td>
+                  <td>
+                    <a href="https://hub.worldpop.org/data/licence.txt" rel="noopener noreferrer">
+                      CC BY 4.0
+                    </a>
+                  </td>
+                </tr>
+                <tr>
+                  <td>Plongements satellitaires AlphaEarth</td>
+                  <td>Google, via Google Earth Engine</td>
+                  <td>
+                    <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">
+                      CC BY 4.0
+                    </a>
+                  </td>
+                </tr>
+                <tr>
+                  <td>Annuaires, fichiers statistiques et Data Pack</td>
+                  <td>DGESS, INSD et organisateurs du concours</td>
+                  <td>Usage réservé au concours, fichiers non redistribués</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Attribution affichée sous la carte&nbsp;: «&nbsp;Contours&nbsp;: COD-AB (OCHA)&nbsp;; population&nbsp;:
+            WorldPop&nbsp;». Référence WorldPop&nbsp;: R2025A version v1, doi:10.5258/SOTON/WP00841.
+          </p>
+        </section>
+
         <section id="limites" aria-labelledby="h-limites">
           <h2 id="h-limites">Limites</h2>
           <dl className={m.defs}>
+            <dt>Provinces estimées</dt>
+            <dd>
+              Les quatre provinces issues de la scission du Soum et de la Tapoa en 2025 n&apos;ont pas de série propre.
+              Elles reprennent le taux de l&apos;ancienne province&nbsp;: l&apos;écart entre elles n&apos;est pas
+              mesuré, et leur rang est partagé.
+            </dd>
+            <dt>Années perturbées</dt>
+            <dd>
+              Les années 2020/21 à 2022/23 comptent de nombreuses fermetures et réouvertures d&apos;écoles. Des taux
+              très élevés ou nuls y reflètent ces mouvements plus que des abandons. Ce sont aussi les années sur
+              lesquelles le modèle a été choisi, ce qui favorise les méthodes les plus stables.
+            </dd>
+            <dt>Écoles fermées en t-1</dt>
+            <dd>
+              Le modèle lit les écoles fermées de l&apos;année précédente, seule valeur connue au début de l&apos;année
+              prévue. Une vague de fermetures en cours d&apos;année n&apos;entre donc pas dans la prévision.
+            </dd>
             <dt>Déclarations</dt>
             <dd>
-              Les annuaires reposent sur les déclarations des écoles. Une école fermée ne déclare pas ses
-              effectifs.
+              Les annuaires reposent sur les déclarations des écoles. Une école fermée ne déclare pas ses effectifs.
             </dd>
             <dt>Non publié</dt>
             <dd>
@@ -350,14 +389,46 @@ export default function MethodePage() {
             </dd>
             <dt>Contexte daté</dt>
             <dd>
-              Personnes déplacées internes&nbsp;: dernière situation par commune en mars 2023. Pauvreté&nbsp;: mesure
-              de 2019. Ces valeurs sont reprises telles quelles pour les années suivantes.
+              Personnes déplacées internes&nbsp;: dernière situation par commune en mars 2023. Pauvreté&nbsp;: une seule
+              mesure, de 2019, publiée pour 34 provinces sur 45. Ces valeurs ne sont pas actualisées pour les années
+              suivantes.
             </dd>
             <dt>Échelle</dt>
             <dd>
-              Une valeur ou une prévision décrit une province entière, pas la situation d&apos;une école ou
-              d&apos;un élève.
+              Une valeur ou une prévision décrit une province entière, pas la situation d&apos;une école ou d&apos;un
+              élève.
             </dd>
+          </dl>
+        </section>
+
+        <section id="usage-ia" aria-labelledby="h-ia">
+          <h2 id="h-ia">Usage de l&apos;IA dans le produit</h2>
+          <dl className={m.defs}>
+            <dt>Assistant</dt>
+            <dd>
+              Un modèle de langage relié à des outils. Il ne calcule rien lui-même&nbsp;: chaque chiffre de sa réponse
+              vient d&apos;un outil qui interroge les mêmes données que la carte, et la réponse est contrôlée avant
+              affichage. Un chiffre introuvable dans les résultats des outils est souligné comme non vérifié. Sans
+              connexion au modèle, un mode guidé sans IA propose les mêmes actions sur la carte. L&apos;assistant refuse
+              les questions sans rapport avec l&apos;atlas.
+            </dd>
+            <dt>Évaluation de l&apos;assistant</dt>
+            <dd>
+              <AgentEval />
+            </dd>
+            <dt>Traduction en mooré</dt>
+            <dd>
+              Les libellés courts de l&apos;interface et les résumés des fiches sont traduits par un modèle NLLB-200
+              600M affiné, chrF++ d&apos;environ 29. Chaque texte mooré porte la mention «&nbsp;traduction automatique,
+              non relue&nbsp;». La page Méthode, les notes et la fiche imprimable restent en français.
+            </dd>
+            <dt>Voix</dt>
+            <dd>
+              Les résumés audio sont lus par un modèle Kokoro-82M affiné sur une cinquantaine d&apos;heures de mooré, et
+              portent la mention «&nbsp;voix de synthèse&nbsp;». Ils sont générés à l&apos;avance, jamais en direct.
+            </dd>
+            <dt>Licence des modèles mooré</dt>
+            <dd>CC BY-NC 4.0, usage non commercial.</dd>
           </dl>
         </section>
 
@@ -366,17 +437,17 @@ export default function MethodePage() {
           <dl className={m.defs}>
             <dt>Chaîne de traitement</dt>
             <dd>
-              Des scripts versionnés vont des fichiers d&apos;origine jusqu&apos;à la carte. Ils copient chaque
-              fichier avec son adresse, son empreinte et sa licence, notent chaque correction dans un journal
-              (valeur lue, valeur retenue, règle), puis construisent et testent les tables de l&apos;entrepôt&nbsp;:
-              unicité des clés, sommes, conservation de la population, plages de valeurs, absence de fuite
-              d&apos;information vers le modèle.
+              Des scripts versionnés vont des fichiers d&apos;origine jusqu&apos;à la carte. Ils copient chaque fichier
+              avec son adresse, son empreinte et sa licence, notent chaque correction dans un journal (valeur lue,
+              valeur retenue, règle), puis construisent et testent les tables de l&apos;entrepôt&nbsp;: unicité des
+              clés, sommes, conservation de la population, plages de valeurs, absence de fuite d&apos;information vers
+              le modèle.
             </dd>
             <dt>Reproduire</dt>
             <dd>
-              Chaque relance reconstruit toutes les tables. Les sources publiques se téléchargent seules&nbsp;;
-              les fichiers remis par les organisateurs du concours ne sont pas redistribués et se placent à la
-              main. Les variables AlphaEarth demandent un compte Google Earth Engine.
+              Chaque relance reconstruit toutes les tables. Les sources publiques se téléchargent seules&nbsp;; les
+              fichiers remis par les organisateurs du concours ne sont pas redistribués et se placent à la main. Les
+              variables AlphaEarth demandent un compte Google Earth Engine.
             </dd>
             <dt>Accès</dt>
             <dd>Le code est remis avec la soumission au concours.</dd>
@@ -387,7 +458,7 @@ export default function MethodePage() {
           <span>Atlas du risque de décrochage scolaire, page «&nbsp;Méthode et sources&nbsp;»</span>
           <Link href="/">Retour à l&apos;atlas</Link>
         </footer>
-      </main>
-    </div>
+      </article>
+    </AppShell>
   );
 }

@@ -1,0 +1,42 @@
+# API and assistant, read-only, over the serving package built by scripts/export_serving.py.
+#
+#   python scripts/export_serving.py            # writes data/serving/ (never committed)
+#   docker build -f Dockerfile.api -t atlas-api .
+#   docker run --rm -p 8000:8000 -e CORS_ORIGINS=http://localhost:3000 atlas-api
+#
+# The image holds aggregated data of the challenge: push it to a PRIVATE registry only, never to
+# a public one. Keys (GROQ_API_KEY, ...) are passed as environment variables, never baked in.
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+WORKDIR /app
+
+COPY requirements-serve.txt .
+RUN pip install -r requirements-serve.txt
+
+# Code: the API package only (the pipeline is not needed to serve).
+COPY api/ api/
+
+# Data: the serving package (DuckDB with 3 tables, GeoJSON, audio, model summaries, corpus).
+COPY data/serving/ /data/
+
+ENV WAREHOUSE_PATH=/data/serving.duckdb \
+    GEO_DIR=/data/geo \
+    AUDIO_DIR=/data/audio \
+    MODEL_DIR=/data/model \
+    CORPUS_PATH=/data/assistant/corpus.jsonl \
+    MOORE_MT_URL= \
+    PORT=8000
+
+RUN useradd --create-home --uid 10001 app && chown -R app /data
+USER app
+
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD python -c "import os,urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\",\"8000\")}/health', timeout=4)"
+
+# Render and similar hosts set PORT; one worker fits in 512 MB.
+CMD ["sh", "-c", "uvicorn api.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1 --proxy-headers"]
