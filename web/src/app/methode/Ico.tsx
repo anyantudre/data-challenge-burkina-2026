@@ -3,7 +3,7 @@
 // page. Always decorative: the text next to the icon carries the meaning.
 import {
   CheckCircle,
-  ChatCircleText,
+  Sparkle,
   FileText,
   SealCheck,
   Translate,
@@ -14,7 +14,7 @@ import {
 
 const ICONS = {
   check: CheckCircle,
-  assistant: ChatCircleText,
+  assistant: Sparkle,
   licence: FileText,
   eval: SealCheck,
   translate: Translate,
