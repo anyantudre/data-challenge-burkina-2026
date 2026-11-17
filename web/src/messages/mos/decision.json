@@ -104,5 +104,6 @@
   "panier.intervalle_region": "Wakat sẽn pa sõdge reezõ yĩnga",
   "panier.sans_donnee": "Zĩ-kãens ka be ye: {indicateurs}.",
   "filtre.preset_actif": "Kosg sẽn be tʋʋlgo",
-  "filtre.modifier_criteres": "Tek nao-tũudsã"
+  "filtre.modifier_criteres": "Tek nao-tũudsã",
+  "rang.methode": "Tʋʋm-noy sẽn be sʋka\u00a0: {tirages} maanda makr sẽn wilgd tɩ porvẽns-rãmb fãa tara b toorẽ yelle\u00a0; b yalgsa a n kɩt t'a tall bãngr-goamã zĩigã."
 }

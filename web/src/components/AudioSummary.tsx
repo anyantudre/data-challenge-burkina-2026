@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { mediaUrl, type Source } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import Honest from "./Honest";
 import type { UnitAudio } from "@/lib/types";
 import s from "./audioSummary.module.css";
 
@@ -95,12 +96,12 @@ function Player({ audio, src, anchor }: { audio: UnitAudio; src: string; anchor?
         {duration > 0 && <span className={s.dur}>{clock(duration)}</span>}
       </div>
       <ul className={s.tags} aria-label={t("audio.nature")}>
-        <li className={s.tag} {...t.attrs("mention.voix")}>
-          {t("mention.voix")}
+        <li className={s.tag}>
+          <Honest ns="common" k="voix" />
         </li>
         {translated && (
-          <li className={s.tag} {...t.attrs("mention.mt")}>
-            {t("mention.mt")}
+          <li className={s.tag}>
+            <Honest ns="common" k="mt" />
           </li>
         )}
       </ul>

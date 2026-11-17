@@ -198,5 +198,6 @@
   "sources.donnees": "Sources des données",
   "ui.zones_citees": "Zones citées",
   "ui.label_prevision": "{label} en {annee} (prévision)",
-  "ui.label_annee": "{label} en {annee}"
+  "ui.label_annee": "{label} en {annee}",
+  "glose.erreur": "L'assistant peut se tromper\u00a0: vérifiez les chiffres sur la carte."
 }

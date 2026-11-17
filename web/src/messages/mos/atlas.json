@@ -127,5 +127,14 @@
   "indicateur.court.abandon_primaire": "Lekoll basgo, kamb fãa",
   "indicateur.court.abandon_primaire_filles": "Lekoll basgo, kom-pugli",
   "indicateur.court.abandon_primaire_garcons": "Lekoll basgo, kom-ribla",
-  "titre_court": "Karẽn-bi-bãooneg sẽn tõe n wa kong lekollẽ wã gesgo"
+  "titre_court": "Karẽn-bi-bãooneg sẽn tõe n wa kong lekollẽ wã gesgo",
+  "action.csv": "Tʋg sõdbã (CSV)",
+  "unite.prevision": "Bãngr-goam {annee}",
+  "unite.prevision_filles": "Bãngr-goam {annee}, kom-pugli",
+  "unite.prevision_garcons": "Bãngr-goam {annee}, kom-ribla",
+  "unite.instable_detail": "Bãngr-goam sẽn pa zemse\u00a0: yʋʋm {n} sẽn loog tɩ zĩ-kãng sõor b sẽn wilgi (sẽn zems 0 bɩ sẽn ka zemse).",
+  "legende.titre_observe": "Lekoll basgo sõor b sẽn ne",
+  "legende.titre_observe_filles": "Kom-pugli lekoll basgo sõor b sẽn ne",
+  "legende.titre_observe_garcons": "Kom-ribla lekoll basgo sõor b sẽn ne",
+  "unite.observe_titre": "B sẽn ne, {annee}"
 }

@@ -8,6 +8,7 @@
 // than the map shows (the forecast 2024/25 over the observed 2023/24), the view is set to that
 // indicator and year before the highlight, unless the answer already set the view itself. Annuler
 // gives the previous view back with the highlight.
+import Honest from "@/components/Honest";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   EMPTY_TURN,
@@ -84,6 +85,19 @@ function unitName(m: AssistantMessage, pcode: string): string | null {
     if (c.action.type === "highlight" && c.action.pcodes.length === 1 && c.action.pcodes[0] === pcode && c.action.label)
       return c.action.label;
   return null;
+}
+
+/**
+ * Text said once at the end of an answer: whole when short, else cut at the end of a sentence
+ * (never in the middle of a word or a number), the rest staying on screen.
+ */
+function spoken(text: string, max = 600): string {
+  if (text.length <= max) return text;
+  const head = text.slice(0, max);
+  const end = Math.max(head.lastIndexOf(". "), head.lastIndexOf(".\n"), head.lastIndexOf(" ; "));
+  if (end > 80) return head.slice(0, end + 1);
+  const sp = head.lastIndexOf(" ");
+  return `${head.slice(0, sp > 0 ? sp : max)}…`;
 }
 
 export default function AssistantPanel({ view, bus = defaultBus, autoFocus, className }: Props) {
@@ -313,8 +327,7 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
           setAnnounce(
             [
               first,
-              full ? `${t("annonce.reponse")}\u00a0: ${text.length > 200 ? `${text.slice(0, 200)}…` : text}` : first ? "" : t("vide.texte"),
-              full && !first ? t("annonce.fin") : "",
+              full ? `${t("annonce.reponse")}\u00a0: ${spoken(text)}` : first ? "" : t("vide.texte"),
               acc.zones ? t("annonce.carte", { count: acc.zones }) : "",
             ]
               .filter(Boolean)
@@ -465,8 +478,8 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
             {fake && <span className={s.fakeTag}>{t("etat.simulation")}</span>}
           </p>
           {/* Same line as under the question field (read there by screen readers), shown here on a sheet. */}
-          <p className={s.mentionTop} aria-hidden="true" lang={t.get("mention.erreur").lang}>
-            {t("mention.erreur")}
+          <p className={s.mentionTop} aria-hidden="true">
+            <Honest ns="assistant" k="erreur" />
           </p>
         </div>
         {messages.length > 0 && (

@@ -31,5 +31,13 @@
   "audio.position": "Zĩig sẽn be koɛɛg-koɛɛgẽ",
   "audio.texte_mos": "Koɛɛg ne moore",
   "audio.texte_fr": "Koɛɛg ne farend goama",
-  "evitement.assistant": "N kẽng sõangdã nengẽ"
+  "evitement.assistant": "N kẽng sõangdã nengẽ",
+  "glose.mt": "Masĩn n lebg-a, ned pa ges-a ye",
+  "glose.voix": "Masĩn koɛɛga",
+  "action.annuler": "Bas-a",
+  "action.fermer": "Pag-a",
+  "action.reessayer": "Lebg n maane",
+  "action.copier_lien": "Rɩk sorã",
+  "action.telecharger_csv": "Tʋg sõdbã (CSV)",
+  "carte.mise_a_jour": "Kartã maana paalga"
 }

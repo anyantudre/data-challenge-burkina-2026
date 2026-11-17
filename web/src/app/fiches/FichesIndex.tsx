@@ -2,6 +2,7 @@
 // Index of the printable fiches: 47 provinces grouped by region, then the 17 regions, with an
 // accent-insensitive search. In Mooré, a speaker link beside each name opens the unit in the atlas,
 // where its audio summary plays; one sentence above the list carries the mentions.
+import Honest from "@/components/Honest";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/shell/icons";
@@ -157,11 +158,11 @@ export default function FichesIndex() {
               <span {...t.attrs(lang === "mos" ? "fiches.audio_ouvre" : "fiches.audio_atlas")}>
                 {t(lang === "mos" ? "fiches.audio_ouvre" : "fiches.audio_atlas")}
               </span>{" "}
-              <span className="badge-mt" {...tc.attrs("mention.voix")}>
-                {tc("mention.voix")}
+              <span className="badge-mt">
+                <Honest ns="common" k="voix" />
               </span>{" "}
-              <span className="badge-mt" {...tc.attrs("mention.mt")}>
-                {tc("mention.mt")}
+              <span className="badge-mt">
+                <Honest ns="common" k="mt" />
               </span>
             </span>
           </p>

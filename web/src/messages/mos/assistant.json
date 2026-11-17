@@ -145,5 +145,11 @@
   "page.liste.lien": "Sẽn tɩ loe ne seb-kãnga: {url}",
   "annonce.carte_one": "Seb-paallã: Zĩig {count} b sẽn vẽneg n wilgi.",
   "annonce.carte_other": "Seb-paalle: Zĩis {count} la b vẽneg-yã.",
-  "erreur.quota_demain": "Raarã sẽn ta to-to. Lebg-y n mak-y beoogo, bɩ y sok sokr sẽn wilgd sore."
+  "erreur.quota_demain": "Raarã sẽn ta to-to. Lebg-y n mak-y beoogo, bɩ y sok sokr sẽn wilgd sore.",
+  "glose.erreur": "Sõangdã tõe n maan tudgu\u00a0: ges-y sõorã kartã zugu.",
+  "q.accueil.3": "Loroum, 2024/25 yʋʋmdã pʋgẽ\u00a0: bõe la d segd n tẽege\u00a0?",
+  "ui.annuler": "Bas-a",
+  "ui.prefixe": "Kartã maana paalga",
+  "nouvelle_court": "Sokr paalga",
+  "reessayer": "Lebg n maane"
 }
