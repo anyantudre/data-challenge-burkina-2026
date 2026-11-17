@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import math
@@ -250,6 +251,18 @@ def _round1(value: float) -> float:
     return float(Decimal(repr(float(value))).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
 
 
+def _audio_url(name: str) -> str | None:
+    """URL of a generated audio file, versioned by its size and modification time (`?v=`): the
+    voice step rewrites `<pcode>.mp3` in place and /audio sends no Cache-Control, so a browser could
+    replay the previous recording under an unchanged URL. None when the file is missing."""
+    try:
+        st = (AUDIO_DIR / name).stat()
+    except OSError:
+        return None
+    version = hashlib.sha256(f"{st.st_size}:{st.st_mtime_ns}".encode()).hexdigest()[:12]
+    return f"/audio/{name}?v={version}"
+
+
 def _risk(indicator_id: str, value: float | None, kind: str) -> str | None:
     """Risk class of a forecast dropout rate, on the displayed (rounded) value, else None."""
     if kind != "forecast" or value is None or not indicator_id.startswith(DROPOUT_PREFIX):
@@ -404,8 +417,9 @@ def unit(pcode: str) -> dict:
     meta = AUDIO_DIR / f"{pcode}.json"
     if meta.exists():
         a = json.loads(meta.read_text(encoding="utf-8"))
-        if a.get("file") and (AUDIO_DIR / a["file"]).exists():  # French text alone: no audio yet
-            card["audio"] = {"lang": a.get("lang", "mos"), "url": f"/audio/{a['file']}",
+        url = _audio_url(a["file"]) if a.get("file") else None  # French text alone: no audio yet
+        if url:
+            card["audio"] = {"lang": a.get("lang", "mos"), "url": url,
                              "text_fr": a.get("text_fr"), "text_mos": a.get("text_mos")}
     return card
 

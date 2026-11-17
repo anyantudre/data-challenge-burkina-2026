@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import duckdb
@@ -176,7 +177,9 @@ def test_make_report_and_audio():
     rep = U.make_report(S.MakeReportArgs(pcodes=["BF9101", "BF9201"], inds=["abandon_primaire"], title="Deux provinces"))
     assert rep.events[0].report.href == "/rapport?u=BF9101,BF9201&i=abandon_primaire&t=Deux%20provinces"
     au = U.moore_audio(S.MooreAudioArgs(pcode="BF9101")).events[0].audio
-    assert au.url == "/audio/BF9101.mp3" and au.voix_synthese and au.traduction_auto
+    # Versioned: a regenerated MP3 gets a new URL, so no browser replays the old one.
+    assert re.fullmatch(r"/audio/BF9101\.mp3\?v=[0-9a-f]{12}", au.url)
+    assert au.voix_synthese and au.traduction_auto
     with pytest.raises(D.ToolError):
         U.moore_audio(S.MooreAudioArgs(pcode="BF9102"))
 

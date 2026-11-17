@@ -46,7 +46,8 @@ SESSION_PATTERN = r"^[A-Za-z0-9_-]{8,64}$"
 LINE_PATTERN = r"^[^\x00-\x1f\x7f]*$"
 # Internal links only (no scheme, no host).
 HREF_PATTERN = r"^/[A-Za-z0-9/_#.?=&%,:-]*$"
-AUDIO_URL_PATTERN = r"^/audio/[A-Za-z0-9_.-]+$"
+# Precomputed audio file, with an optional version (`?v=`, changes when the file is regenerated).
+AUDIO_URL_PATTERN = r"^/audio/[A-Za-z0-9_.-]+(\?v=[0-9a-f]{8,64})?$"
 MT_MENTION = "traduction automatique, non relue"
 
 Pcode = Annotated[str, Field(pattern=PCODE_PATTERN)]

@@ -197,9 +197,10 @@ def moore_audio(a: S.MooreAudioArgs) -> Output:
         raise ToolError(f"pas de résumé audio pour {clean(u['name'])}")
     info = json.loads(meta.read_text(encoding="utf-8"))
     f = info.get("file")
-    if not f or not re.fullmatch(r"[A-Za-z0-9_.-]+", f) or not (audio_dir / f).exists():
+    url = M()._audio_url(f) if f and re.fullmatch(r"[A-Za-z0-9_.-]+", f) else None
+    if not url:
         raise ToolError(f"pas de résumé audio pour {clean(u['name'])}")
-    spec = S.AudioSpec(pcode=a.pcode, url=f"/audio/{f}", text_fr=clean(info.get("text_fr"), 2000),
+    spec = S.AudioSpec(pcode=a.pcode, url=url, text_fr=clean(info.get("text_fr"), 2000),
                        text_mos=clean(info.get("text_mos"), 2000))
     return Output([S.EvAudio(audio=spec)],
                   {"ok": True, "applied": "lecteur audio en mooré affiché (voix de synthèse)",

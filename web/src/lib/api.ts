@@ -182,8 +182,10 @@ const noFixture =
 const fx = <T>(rel: string) => fetchJson<T>(`/fixtures/${rel}`);
 
 /**
- * Absolute URL for a static file referenced by the API (e.g. `audio.url` = "/audio/BF6201.mp3",
- * served by the API). Demo fixtures reference files of this front, so they stay relative.
+ * Absolute URL for a static file referenced by the API (e.g. `audio.url` =
+ * "/audio/BF6201.mp3?v=3f2a9c0b1d4e", served by the API). The query is kept as is: `v` changes when
+ * the file is regenerated, so the browser never replays an old recording. Demo fixtures reference
+ * files of this front, so they stay relative.
  */
 export function mediaUrl(url: string, source: Source): string {
   if (/^https?:\/\//i.test(url) || source === "demo") return url;

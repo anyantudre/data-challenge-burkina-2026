@@ -22,6 +22,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -136,8 +137,16 @@ TEMPLATES: dict[str, dict[str, str]] = {
 }
 
 
+def arrondi(v: float, pas: str = "0.1") -> Decimal:
+    """The one rounding of the atlas: half up on the shortest decimal form, exactly as `_round1` in
+    api/main.py (9.95 gives 10.0, 5.05 gives 5.1, where f"{v:.1f}" and round() give 9.9 and 5.0 from
+    the binary value). `pas` "1" rounds to whole numbers the same way (18.5 gives 19, not 18)."""
+    return Decimal(repr(float(v))).quantize(Decimal(pas), rounding=ROUND_HALF_UP)
+
+
 def pct(v: float) -> str:
-    return f"{v:.1f}".replace(".", ",") + NB + "%"
+    """Rate as the site shows it: one decimal, half up ("10,0 %" for 9.95)."""
+    return str(arrondi(v)).replace(".", ",") + NB + "%"
 
 
 def annee(t: int) -> str:
@@ -146,8 +155,9 @@ def annee(t: int) -> str:
 
 
 def par_cent(v: float) -> int:
-    """Rate rounded to whole pupils per hundred, at least one (the Mooré text says 'about')."""
-    return max(1, round(v))
+    """Rate in whole pupils per hundred, at least one (the Mooré text says 'about'): the figure shown
+    on screen (`pct`) rounded half up, so 18.5 and 18.45 (shown "18,5 %") both give 19."""
+    return max(1, int(arrondi(arrondi(v), "1")))
 
 
 def fiable(v: float | None, year: int | None = None, signalees: set | frozenset = frozenset()) -> bool:
@@ -159,7 +169,10 @@ def fiable(v: float | None, year: int | None = None, signalees: set | frozenset 
 
 
 def risque(v: float) -> str:
-    return next((c for bound, c in RISK_CLASSES if v < bound), "tres_eleve")
+    """Risk class of the displayed (rounded) rate, as `_risk` in api/main.py: 9.95 shows "10,0 %" and
+    is « élevé », 4.99 shows "5,0 %" and is « modéré »."""
+    shown = float(arrondi(v))
+    return next((c for bound, c in RISK_CLASSES if shown < bound), "tres_eleve")
 
 
 def segments(r: dict) -> list[dict]:
@@ -206,8 +219,13 @@ def segments(r: dict) -> list[dict]:
             seg.append({"t": "prevision_instable", "p": {}})
         seg.append({"t": "ordre_grandeur", "p": {}})
     if r.get("epm") is not None:
-        seg.append({"t": "encadrement", "p": {"N": round(r["epm"])}})
-    if r.get("fermees"):
+        # Whole pupils, half up (34.5 gives 35; round() gave 34): the template is spoken and translated
+        # with whole numbers only (Mooré numbers are integers), "en moyenne" covers the half pupil the
+        # panel shows ("34,5 élèves"), and the rounding is the same as for the rates.
+        seg.append({"t": "encadrement", "p": {"N": int(arrondi(r["epm"], "1"))}})
+    # Closed schools are said only when there are some: 0 (none recorded) and a missing value are not
+    # said, since no template reads "aucune école fermée".
+    if r.get("fermees") is not None and r["fermees"] > 0:
         seg.append({"t": "fermees", "p": {"ANNEE_F": r["annee_fermees"], "N": int(r["fermees"])}})
     seg.append({"t": "conclusion", "p": {}})
     return seg
