@@ -218,8 +218,10 @@ def _flag_region_unit(indicator_id: str, pcode: str, rows: list[dict]) -> None:
     if lv and lv[0]["level"] in REGION_LEVELS:
         _flag_regions(indicator_id, lv[0]["level"], rows, pcode=pcode)
 
-# A forecast that rests on a series with at least 2 flagged years (clipped to 0, or 50 % and
-# above) is shown as unstable: the median of past rates is then a weak guide.
+# A forecast that rests on a series with at least 2 flagged years is shown as unstable: the median
+# of past rates is then a weak guide. A flagged year is an observed rate that carries a note:
+# clipped to 0, 50 % and above, below 1 % right after a rate clipped to 0, and, for a region, a
+# year in which one of its provinces is flagged.
 INSTABLE_MIN = 2
 
 
