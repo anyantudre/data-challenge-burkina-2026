@@ -1,23 +1,72 @@
-# Anticiper le décrochage scolaire au Burkina Faso
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/logo-sombre.svg">
+  <img src="docs/img/logo.svg" alt="Karen-biiga" width="360">
+</picture>
+
+**Atlas du risque de décrochage scolaire au Burkina Faso : où les élèves du primaire quittent l'école, et où cela risque d'arriver l'an prochain.**
+
+![Next.js](https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.162-009688?logo=fastapi&logoColor=white)
+![DuckDB](https://img.shields.io/badge/DuckDB-2.0-FFF000?logo=duckdb&logoColor=black)
+![dbt](https://img.shields.io/badge/dbt-1.12-FF694B?logo=dbt&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+
+</div>
 
 Data Challenge Burkina 2026, édition Éducation, **Défi 1** : où le risque de décrochage est-il le plus fort, et comment l'anticiper ?
 
-La solution rassemble les statistiques officielles de l'éducation et des données de contexte, calcule le taux d'abandon au primaire par province, prévoit son évolution et restitue les résultats sur une carte interactive, avec des fiches par province disponibles aussi en audio en mooré.
+La solution rassemble les statistiques officielles de l'éducation et des données de contexte, calcule le taux d'abandon au primaire par province, prévoit son évolution et restitue les résultats sur une carte interactive, avec des fiches par province disponibles aussi en audio en mooré. Chaque chiffre affiché vient de l'entrepôt de données, avec sa source ; une valeur douteuse est signalée plutôt que cachée.
 
-## Architecture
+## Démo
 
-```
-sources ──► bronze ──────► silver ──────────► gold (dbt + DuckDB) ──► service
- DGESS        fichiers      Parquet nettoyé,    étoile : dim_province,     API FastAPI (local)
- INSD         d'origine +   découpage           fct_flux_scolaire,         front Next.js + Leaflet
- HDX          manifeste     d'origine,          fct_region_dgess, ...      JSON statiques (en ligne)
- WorldPop     (URL, SHA-256,journal de          mart_abandon_province      livraisons et dépôts
- Earth Engine licence)      nettoyage           feat_province_annee
+[![Aperçu de l'atlas : lecture des années puis passage à la prévision 2024/25](docs/demo/apercu.gif)](docs/demo/demo.mp4)
+
+La vidéo complète (1 min 37 s, sans son) est dans [docs/demo/demo.mp4](docs/demo/demo.mp4). On y voit la carte des provinces, la lecture des années 2016/17 à 2023/24, le passage à la prévision 2024/25, la province en tête du classement prévu (Yagha) avec son intervalle et son rang probable, la matrice taux × volume de l'onglet Décider, une question posée à l'assistant (« Quelles provinces ont le risque prévu le plus élevé ? ») avec ses étapes et la carte mise en surbrillance, la barre de commande (Ctrl K), le mode sombre, l'interface en mooré, la fiche imprimable du Yagha et la page Méthode. Toutes les images viennent des données réelles servies par l'API.
+
+## Fonctionnalités
+
+- **Atlas** : carte du taux d'abandon au primaire (CP1 à CM1) et des autres indicateurs (42 au total), par province (47), région (17 du découpage 2025, ou 13 d'avant 2025) ou commune (351). Un curseur parcourt les années 2016/17 à 2023/24 et peut les jouer à la suite. Le classement des provinces les plus touchées est à côté de la carte.
+- **Prévision 2024/25** : pour chaque province, un taux prévu, un intervalle à 80 % tiré des erreurs passées du modèle, les classes de risque possibles et un rang probable (par exemple « entre 1er et 32e sur 47 »). Le modèle retenu, la médiane des taux passés de la province, a été choisi parmi six candidats par backtest, puis testé sur 2023/24 : 41 provinces sur 45 dans leur fourchette, 7 des 10 plus touchées retrouvées.
+- **Marques d'honnêteté** : « estimée » pour les provinces créées en 2025, qui reprennent le taux de leur ancienne province ; « valeur signalée » (hachures) pour un taux publié à 0 ou exceptionnel, masqué et non classé ; « prévision instable » quand au moins deux années passées de la province ont été signalées.
+- **Décider** : filtrer les provinces, comparer une sélection, matrice taux × volume (taux prévu contre nombre d'abandons attendus), simulation d'un ciblage, et liste imprimable des provinces à risque.
+- **Assistant** : il répond en français à partir des données de l'atlas. Chaque réponse montre ses étapes (« Comment cette réponse a été faite » : outils appelés, durée, résultat), met la carte à jour (surbrillance que l'on peut annuler) et cite ses sources. Tout nombre de la réponse doit venir d'un résultat d'outil ; les nombres vérifiés portent une coche. Les modèles de langage sont appelés dans l'ordre Claude, puis Gemini et Groq en secours ; si aucun ne répond, un mode guidé répond depuis l'entrepôt, sans modèle de langage.
+- **Fiches** : une fiche A4 par province et par région, à imprimer ou enregistrer en PDF (chiffres clés, prévision, contexte, courbes, sources), avec un résumé audio en mooré (traduction automatique et voix de synthèse, signalées comme telles).
+- **Interface en français ou en mooré** (traduction automatique non relue, annoncée par un bandeau), **mode clair ou sombre**, barre de commande (Ctrl K) pour aller à une province, et mise en page adaptée au téléphone.
+
+## Captures
+
+| Accueil | Accueil, mode sombre |
+|---|---|
+| ![Carte des provinces, taux d'abandon observé en 2023/24](docs/img/accueil-clair.png) | ![Même vue en mode sombre](docs/img/accueil-sombre.png) |
+| **Prévision 2024/25 et volet de la province** | **Décider : matrice taux × volume** |
+| ![Prévision 2024/25, le Yagha sélectionné avec son intervalle et son rang probable](docs/img/prevision-province.png) | ![Matrice taux prévu contre abandons attendus](docs/img/decider-matrice.png) |
+| **Assistant** | **Fiche imprimable** |
+| ![Réponse de l'assistant avec ses étapes et la carte en surbrillance](docs/img/assistant.png) | ![Fiche A4 de la province du Yagha](docs/img/fiche-province.png) |
+| **Méthode** | **Interface en mooré** |
+| ![Page Méthode, chaîne de traitement dessinée](docs/img/methode.png) | ![Atlas avec l'interface en mooré](docs/img/interface-moore.png) |
+| **Sur un téléphone** | |
+| <img src="docs/img/mobile-clair.png" alt="Atlas sur un téléphone, mode clair" width="48%"> <img src="docs/img/mobile-sombre.png" alt="Atlas sur un téléphone, mode sombre" width="48%"> | |
+
+## Comment ça marche
+
+```mermaid
+flowchart LR
+    S["Sources<br/>DGESS, INSD, OCHA HDX,<br/>WorldPop, Earth Engine"] --> B["Bronze<br/>fichiers d'origine<br/>et manifeste"]
+    B --> SV["Silver<br/>Parquet nettoyé,<br/>journal de nettoyage"]
+    SV --> G[("Gold<br/>dbt et DuckDB<br/>schéma en étoile")]
+    G <--> M["Modèle<br/>backtest, prévision,<br/>intervalle"]
+    G --> A["API FastAPI<br/>lecture seule"]
+    A --> W["Front Next.js<br/>carte Leaflet, fiches"]
+    A --> AS["Assistant<br/>outils et garde-fous"]
+    AS --> W
 ```
 
 - **EtLT** : Python fait le petit « t » (lecture des PDF et Excel, typage, noms harmonisés, retrait des notes cachées) ; dbt fait le grand « T » (schéma en étoile, indicateurs, table de travail du modèle).
 - **Grain canonique** : ancienne province (45) × année scolaire × classe × sexe. La carte affiche les 47 provinces et 17 régions du découpage 2025 ; les provinces issues d'une scission sont marquées « estimé ».
 - **Idempotent** : chaque relance réécrit les tables en entier ; un fichier déjà téléchargé et inchangé (même SHA-256) n'est pas retéléchargé.
+- **Service** : l'API FastAPI lit l'entrepôt en lecture seule et sert la carte, les fiches, le modèle et l'assistant (`api/agent/`) ; le front Next.js (`web/`) se lance avec un serveur ou s'exporte en site statique.
 
 Documents de référence :
 
@@ -40,6 +89,9 @@ Documents de référence :
 | OCHA HDX, population COD-PS | 45 provinces | 2023, 2024 |
 | WorldPop R2025A, population 5-14 ans | commune | 2020 à 2026 |
 | Google Earth Engine, plongements satellitaires AlphaEarth | commune | 2017 à 2025 |
+| DGESS, rapports mensuels ESU (écoles fermées), via le Data Pack | province, région, national | nov. 2021 à févr. 2026 |
+| CONASUR via OCHA HDX, personnes déplacées internes, via le Data Pack | commune | janv. 2019 à mars 2023 |
+| INSD, profils régionaux de pauvreté, via le Data Pack | province | 2019 |
 
 Les fichiers fournis par les organisateurs (Excel principal, Data Pack) sont réservés au concours : ils ne sont pas dans le dépôt et se placent à la main dans `data/raw/challenge/` (voir plus bas).
 
