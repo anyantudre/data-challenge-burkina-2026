@@ -54,7 +54,7 @@ for a, b in zip(["py", "br", "pq", "dbt", "dk", "api"], ["br", "pq", "dbt", "dk"
 # quality strip
 rect("q", 262, 470, 1060, 104, "#dee2e6", "#f8f9fa")
 qual = [("tabler/shield-lock", "notes cachées\nretirées"), ("tabler/file-analytics", "journal de\nnettoyage"),
-        ("tabler/test-pipe", "131 tests\ndbt + Python"), ("tabler/table", "dictionnaire\ndes variables"),
+        ("tabler/test-pipe", "403 tests\ndbt + Python"), ("tabler/table", "dictionnaire\ndes variables"),
         ("brand/apacheairflow", "DAG annuel\nAirflow")]
 for i, (ic, cap) in enumerate(qual):
     x = 296 + i * 208
