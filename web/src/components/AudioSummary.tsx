@@ -5,6 +5,7 @@
 // the player. Never autoplays; the Mooré and French texts sit under the player, folded.
 import { useRef, useState } from "react";
 import { mediaUrl, type Source } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import type { UnitAudio } from "@/lib/types";
 import s from "./audioSummary.module.css";
 
@@ -30,6 +31,7 @@ function Player({ audio, lang, src }: { audio: UnitAudio; lang: string; src: str
   const [duration, setDuration] = useState(0);
   const [failed, setFailed] = useState(false);
   const translated = audio.lang !== "fr";
+  const t = useT("common");
 
   const toggle = () => {
     const el = ref.current;
@@ -45,8 +47,14 @@ function Player({ audio, lang, src }: { audio: UnitAudio; lang: string; src: str
         {duration > 0 && <span className={s.dur}>{clock(duration)}</span>}
       </div>
       <ul className={s.tags} aria-label="Nature du résumé">
-        <li className={s.tag}>Voix de synthèse</li>
-        {translated && <li className={s.tag}>Traduction automatique, non relue</li>}
+        <li className={s.tag} {...t.attrs("mention.voix")}>
+          {t("mention.voix")}
+        </li>
+        {translated && (
+          <li className={s.tag} {...t.attrs("mention.mt")}>
+            {t("mention.mt")}
+          </li>
+        )}
       </ul>
       <audio
         ref={ref}

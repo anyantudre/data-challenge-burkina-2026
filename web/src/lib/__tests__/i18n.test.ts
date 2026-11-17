@@ -62,19 +62,21 @@ describe("LangProvider, useLang, useT", () => {
     let api: ReturnType<typeof useLang> | null = null;
     let label = "";
     let attrs: object = {};
+    // A common key without a Mooré message, whatever the generated catalogue holds today.
+    const absent = missingKeys("common")[0] ?? "action.fermer";
     function Probe() {
       api = useLang();
       const t = useT("common");
-      label = t("selection.assistant", { count: 5 });
-      attrs = t.attrs("action.fermer");
+      label = t(absent);
+      attrs = t.attrs(absent);
       return null;
     }
     const root = createRoot(document.createElement("div"));
     await act(async () => root.render(createElement(LangProvider, null, createElement(Probe))));
     expect(api!.lang).toBe("mos");
     expect(document.documentElement.lang).toBe("mos");
-    // No Mooré catalogue yet: French text, no Mooré attributes.
-    expect(label).toBe("Sélection de l'assistant\u00a0: 5 zones");
+    // Key without a Mooré message: French text, no Mooré attributes.
+    expect(label).toBe(FR.common[absent]);
     expect(attrs).toEqual({});
 
     await act(async () => api!.setLang("fr"));

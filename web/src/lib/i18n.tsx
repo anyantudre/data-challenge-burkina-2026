@@ -149,7 +149,7 @@ const LangOverride = createContext<Lang | null>(null);
  * Keeps <html lang> in step with the language. `lang` forces a language for a subtree
  * (tests, a printable page that stays in French).
  */
-export function LangProvider({ children, lang }: { children: React.ReactNode; lang?: Lang }) {
+export function LangProvider({ children, lang }: { children?: React.ReactNode; lang?: Lang }) {
   const stored = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const effective = lang ?? stored;
   useEffect(() => {
