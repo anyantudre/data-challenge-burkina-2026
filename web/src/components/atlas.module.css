@@ -383,8 +383,9 @@
   font-weight: 600;
   color: var(--ink);
 }
+/* Name, value and badges are glued by no-break spaces; the list breaks after each comma. */
 .topItem {
-  white-space: nowrap;
+  white-space: normal;
 }
 /* Phones: the top 3 as three lines, nothing cut. */
 @media (max-width: 767.98px) {

@@ -55,10 +55,9 @@
   background: var(--tint);
   border: 1.5px dotted var(--ink);
 }
-/* Unit outside the selection or the filter. */
+/* Unit outside the selection or the filter: warm grey dots, as on the map (never a blue). */
 .dimmed {
-  background: #3f6d99;
-  opacity: var(--dim-opacity);
+  background: radial-gradient(circle, #9c958a 0 0.9px, transparent 1.1px) 0 0 / 6px 6px, #faf8f5;
 }
 .extreme {
   margin: 4px 0 0;

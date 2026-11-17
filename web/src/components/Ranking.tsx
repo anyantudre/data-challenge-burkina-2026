@@ -3,10 +3,10 @@
 // Ranking of units for the year shown: answers "where is dropout highest?".
 // Contract owned by Atlas.tsx. Hover is linked both ways with the map through `hovered` / `onHover`.
 // One line per unit: rank, name (badges right after it, on a short second line when needed),
-// value, then the class in words (forecast view: class and probable rank range; observed view of
-// a forecast indicator: the class forecast for the next year). Ties share their rank.
+// value, then the risk class of that value in words (forecast view: also the probable rank range).
+// Ties share their rank.
 import { useState } from "react";
-import { RISK_LABELS, riskOfRow } from "@/lib/classify";
+import { RISK_LABELS, isRiskIndicator, riskIndexOf, riskOfRow } from "@/lib/classify";
 import { fmt, schoolYear } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { isNeutral, joinNames, sharedEstimates, type RankedUnit } from "@/lib/ranking";
@@ -22,9 +22,6 @@ export interface RankingProps {
   hovered: string | null;
   onHover: (pcode: string | null) => void;
   onSelect: (pcode: string) => void;
-  /** Observed view of a forecast indicator: forecast rank and risk class per unit; null hides the column. */
-  forecast?: Map<string, { rank: number; tie: boolean; risk: string | null }> | null;
-  forecastYear?: number | null;
   /** The year shown is the forecast year: values are forecasts, the last column is the risk class. */
   isForecastView?: boolean;
   /** Probable rank interval (80 %) per unit, forecast view only. */
@@ -45,8 +42,6 @@ export default function Ranking({
   hovered,
   onHover,
   onSelect,
-  forecast = null,
-  forecastYear = null,
   isForecastView = false,
   rankRanges = null,
   unpublished = false,
@@ -63,9 +58,14 @@ export default function Ranking({
   const word = plural.toLowerCase();
   const unit = indicator?.unit;
   const neutral = isNeutral(indicator);
-  const hasRange = isForecastView && !!rankRanges && rankRanges.size > 0;
-  // Last column: class of the value shown (forecast view) or forecast class (observed view).
-  const classCol = isForecastView || !!forecast;
+  const hasRange = isForecastView && !!rankRanges && ranked.some((r) => rankRanges.has(r.pcode));
+  // Forecast view without intervals at this level (regions) or for this indicator (girls, boys).
+  const rangeNote =
+    isForecastView && !hasRange && isRiskIndicator(indicator?.id)
+      ? t(level === "region" || level === "region13" ? "classement.rang_probable_regions" : "classement.rang_probable_ensemble")
+      : null;
+  // Last column: risk class of the value shown (observed or forecast), never another year's.
+  const classCol = isForecastView || isRiskIndicator(indicator?.id);
   const showParent = level === "province" || level === "commune";
 
   // Flagged values (not ranked) come after the list, in their own group.
@@ -94,17 +94,17 @@ export default function Ranking({
         </span>
       );
     }
-    if (!forecast) return null;
-    const f = forecast.get(r.pcode);
+    if (!classCol) return null;
+    // A flagged value never gets a class.
+    const k = r.row.note ? -1 : riskIndexOf(r.value);
     return (
       <span className={s.cls}>
-        <span aria-hidden="true">{f?.risk ?? tc("mention.nd")}</span>
-        <span className="visually-hidden">
-          ,{" "}
-          {f
-            ? t("classement.sr_prevision", { annee: schoolYear(forecastYear), rang: f.rank, classe: f.risk ?? tc("mention.nd") })
-            : tc("mention.nd")}
-        </span>
+        {k >= 0 ? (
+          <>
+            <span aria-hidden="true">{RISK_LABELS[k]}</span>
+            <span className="visually-hidden">, {t("classement.sr_risque", { classe: RISK_LABELS[k] })}</span>
+          </>
+        ) : null}
       </span>
     );
   };
@@ -191,7 +191,10 @@ export default function Ranking({
     <section className={s.ranking} aria-labelledby="ranking-title">
       <header className={s.head}>
         <h2 id="ranking-title" className={s.title}>
-          {t(neutral ? "classement.titre_neutre" : "classement.titre", { niveau: plural })}
+          {t(neutral ? "classement.titre_neutre" : isForecastView ? "classement.titre_prevu" : "classement.titre", {
+            niveau: plural,
+            annee: schoolYear(year),
+          })}
         </h2>
         {indicator && !pending ? (
           <p className={s.sub}>
@@ -221,11 +224,7 @@ export default function Ranking({
             <span className={s.r}>
               {isForecastView ? t("classement.col_prevu") : unit === "%" ? t("classement.col_taux") : t("classement.col_valeur")}
             </span>
-            {isForecastView ? (
-              <span>{t("classement.col_classe")}</span>
-            ) : forecast ? (
-              <span>{t("classement.col_classe_prevue", { annee: schoolYear(forecastYear) })}</span>
-            ) : null}
+            {classCol ? <span>{t("classement.col_classe")}</span> : null}
             {hasRange ? <span>{t("classement.col_rang_probable")}</span> : null}
           </div>
           <ol className={s.list}>
@@ -264,6 +263,7 @@ export default function Ranking({
             </>
           )}
           {hasRange ? <p className={s.note}>{t("classement.note_rang_probable")}</p> : null}
+          {rangeNote ? <p className={s.note}>{rangeNote}</p> : null}
           {isForecastView && rankedOnly.some((r) => r.row.instable) ? (
             <p className={s.note}>
               <span className="badge-instable">{tc("mention.instable")}</span> {t("classement.note_instable")}

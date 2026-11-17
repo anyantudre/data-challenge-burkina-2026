@@ -39,7 +39,7 @@ export interface ChoroplethMapProps {
   forecastRows?: Map<string, ValueRow>;
   /** Units outlined in ink (assistant, tools). */
   highlighted?: ReadonlySet<string>;
-  /** Units drawn at --dim-opacity (outside the selection or the filter). */
+  /** Units outside the selection or the filter: warm grey dots, never a shade of the blue ramp. */
   dimmed?: ReadonlySet<string>;
   /** Units the active filter cannot evaluate (hatched « non évaluable »). */
   unevaluable?: ReadonlySet<string>;
@@ -92,6 +92,8 @@ function esc(v: string): string {
  * Patterns of the overlay SVG, told apart in greyscale: no data = one light diagonal hatch;
  * flagged value = dark cross-hatch. « Not evaluable » is a flat tint with a dotted outline.
  */
+const DIMMED_ID = "dimmed-dots";
+const DIMMED_FILL = `url(#${DIMMED_ID})`;
 const PATTERNS: { id: string; stroke: string; bg: string; angle: number; cross?: boolean }[] = [
   { id: "nodata-hatch", stroke: "#c3c8ce", bg: "#ffffff", angle: 45 },
   { id: "flagged-hatch", stroke: "#5d646c", bg: "#f4f6f8", angle: 45, cross: true },
@@ -134,6 +136,25 @@ function ensurePatterns(map: L.Map) {
     }
     defs.appendChild(pattern);
   }
+  // Outside the selection or the filter: small warm grey dots on an off-white ground.
+  if (!defs.querySelector(`#${DIMMED_ID}`)) {
+    const pattern = document.createElementNS(ns, "pattern");
+    pattern.setAttribute("id", DIMMED_ID);
+    pattern.setAttribute("patternUnits", "userSpaceOnUse");
+    pattern.setAttribute("width", "6");
+    pattern.setAttribute("height", "6");
+    const bg = document.createElementNS(ns, "rect");
+    bg.setAttribute("width", "6");
+    bg.setAttribute("height", "6");
+    bg.setAttribute("fill", "#faf8f5");
+    const dot = document.createElementNS(ns, "circle");
+    dot.setAttribute("cx", "3");
+    dot.setAttribute("cy", "3");
+    dot.setAttribute("r", "0.9");
+    dot.setAttribute("fill", "#9c958a");
+    pattern.append(bg, dot);
+    defs.appendChild(pattern);
+  }
   // Flagged value shown in colour at the reader's request: ink and white diagonals over the
   // colour (transparent ground), so a value clipped to 0 never reads as a plain « faible ».
   if (!defs.querySelector("#flagged-mark")) {
@@ -157,14 +178,6 @@ function ensurePatterns(map: L.Map) {
   }
 }
 
-let dimOpacity: number | null = null;
-function readDimOpacity(): number {
-  if (dimOpacity == null) {
-    const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dim-opacity"));
-    dimOpacity = Number.isFinite(v) && v > 0 ? v : 0.35;
-  }
-  return dimOpacity;
-}
 
 function parentLine(p: UnitProperties, level: Level, t: Translator): string {
   if (level === "commune") {
@@ -261,11 +274,12 @@ function Layer(props: ChoroplethMapProps) {
     const fill = colorFor(row?.value, p.classes);
     const flagged = !p.showFlagged && row?.kind === "observed" && !!row.note && fill != null;
     const uneval = !!p.unevaluable?.has(pcode);
-    const fillColor = uneval ? UNEVALUABLE_FILL : flagged ? FLAGGED_FILL : (fill ?? NO_DATA_FILL);
+    const dim = !uneval && !!p.dimmed?.has(pcode);
+    const fillColor = uneval ? UNEVALUABLE_FILL : dim ? DIMMED_FILL : flagged ? FLAGGED_FILL : (fill ?? NO_DATA_FILL);
     return {
       fillColor,
-      fillOpacity: p.dimmed?.has(pcode) ? readDimOpacity() : 1,
-      color: uneval ? INK : fill && !flagged ? "#ffffff" : "#c3c8ce",
+      fillOpacity: 1,
+      color: uneval ? INK : fill && !flagged && !dim ? "#ffffff" : "#c3c8ce",
       weight: uneval ? 1.2 : thin,
       dashArray: uneval ? "1 3" : undefined,
       opacity: 1,

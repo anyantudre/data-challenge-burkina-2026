@@ -193,8 +193,8 @@
   "annonce.vue": "{titre}\u00a0: {n} {niveau}",
   "classement.contexte_observe_one": "Observé {annee}, {count} unité classée",
   "classement.contexte_observe_other": "Observé {annee}, {count} {niveau} classées",
-  "classement.contexte_prevu_one": "Prévu {annee}, {count} unité classée",
-  "classement.contexte_prevu_other": "Prévu {annee}, {count} {niveau} classées",
+  "classement.contexte_prevu_one": "{count} unité classée",
+  "classement.contexte_prevu_other": "{count} {niveau} classées",
   "classement.col_classe": "Classe",
   "classement.col_classe_prevue": "Classe prévue {annee}",
   "classement.col_rang_probable": "Rang probable",
@@ -237,5 +237,9 @@
   "carte.nom_risque": "risque {classe}",
   "reglages.definition": "Définition",
   "meta.source_annuaires": "{producteur}, données {debut} à {fin} (annuaires {a} à {b})",
-  "unite.prevu_mot": "prévu"
+  "unite.prevu_mot": "prévu",
+  "classement.titre_prevu": "{niveau} au risque prévu le plus haut, {annee}",
+  "classement.rang_probable_regions": "Incertitude du rang non calculée pour les régions\u00a0: voir les provinces.",
+  "classement.rang_probable_ensemble": "Rang probable calculé seulement pour l'ensemble des élèves.",
+  "unite.rang_indicatif": "indicatif\u00a0: incertitude calculée pour l'ensemble des élèves seulement"
 }

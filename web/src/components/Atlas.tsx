@@ -461,12 +461,6 @@ export default function Atlas({
     () => (forecastValues ? (isForecastView ? ranked : rankUnits(units, forecastValues, indicator)) : null),
     [forecastValues, isForecastView, ranked, units, indicator],
   );
-  const forecastByPcode = useMemo(() => {
-    if (!forecastRanked) return null;
-    const m = new Map<string, { rank: number; tie: boolean; risk: string | null }>();
-    for (const r of forecastRanked) m.set(r.pcode, { rank: r.rank, tie: r.tie, risk: RISK_LABELS[riskOfRow(r.row)] ?? null });
-    return m;
-  }, [forecastRanked]);
   const obsYear = isForecastView ? lastObserved : year;
   const observedRank = useMemo(() => {
     const idx = rankIndex(observedRanked);
@@ -499,6 +493,8 @@ export default function Atlas({
       couverture: cov != null && n ? { k: Math.round(cov * n), n } : null,
     };
   }, [model]);
+  // Rank intervals are drawn for the main indicator (all pupils) only: never shown for girls or boys.
+  const ranges = indicator?.id === "abandon_primaire" ? rankRanges : null;
   const forecastInfo = useMemo<ForecastInfo | null>(() => {
     if (!forecastRanked || forecastYear == null) return null;
     const idx = rankIndex(forecastRanked);
@@ -506,10 +502,10 @@ export default function Atlas({
     return {
       year: forecastYear,
       rank: r ? { rank: r.rank, n: idx.n, tie: r.tie } : null,
-      range: (selectedRaw && rankRanges?.get(selectedRaw)) || null,
+      range: (selectedRaw && ranges?.get(selectedRaw)) || null,
       reliability,
     };
-  }, [forecastRanked, forecastYear, selectedRaw, rankRanges, reliability]);
+  }, [forecastRanked, forecastYear, selectedRaw, ranges, reliability]);
 
   // ---- region panel: its provinces, with the rate of the view shown ----
   const wantProvinces = level === "region" && !!selectedRaw && !!indicator && indicator.levels.includes("province");
@@ -795,7 +791,9 @@ export default function Atlas({
     const noData = units.some((u) => valueByPcode.get(u.pcode)?.value == null);
     return { estimated, flagged, noData };
   }, [valueByPcode, units]);
-  const top3 = ranked.filter((r) => !r.unranked && (showFlagged || !isFlagged(r.row))).slice(0, 3);
+  // The three first units, plus those tied with the third (same rule as the ranking), at most 5.
+  const topAll = ranked.filter((r) => !r.unranked && (showFlagged || !isFlagged(r.row)));
+  const top3 = topAll.filter((r, i) => i < 3 || (i < 5 && topAll[2] && r.rank === topAll[2].rank));
   const neutral = isNeutral(indicator);
 
   const bodyClass = [
@@ -816,10 +814,8 @@ export default function Atlas({
       hovered={hovered}
       onHover={setHovered}
       onSelect={select}
-      forecast={isForecastView ? null : forecastByPcode}
-      forecastYear={forecastYear}
       isForecastView={isForecastView}
-      rankRanges={isForecastView ? rankRanges : null}
+      rankRanges={isForecastView ? ranges : null}
       unpublished={!!unpublished}
       pending={pending}
     />

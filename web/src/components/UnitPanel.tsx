@@ -437,6 +437,7 @@ function Loaded({
                 <>
                   <Ordinal n={fcRank.rank} /> <small>{t("rang.sur", { n: fcRank.n })}</small>
                   {fcRank.tie ? <small className={s.tie}> {t("rang.ex_aequo")}</small> : null}
+                  {gender ? <small className={s.tie}> ({t("unite.rang_indicatif")})</small> : null}
                 </>
               ) : (
                 tc("mention.nd")
@@ -455,9 +456,10 @@ function Loaded({
                   k: Math.round(rel.rappel * 10),
                 })
               : t("unite.fiabilite_top10", { annee: schoolYear(rel.anneeTest), k: Math.round(rel.rappel * 10) })}{" "}
-            <Link href="/methode#modele-fiabilite" className={s.inlineLink}>
+            {/* A plain link: a full load lands on the section (client navigation stayed at the top). */}
+            <a href="/methode#modele-fiabilite" className={s.inlineLink}>
               {t("unite.fiabilite_lien")}
-            </Link>
+            </a>
           </p>
         ) : null}
         {instable && <p className={s.small}>{t("unite.instable_detail", { n: flaggedYears })}</p>}
