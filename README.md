@@ -52,17 +52,9 @@ Dans la vidéo (1 min 37 s, sans son), on voit la carte des provinces, la lectur
 
 ## Comment ça marche
 
-```mermaid
-flowchart LR
-    S["Sources<br/>DGESS, INSD, OCHA HDX,<br/>WorldPop, Earth Engine"] --> B["Bronze<br/>fichiers d'origine<br/>et manifeste"]
-    B --> SV["Silver<br/>Parquet nettoyé,<br/>journal de nettoyage"]
-    SV --> G[("Gold<br/>dbt et DuckDB<br/>schéma en étoile")]
-    G <--> M["Modèle<br/>backtest, prévision,<br/>intervalle"]
-    G --> A["API FastAPI<br/>lecture seule"]
-    A --> W["Front Next.js<br/>carte Leaflet, fiches"]
-    A --> AS["Assistant<br/>outils et garde-fous"]
-    AS --> W
-```
+[![Architecture globale : des sources aux décideurs](docs/schemas/04_architecture_globale.png)](docs/schemas/04_architecture_globale.png)
+
+Deux schémas détaillent chaque partie : la [plateforme de données](docs/schemas/01_pipeline_donnees.png) (ingestion, couches bronze, silver et gold, transformation dbt) et la [science des données](docs/schemas/03_science_donnees.png) (exploration, modélisation, prévision, analyse). Les sources modifiables sont dans [docs/schemas/](docs/schemas/).
 
 - **EtLT** : Python fait le petit « t » (lecture des PDF et Excel, typage, noms harmonisés, retrait des notes cachées) ; dbt fait le grand « T » (schéma en étoile, indicateurs, table de travail du modèle).
 - **Grain canonique** : ancienne province (45) × année scolaire × classe × sexe. La carte affiche les 47 provinces et 17 régions du découpage 2025 ; les provinces issues d'une scission sont marquées « estimé ».
