@@ -6,7 +6,7 @@ import zipfile
 import pytest
 
 from pipeline import export_depots as ed
-from pipeline.common import clean
+from pipeline.common import clean, empreintes
 from pipeline.common.bronze import SILVER
 
 GOOD = [
@@ -53,8 +53,10 @@ def names(monkeypatch):
 def fake_note(monkeypatch):
     # a neutral phrase registered as a note opening, in place of the real wording
     fake = clean.empreintes("lorem ipsum dolor")
-    monkeypatch.setattr(clean, "NOTE_START", clean.NOTE_START | fake)
-    monkeypatch.setattr(clean, "MARKERS", clean.MARKERS | fake)
+    # The fingerprints live in pipeline.common.empreintes (re-exported by clean).
+    for mod in (clean, empreintes):
+        monkeypatch.setattr(mod, "NOTE_START", empreintes.NOTE_START | fake)
+        monkeypatch.setattr(mod, "MARKERS", empreintes.MARKERS | fake)
     return "Lorem ipsum dolor"
 
 
