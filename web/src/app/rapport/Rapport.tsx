@@ -3,16 +3,17 @@
 // identifiers (u: pcodes, i: indicators, t: title); every value is fetched from the API again:
 // GET /indicators, GET /units/{pcode} for each zone, GET /model for the quality of the forecast.
 // Sections: context, comparison table, series, forecast with its interval and class, limits.
-// The report stays in French, like the printable fiche. Without indicators (no `i`), the page is
+// The report follows the reader's language, like the printable fiche. Without indicators (no `i`), the page is
 // the printable list of provinces (ListeRapport).
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import ChartBlock from "@/components/assistant/ChartBlock";
+import MtNotice from "@/components/shell/MtNotice";
 import { api, ApiError, type Source } from "@/lib/api";
 import { parseReportParams, type ChartSpec } from "@/lib/agentTypes";
 import { fmt as fmtBase, numberFormat, schoolYear } from "@/lib/format";
-import { LangProvider, useT } from "@/lib/i18n";
+import { useT } from "@/lib/i18n";
 import type { Indicator, SeriesPoint, UnitCard } from "@/lib/types";
 import ListeRapport from "./ListeRapport";
 import { loadModelQuality, type ModelQuality } from "./modelQuality";
@@ -45,7 +46,7 @@ const forecastOf = (pts: SeriesPoint[] | undefined) =>
 
 export default function Rapport() {
   const q = useSearchParams();
-  return <LangProvider lang="fr">{q.get("i") ? <Report /> : <ListeRapport />}</LangProvider>;
+  return q.get("i") ? <Report /> : <ListeRapport />;
 }
 
 function Report() {
@@ -96,6 +97,7 @@ function Report() {
 
   return (
     <div className={r.page}>
+      <MtNotice />
       <Toolbar demo={data?.source === "demo"} canPrint={!!data} />
 
       <main>

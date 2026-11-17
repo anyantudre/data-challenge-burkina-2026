@@ -18,6 +18,7 @@ import type { GeoLevel, Indicator, IndicatorValues, Level, SeriesPoint, UnitCard
 import { rankRanges } from "@/lib/uncertainty";
 import { rankItems, useModelInfo, useProvinceTable } from "@/lib/useProvinceTable";
 import { Icon } from "@/components/shell/icons";
+import MtNotice from "@/components/shell/MtNotice";
 import { Button, buttonClass } from "@/components/ui/Button";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import { observedRank } from "./ficheRank";
@@ -741,6 +742,7 @@ export default function Fiche({ pcode }: { pcode: string }) {
 
   return (
     <div className={f.page}>
+      <MtNotice />
       <header className={f.toolbar}>
         <Link href={backHref} className={f.brand} aria-label={ts("marque.accueil")}>
           <Image className={f.logoLight} src="/brand/logo.svg" alt="" width={107} height={28} unoptimized />
