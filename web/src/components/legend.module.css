@@ -1,15 +1,119 @@
-/* Map legend, laid over the map (top left) by the atlas. */
+/* Map legend, a cartouche in cells. Laid out by its own width (container query): one row of five
+   cells under a wide map, two columns at medium width, one stack when narrow (laid over the map). */
+/* Lists are written .legend .x: an unnamed container query of the page would otherwise reach them. */
 .legend {
-  font-size: 13px;
+  container: legend / inline-size;
+  font-size: 12.5px;
   line-height: 1.35;
-  color: var(--ink);
-}
-.title {
-  margin: 0 0 8px;
-  font-weight: 600;
   color: var(--ink-2);
 }
-.list {
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.cell {
+  min-width: 0;
+  padding: 10px 12px;
+}
+.cell + .cell {
+  border-top: 1px solid var(--rule);
+}
+.h {
+  margin: 0 0 7px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--muted);
+}
+.title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.sub {
+  margin: 2px 0 0;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+/* Forecast year: the title cell carries a light hatch of the forecast ramp. */
+.forecast .head {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--fc-1) 55%, transparent) 0 6px, transparent 6px 12px);
+}
+
+/* ---- two ramps (observed, forecast), class words and thresholds under them. Narrow: the ramp
+   name above its swatches; from 300 px: in a column of its own on the left. ---- */
+.ramps {
+  --label-w: 0px;
+  display: grid;
+  gap: 3px;
+}
+.ramp {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  align-items: center;
+  transition: opacity var(--d-3) var(--ease-out);
+}
+.ramp .rl {
+  grid-column: 1 / -1;
+}
+@container legend (min-width: 300px) {
+  .ramps {
+    --label-w: 52px;
+  }
+  .ramp {
+    grid-template-columns: var(--label-w) repeat(4, minmax(0, 1fr));
+  }
+  .ramp .rl {
+    grid-column: auto;
+  }
+  .legend .ramps .words {
+    margin-left: calc(var(--label-w) + 3px);
+  }
+}
+.ramp i {
+  display: block;
+  height: 11px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 0.5px var(--map-stroke);
+}
+.rl {
+  font-size: 11px;
+  color: var(--muted);
+}
+/* The ramp of the other kind of year: in retreat. */
+.idle {
+  opacity: 0.4;
+}
+.legend .words {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+.words li {
+  display: grid;
+  min-width: 0;
+}
+.word {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.range {
+  font-size: 10.5px;
+  line-height: 1.2;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- quantile classes and marks: a swatch and its words ---- */
+.legend .list {
   display: grid;
   gap: 4px;
   margin: 0;
@@ -19,15 +123,16 @@
 .list li {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 8px;
   font-variant-numeric: tabular-nums;
 }
 .swatch {
   flex: none;
-  width: 22px;
-  height: 15px;
-  margin-top: 1px;
-  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  width: 16px;
+  height: 11px;
+  margin-top: 2px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent);
 }
 /* Same hatch as the map's "pas de donnée" pattern. */
 .noData {
@@ -37,6 +142,7 @@
 .estimated {
   background: var(--obs-2);
   border: 1.5px dashed var(--ink);
+  box-shadow: none;
 }
 .forecast .estimated {
   background: var(--fc-2);
@@ -47,7 +153,7 @@
     repeating-linear-gradient(45deg, var(--flag-line) 0 1.2px, transparent 1.2px 5px),
     repeating-linear-gradient(135deg, var(--flag-line) 0 1.2px, var(--flag-bg) 1.2px 5px);
 }
-/* Value with a note shown in colour at the reader's request: ink and white diagonals over the colour, as on the map. */
+/* Value with a note shown in colour at the reader's request: ink and ground diagonals over the colour, as on the map. */
 .flaggedShown {
   background:
     repeating-linear-gradient(45deg, var(--ink) 0 1.2px, var(--map-bg) 1.2px 2.4px, transparent 2.4px 6px),
@@ -55,76 +161,153 @@
 }
 /* Unit the filter cannot evaluate: flat tint, dotted ink outline (no hatch). */
 .uneval {
-  background: var(--tint);
+  background: var(--surface-2);
   border: 1.5px dotted var(--ink);
+  box-shadow: none;
 }
 /* Unit outside the selection or the filter: warm grey dots, as on the map (never a blue). */
 .dimmed {
   background: radial-gradient(circle, var(--dim-dot) 0 0.9px, transparent 1.1px) 0 0 / 6px 6px, var(--dim-bg);
 }
-.extreme {
-  margin: 4px 0 0;
+
+/* ---- most affected units: name (opens the unit), value and marks ---- */
+.legend .top {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.top li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.pick,
+.pickText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 13px;
-  line-height: 1.45;
-  color: var(--ink-2);
+  font-weight: 600;
+  color: var(--ink);
+}
+.pick {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.pick:hover {
+  text-decoration-thickness: 2px;
+}
+.pickText {
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+}
+.topValue {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
-.note {
-  margin: 4px 0 0;
-  font-size: 13px;
-  line-height: 1.45;
+.mark {
   color: var(--muted);
 }
-.extreme + .note {
-  margin-top: 4px;
-}
 
-/* Notes on the classes: folded, so the legend over the map stays short. */
-.about {
-  margin-top: 8px;
+/* ---- foot: flagged values, notes on the classes ---- */
+.foot {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 13px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
 }
 .about > summary {
   display: inline-flex;
   align-items: center;
-  min-height: 32px;
+  min-height: 44px;
   font-size: 13px;
   font-weight: 600;
   color: var(--accent-ink);
   cursor: pointer;
 }
 .about[open] > summary {
-  margin-bottom: 2px;
+  min-height: 32px;
+}
+.extreme,
+.note {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.extreme {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.note {
+  color: var(--muted);
 }
 
-/* Phones: the four risk classes on one row, colour bar over class and range, so the key stays
-   visible above the bottom panel; the other marks follow on their own lines. */
-@media (max-width: 767.98px) {
-  .list.riskList {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    column-gap: 6px;
-    row-gap: 6px;
+/* Medium width (under a map on a tablet or a phone): two columns, title and classes on full rows. */
+@container legend (min-width: 340px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .riskList > li:not(.riskItem) {
+  .head,
+  .classes {
     grid-column: 1 / -1;
   }
-  .list li.riskItem {
-    flex-direction: column;
-    gap: 2px;
-    font-size: 12.5px;
+  .cell + .cell {
+    border-top: 1px solid var(--rule);
   }
-  .riskItem .swatch {
-    width: 100%;
-    height: 10px;
-    margin: 0;
+  .cell:nth-child(2n + 4) {
+    border-left: 1px solid var(--rule);
   }
-  .riskItem .sep {
-    display: none;
+}
+
+/* Wide (under a desktop map): one row of cells. */
+@container legend (min-width: 760px) {
+  .grid {
+    display: flex;
   }
-  .riskItem .range {
-    display: block;
-    color: var(--ink-2);
+  .cell {
+    flex: 1.2 1 0;
   }
-  .title {
-    margin-bottom: 6px;
+  .head {
+    flex: 0.95 1 0;
+  }
+  .classes {
+    flex: 2 1 0;
+  }
+  .cell + .cell,
+  .cell:nth-child(2n + 4) {
+    border-top: 0;
+    border-left: 1px solid var(--rule);
   }
 }
