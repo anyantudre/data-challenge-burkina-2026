@@ -60,10 +60,15 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--ink);
+  /* Night blue of the logo in light, the ink in dark (as the main buttons). */
+  --ink-fill: color-mix(in srgb, var(--obs-4) 46%, var(--ink));
+  background: var(--ink-fill);
   color: var(--on-ink);
   cursor: pointer;
   transition: transform var(--d-1) var(--ease-out);
+}
+:global(:root[data-theme="dark"]) .play {
+  --ink-fill: var(--ink);
 }
 .play:hover {
   opacity: 0.9;

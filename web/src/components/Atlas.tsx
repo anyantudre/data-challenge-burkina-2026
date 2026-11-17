@@ -1344,6 +1344,7 @@ export default function Atlas({
         {forecastYear != null && lastObserved != null && (
           <Segmented<"observe" | "prevu">
             label={t("bascule.aria")}
+            variant="raised"
             className={s.mode}
             value={isForecastView ? "prevu" : "observe"}
             onChange={(v) => {
@@ -1364,6 +1365,7 @@ export default function Atlas({
               },
               {
                 value: "prevu",
+                forecast: true,
                 lang: tc.attrs("annee.prevue", { annee: schoolYear(forecastYear) }).lang,
                 label: (
                   <>

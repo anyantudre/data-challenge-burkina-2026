@@ -44,9 +44,14 @@
   transform: scale(0.97);
 }
 .switch button[aria-pressed="true"] {
-  border-color: var(--ink);
-  background: var(--ink);
+  /* Night blue of the logo in light, the ink in dark (as the main buttons). */
+  --ink-fill: color-mix(in srgb, var(--obs-4) 46%, var(--ink));
+  border-color: var(--ink-fill);
+  background: var(--ink-fill);
   color: var(--on-ink);
+}
+:global(:root[data-theme="dark"]) .switch button[aria-pressed="true"] {
+  --ink-fill: var(--ink);
 }
 
 .tool {

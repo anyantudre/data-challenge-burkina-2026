@@ -232,6 +232,7 @@ export default function Ranking({
       {modeSwitch ? (
         <Segmented
           className={s.mode}
+          variant="raised"
           label={td("classement.mode")}
           value={isForecastView ? "forecast" : "observed"}
           onChange={(v) => modeSwitch.onChange(v === "forecast")}
@@ -247,6 +248,7 @@ export default function Ranking({
             },
             {
               value: "forecast",
+              forecast: true,
               label: (
                 <>
                   <span className={`${s.dot} ${s.dotFc}`} aria-hidden="true" />

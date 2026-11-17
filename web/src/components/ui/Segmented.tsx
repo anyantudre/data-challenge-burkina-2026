@@ -11,6 +11,8 @@ export interface SegmentedOption<T extends string> {
   ariaLabel?: string;
   lang?: string;
   title?: string;
+  /** Forecast option: its label takes the forecast hue when chosen. */
+  forecast?: boolean;
 }
 
 export interface SegmentedProps<T extends string> {
@@ -21,10 +23,20 @@ export interface SegmentedProps<T extends string> {
   onChange: (value: T) => void;
   /** Options drawn with an icon only. */
   iconOnly?: boolean;
+  /** "raised": a raised chip in a quiet trough (view settings); default: an ink pill (language, theme). */
+  variant?: "pill" | "raised";
   className?: string;
 }
 
-export default function Segmented<T extends string>({ label, value, options, onChange, iconOnly = false, className }: SegmentedProps<T>) {
+export default function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  iconOnly = false,
+  variant = "pill",
+  className,
+}: SegmentedProps<T>) {
   const index = Math.max(0, options.findIndex((o) => o.value === value));
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   // The thumb slides only after the first paint: the choice read on the client (stored language or
@@ -48,7 +60,7 @@ export default function Segmented<T extends string>({ label, value, options, onC
     <div
       role="radiogroup"
       aria-label={label}
-      className={[s.seg, iconOnly ? s.iconOnly : "", className ?? ""].filter(Boolean).join(" ")}
+      className={[s.seg, iconOnly ? s.iconOnly : "", variant === "raised" ? s.raised : "", className ?? ""].filter(Boolean).join(" ")}
       style={{ "--n": options.length, "--i": index } as CSSProperties}
       data-ready={ready || undefined}
       onKeyDown={onKeyDown}
@@ -66,6 +78,7 @@ export default function Segmented<T extends string>({ label, value, options, onC
           aria-label={o.ariaLabel}
           tabIndex={i === index ? 0 : -1}
           lang={o.lang}
+          data-forecast={o.forecast || undefined}
           title={o.title ?? o.ariaLabel}
           onClick={() => onChange(o.value)}
         >

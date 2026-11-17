@@ -55,11 +55,22 @@
   cursor: progress;
 }
 
+/* Solid fill of the main action and of the pill thumb: the night blue of the logo in light (the
+   observed blue folded into the ink), the ink itself in dark. */
+.primary,
+.thumb {
+  --ink-fill: color-mix(in srgb, var(--obs-4) 46%, var(--ink));
+}
+:global(:root[data-theme="dark"]) .primary,
+:global(:root[data-theme="dark"]) .thumb {
+  --ink-fill: var(--ink);
+}
+
 /* Main action in solid ink, like the thumb of the segments; the accent stays for focus and the
    active states. */
 .primary {
-  border-color: var(--ink);
-  background: var(--ink);
+  border-color: var(--ink-fill);
+  background: var(--ink-fill);
   color: var(--on-ink);
 }
 .primary::after {
@@ -116,7 +127,7 @@
   color: var(--accent-ink);
 }
 .iconBtn.primary {
-  background: var(--ink);
+  background: var(--ink-fill);
   color: var(--on-ink);
 }
 
@@ -172,7 +183,7 @@
   left: 3px;
   width: calc((100% - 6px) / var(--n));
   border-radius: var(--r-pill);
-  background: var(--ink);
+  background: var(--ink-fill);
   transform: translateX(calc(var(--i) * 100%));
 }
 .seg[data-ready] .thumb {
@@ -210,6 +221,27 @@
 }
 .iconOnly button {
   padding: 0;
+}
+/* Raised variant: a quiet trough, the chosen option on a raised chip; forecast in its hue. */
+.raised {
+  border-color: var(--rule);
+  border-radius: var(--r-2);
+  background: var(--surface-2);
+}
+.raised .thumb {
+  border-radius: 7px;
+  background: var(--surface);
+  box-shadow: var(--shadow-1), 0 0 0 1px var(--rule-strong);
+}
+.raised button {
+  border-radius: 7px;
+  font-weight: 500;
+}
+.raised button[aria-checked="true"] {
+  color: var(--ink);
+}
+.raised button[aria-checked="true"][data-forecast] {
+  color: var(--fc-4);
 }
 @media (prefers-reduced-motion: reduce) {
   .seg[data-ready] .thumb {
