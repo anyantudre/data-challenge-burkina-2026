@@ -43,10 +43,6 @@ export default async function FichePage({ params }: { params: Promise<{ pcode: s
   } catch {
     // keep the raw segment
   }
-  // The printable fiche stays in French and has no shell (A4 print).
-  return (
-    <div lang="fr">
-      <Fiche pcode={code} />
-    </div>
-  );
+  // The printable fiche has no shell (A4 print); it follows the reader's language.
+  return <Fiche pcode={code} />;
 }

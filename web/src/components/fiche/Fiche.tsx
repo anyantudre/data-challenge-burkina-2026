@@ -9,9 +9,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, type Source } from "@/lib/api";
-import { FORECAST_PALETTE, RISK_LABELS, RISK_THRESHOLDS, riskIndex, riskIndexOf } from "@/lib/classify";
-import { fmt as fmtBase, fmt1 as fmt1Base, LEVEL_LABEL, LEVEL_LABEL_PLURAL, ordinal, schoolYear } from "@/lib/format";
-import { useLang, useT } from "@/lib/i18n";
+import { FORECAST_PALETTE, RISK_THRESHOLDS, riskIndex, riskIndexOf } from "@/lib/classify";
+import { fmt as fmtBase, fmt1 as fmt1Base, ordinal, schoolYear } from "@/lib/format";
+import { useLang, useT, type Translator } from "@/lib/i18n";
 import { indicatorForRole } from "@/lib/indicators";
 import { nfAxis } from "@/lib/series";
 import type { GeoLevel, Indicator, IndicatorValues, Level, SeriesPoint, UnitCard } from "@/lib/types";
@@ -74,32 +74,35 @@ function fmtCount(v: number | null | undefined, unit?: string): string {
   return fmt(v, unit);
 }
 
-const lower = (s: string) => s.toLocaleLowerCase("fr-FR");
+/** Levels with their own words in the "fiche" namespace (niveau.*, niveaux.*). */
+const LEVEL_KEYS = new Set(["region", "region13", "province", "commune"]);
 
 // ---------- key figures of context (each with its own latest year) ----------
 
 interface ContextSpec {
   ids: string[];
+  /** Key of the label in the "fiche" namespace. */
   label: string;
   /** Replaces the school year when the measure is dated otherwise. */
   dated?: string;
+  /** Key of the remark in the "fiche" namespace. */
   remark?: string;
 }
 
 const CONTEXT: ContextSpec[] = [
-  { ids: ["taux_achevement_primaire"], label: "Taux d'achèvement du primaire" },
-  { ids: ["eleves_par_maitre_primaire"], label: "Élèves par enseignant au primaire" },
+  { ids: ["taux_achevement_primaire"], label: "contexte.achevement" },
+  { ids: ["eleves_par_maitre_primaire"], label: "contexte.eleves_par_enseignant" },
   {
     ids: ["ecoles_fermees_primaire_province", "ecoles_fermees_primaire"],
-    label: "Écoles primaires fermées",
-    remark: "valeur annuelle INSD, date non précisée",
+    label: "contexte.ecoles_fermees",
+    remark: "contexte.ecoles_fermees_remarque",
   },
   // CONASUR stopped publishing the situation by commune after March 2023: later school years
   // carry that last situation (see docs/sources/contexte.md).
-  { ids: ["pdi_total"], label: "Personnes déplacées internes", remark: "dernière situation publiée\u00a0: mars 2023" },
-  { ids: ["pop_5_14", "wp_pop_5_14"], label: "Population de 5 à 14 ans" },
+  { ids: ["pdi_total"], label: "contexte.pdi", remark: "contexte.pdi_remarque" },
+  { ids: ["pop_5_14", "wp_pop_5_14"], label: "contexte.population" },
   // One measure (2019), repeated every year in the data.
-  { ids: ["incidence_pauvrete"], label: "Incidence de la pauvreté", dated: "2019" },
+  { ids: ["incidence_pauvrete"], label: "contexte.pauvrete", dated: "2019" },
 ];
 
 interface ContextRow {
@@ -146,6 +149,9 @@ function niceStep(max: number): number {
 const SECOND = "var(--obs-3)";
 const SECOND_INK = "var(--obs-4)";
 
+/** Units written by this file, shown translated in the chart heads (API units are shown as they are). */
+const UNIT_KEY: Record<string, string> = { "écoles": "unite.ecoles", personnes: "unite.personnes", "élèves": "unite.eleves" };
+
 const axisLabel = (v: number) => (Math.abs(v) >= 1000 ? nfAxis.format(v) : fmt1(v));
 const shortYear = (y: number) => schoolYear(y);
 
@@ -180,6 +186,7 @@ function MiniChart({
   fcYear: number | null;
   sheetNotes: SheetNotes;
 }) {
+  const t = useT("fiche");
   const uid = useId().replace(/:/g, "");
   const W = 330;
   const H = 112;
@@ -203,7 +210,7 @@ function MiniChart({
   const top = Math.ceil(maxV / st) * st;
   const ys = (v: number) => m.t + ih - (Math.max(0, v) / top) * ih;
   const ticks: number[] = [];
-  for (let t = 0; t <= top + st / 2; t += st) ticks.push(t);
+  for (let v = 0; v <= top + st / 2; v += st) ticks.push(v);
 
   const notes = sheetNotes.list.filter((x) => x.chart === spec.key);
   // letters already drawn at a given year (two series sharing a note get one mark)
@@ -216,7 +223,13 @@ function MiniChart({
       ? main.points.find((p) => p.kind === "forecast" && p.year === fcYear && p.value != null) ?? null
       : null;
 
-  const label = `${spec.title}, ${spec.series.map((s) => s.name).join(" et ")}, de ${shortYear(years[0])} à ${shortYear(years[n - 1])}`;
+  const names = spec.series.map((s) => s.name);
+  const label = t("graph.aria", {
+    titre: spec.title,
+    series: names.length === 2 ? t("graph.series_deux", { a: names[0], b: names[1] }) : names.join(", "),
+    debut: shortYear(years[0]),
+    fin: shortYear(years[n - 1]),
+  });
 
   const out: ReactNode[] = [];
   // forecast column, behind everything
@@ -224,12 +237,12 @@ function MiniChart({
     out.push(<rect key="fcz" className={f.fcZone} x={x(fcPoint.year) - step / 2} y={m.t} width={step} height={ih} />);
   }
   // grid and y axis
-  ticks.forEach((t) => {
+  ticks.forEach((v) => {
     out.push(
-      <g key={`t${t}`}>
-        <line className={f.gl} x1={m.l} x2={W - m.r} y1={ys(t)} y2={ys(t)} />
-        <text className={f.ax} x={m.l - 4} y={ys(t) + 3} textAnchor="end">
-          {axisLabel(t)}
+      <g key={`t${v}`}>
+        <line className={f.gl} x1={m.l} x2={W - m.r} y1={ys(v)} y2={ys(v)} />
+        <text className={f.ax} x={m.l - 4} y={ys(v) + 3} textAnchor="end">
+          {axisLabel(v)}
         </text>
       </g>,
     );
@@ -271,7 +284,7 @@ function MiniChart({
           <g key={`np${y}`}>
             <rect className={f.np} x={bx} y={m.t + ih - 12} width={bw} height={12} fill={`url(#h${uid})`} />
             <text className={f.ax} x={x(y)} y={m.t + ih - 15} textAnchor="middle">
-              n.p.
+              {t("graph.np")}
             </text>
           </g>,
         );
@@ -374,7 +387,7 @@ function MiniChart({
     <figure className={f.chartBox}>
       <figcaption className={f.chartHead}>
         <h3>{spec.title}</h3>
-        <span>{spec.unit === "%" ? "en\u00a0%" : spec.unit}</span>
+        <span>{spec.unit === "%" ? t("graph.en_pct") : UNIT_KEY[spec.unit] ? t(UNIT_KEY[spec.unit]) : spec.unit}</span>
       </figcaption>
       {spec.series.length > 1 && (
         <p className={f.chartKey}>
@@ -407,13 +420,16 @@ function MiniChart({
       {spec.caption && <p className={f.cap}>{spec.caption}</p>}
       {fcPoint && (
         <p className={f.cap}>
-          {schoolYear(fcPoint.year)} : prévision {fmt(fcPoint.value, "%")}
           {fcPoint.lo != null && fcPoint.hi != null
             ? fcPoint.hi >= 100
-              ? `, intervalle à 80\u00a0%\u00a0: plus de ${fmt(fcPoint.lo, "%")} (borne écrêtée)`
-              : `, intervalle à 80\u00a0%\u00a0: ${fmt1(fcPoint.lo)} à ${fmt(fcPoint.hi, "%")}`
-            : ""}
-          .
+              ? t("graph.prevision_ecretee", { annee: schoolYear(fcPoint.year), valeur: fmt(fcPoint.value, "%"), bas: fmt(fcPoint.lo, "%") })
+              : t("graph.prevision_intervalle", {
+                  annee: schoolYear(fcPoint.year),
+                  valeur: fmt(fcPoint.value, "%"),
+                  bas: fmt1(fcPoint.lo),
+                  haut: fmt(fcPoint.hi, "%"),
+                })
+            : t("graph.prevision", { annee: schoolYear(fcPoint.year), valeur: fmt(fcPoint.value, "%") })}
         </p>
       )}
     </figure>
@@ -469,16 +485,17 @@ function SituationMap({ geo, pcode, name }: { geo: GeoLevel; pcode: string; name
     });
     return { list, W, H };
   }, [geo]);
+  const t = useT("fiche");
   const on = paths.list.find((p) => p.pcode === pcode);
   return (
     <figure className={f.loc}>
-      <svg viewBox={`-2 -2 ${paths.W + 4} ${paths.H + 4}`} role="img" aria-label={`Situation de ${name} dans le pays`}>
+      <svg viewBox={`-2 -2 ${paths.W + 4} ${paths.H + 4}`} role="img" aria-label={t("carte.aria", { nom: name })}>
         {paths.list.map((p) => (
           <path key={p.pcode} d={p.d} className={f.locUnit} />
         ))}
         {on && <path d={on.d} className={f.locOn} />}
       </svg>
-      <figcaption>Situation dans le pays</figcaption>
+      <figcaption>{t("carte.legende")}</figcaption>
     </figure>
   );
 }
@@ -486,6 +503,7 @@ function SituationMap({ geo, pcode, name }: { geo: GeoLevel; pcode: string; name
 // ---------- the fiche ----------
 
 export default function Fiche({ pcode }: { pcode: string }) {
+  const t = useT("fiche");
   const [state, setState] = useState<State>({ status: "loading" });
   const [today, setToday] = useState("");
   // Black and white preview of the printed page; the sheet is revealed from the left (clip-path).
@@ -536,8 +554,8 @@ export default function Fiche({ pcode }: { pcode: string }) {
 
   // The browser uses the document title as the default PDF file name.
   useEffect(() => {
-    if (card) document.title = `Fiche ${card.name} (${card.pcode})`;
-  }, [card]);
+    if (card) document.title = t("titre_document", { nom: card.name, code: card.pcode });
+  }, [card, t]);
 
   const view = useMemo(() => {
     if (state.status !== "ok") return null;
@@ -571,10 +589,10 @@ export default function Fiche({ pcode }: { pcode: string }) {
       const ind = byId.get(id);
       context.push({
         id,
-        label: c.label,
+        label: t(c.label),
         value: fmtCount(p.value, ind?.unit),
         when: c.dated ?? schoolYear(p.year),
-        remark: c.remark ?? "",
+        remark: c.remark ? t(c.remark) : "",
         estimated: !!p.is_estimated,
       });
     }
@@ -592,44 +610,44 @@ export default function Fiche({ pcode }: { pcode: string }) {
       !!s && s.points.filter((p) => p.kind === "observed" && p.value != null && years.includes(p.year)).length >= 2;
     const startNote = (s: ChartSeries) => {
       const first = observed(s.points).find((p) => years.includes(p.year));
-      return first && first.year > years[0] ? `Série disponible depuis ${schoolYear(first.year)}.` : undefined;
+      return first && first.year > years[0] ? t("graph.depuis", { annee: schoolYear(first.year) }) : undefined;
     };
 
     const candidates: (ChartSpec | null)[] = [];
-    const sAb = S(abId, "ensemble");
+    const sAb = S(abId, t("serie.ensemble"));
     if (enough(sAb))
-      candidates.push({ key: "ab", title: "Taux d'abandon", unit: "%", kind: "line", series: [sAb!], forecast: true });
-    const sF = S(indicatorForRole("abandon_filles", ids), "filles");
-    const sG = S(indicatorForRole("abandon_garcons", ids), "garçons");
+      candidates.push({ key: "ab", title: t("graph.taux_abandon"), unit: "%", kind: "line", series: [sAb!], forecast: true });
+    const sF = S(indicatorForRole("abandon_filles", ids), t("serie.filles"));
+    const sG = S(indicatorForRole("abandon_garcons", ids), t("serie.garcons"));
     if (enough(sF) && enough(sG)) {
       const lf = observed(sF!.points).at(-1);
       const lg = observed(sG!.points).find((p) => p.year === lf?.year);
       candidates.push({
         key: "fg",
-        title: "Abandon des filles et des garçons",
+        title: t("graph.filles_garcons"),
         unit: "%",
         kind: "line",
         series: [sF!, sG!],
         caption:
           lf && lg && lf.value != null && lg.value != null
-            ? `Écart ${schoolYear(lf.year)}\u00a0: ${points(lf.value - lg.value)} (filles moins garçons).`
+            ? t("graph.ecart", { annee: schoolYear(lf.year), ecart: points(lf.value - lg.value) })
             : undefined,
       });
     }
     const fermId = ["ecoles_fermees_primaire_province", "ecoles_fermees_primaire"].find((i) => card.series[i]) ?? null;
-    const sFerm = S(fermId, "écoles fermées");
+    const sFerm = S(fermId, t("serie.ecoles_fermees"));
     const fermPts = sFerm ? observed(sFerm.points).filter((p) => years.includes(p.year)) : [];
     const fermGap =
       fermPts.length > 1 && fermPts.at(-1)!.year - fermPts[0].year + 1 > fermPts.length;
     if (enough(sFerm))
       candidates.push({
         key: "ferm",
-        title: "Écoles primaires fermées",
+        title: t("graph.ecoles_fermees"),
         unit: "écoles",
         kind: "bars",
         series: [sFerm!],
         notPublished: true,
-        caption: [startNote(sFerm!), fermGap ? "n.p.\u00a0: non publié, ce qui ne veut pas dire zéro." : null]
+        caption: [startNote(sFerm!), fermGap ? t("graph.np_note") : null]
           .filter(Boolean)
           .join(" "),
       });
@@ -638,19 +656,19 @@ export default function Fiche({ pcode }: { pcode: string }) {
       if (!enough(s)) return null;
       return { key: id!, title, unit: byId.get(id!)?.unit ?? unitFallback, kind: "line", series: [s!], caption: startNote(s!) };
     };
-    candidates.push(lineSpec(indicatorForRole("eleves_par_maitre", ids), "Élèves par enseignant", "élèves"));
-    candidates.push(lineSpec(ids.includes("taux_achevement_primaire") ? "taux_achevement_primaire" : null, "Taux d'achèvement du primaire", "%"));
-    const sPdi = S(ids.includes("pdi_total") ? "pdi_total" : null, "personnes déplacées internes");
+    candidates.push(lineSpec(indicatorForRole("eleves_par_maitre", ids), t("graph.eleves_par_enseignant"), "élèves"));
+    candidates.push(lineSpec(ids.includes("taux_achevement_primaire") ? "taux_achevement_primaire" : null, t("graph.achevement"), "%"));
+    const sPdi = S(ids.includes("pdi_total") ? "pdi_total" : null, t("serie.pdi"));
     if (enough(sPdi))
       candidates.push({
         key: "pdi",
-        title: "Personnes déplacées internes",
+        title: t("graph.pdi"),
         unit: "personnes",
         kind: "bars",
         series: [sPdi!],
-        caption: [startNote(sPdi!), "Dernière situation publiée\u00a0: mars 2023."].filter(Boolean).join(" "),
+        caption: [startNote(sPdi!), t("graph.pdi_note")].filter(Boolean).join(" "),
       });
-    candidates.push(lineSpec(indicatorForRole("redoublement", ids), "Taux de redoublement", "%"));
+    candidates.push(lineSpec(indicatorForRole("redoublement", ids), t("graph.redoublement"), "%"));
     const charts = candidates.filter((c): c is ChartSpec => c != null).slice(0, 4);
 
     // sources actually used on the sheet
@@ -665,22 +683,23 @@ export default function Fiche({ pcode }: { pcode: string }) {
     const estimated = !!cur?.is_estimated;
     return {
       notes, abInd, cur, prev, fc, fcYear, rank, med, fcRank, riskClass, unstable, context, whenSet, years, charts, sources, estimated };
-  }, [state]);
+  }, [state, t]);
 
-  const levelWord = card ? lower(LEVEL_LABEL[card.level] ?? "unité") : "province";
-  const levelPlural = card ? lower(LEVEL_LABEL_PLURAL[card.level] ?? "unités") : "provinces";
+  const levelKey = card ? (LEVEL_KEYS.has(card.level) ? card.level : "unite") : "province";
+  const levelWord = t(`niveau.${levelKey}`);
+  const levelPlural = t(`niveaux.${levelKey}`);
   const region = card?.parents.find((p) => p.level === "region") ?? card?.parents[0] ?? null;
   const former =
     card?.former && card.level !== "region13"
       ? [
-          card.former.region ? `région ${card.former.region}` : null,
-          card.former.province && card.level !== "region" ? `province ${card.former.province}` : null,
+          card.former.region ? t("ancien.region", { nom: card.former.region }) : null,
+          card.former.province && card.level !== "region" ? t("ancien.province", { nom: card.former.province }) : null,
         ]
           .filter(Boolean)
           .join(", ")
       : "";
   const demo = state.status === "ok" && state.source === "demo";
-  // Back to the atlas on this unit, in the reader's language (the fiche itself stays in French).
+  // Back to the atlas on this unit, in the reader's language.
   const tc = useT("common");
   const ts = useT("shell");
   const { lang } = useLang();
@@ -694,22 +713,22 @@ export default function Fiche({ pcode }: { pcode: string }) {
     const { cur, prev, rank, med } = view;
     reading = (
       <>
-        En {schoolYear(cur.year)}, le taux d&apos;abandon au primaire est de <b>{fmt(cur.value, "%")}</b>
+        {t("lecture.debut", { annee: schoolYear(cur.year) })} <b>{fmt(cur.value, "%")}</b>
         {rank?.rank != null ? (
           <>
-            , <Ord n={rank.rank} /> sur {rank.n} {levelPlural}
+            , <Ord n={rank.rank} /> {t("lecture.rang_sur", { n: rank.n, niveaux: levelPlural })}
           </>
         ) : rank ? (
-          <>, non classée&nbsp;: valeur signalée (voir la note)</>
+          <>, {t("lecture.non_classee")}</>
         ) : null}
-        .{prev && prev.value != null && !prev.note ? ` Il était de ${fmt(prev.value, "%")} en ${schoolYear(prev.year)}.` : ""}
+        .{prev && prev.value != null && !prev.note ? ` ${t("lecture.precedent", { valeur: fmt(prev.value, "%"), annee: schoolYear(prev.year) })}` : ""}
         {med != null && rank
           ? rank.flagged > 0
-            ? ` La médiane des ${rank.n} ${levelPlural} classées est de ${fmt(med, "%")}.`
-            : ` La médiane des ${levelPlural} est de ${fmt(med, "%")}.`
+            ? ` ${t("lecture.mediane_classees", { n: rank.n, niveaux: levelPlural, valeur: fmt(med, "%") })}`
+            : ` ${t("lecture.mediane", { niveaux: levelPlural, valeur: fmt(med, "%") })}`
           : ""}
         {view.estimated && card.former?.province
-          ? ` Valeur estimée\u00a0: la ${levelWord} reprend le taux de l'ancienne province ${card.former.province}, scindée en 2025.`
+          ? ` ${t("lecture.estimee", { niveau: levelWord, nom: card.former.province })}`
           : ""}
         {cur.note ? ` ${cur.note}` : ""}
       </>
@@ -730,7 +749,7 @@ export default function Fiche({ pcode }: { pcode: string }) {
         <span className={f.spacer} />
         {demo && (
           <span className={f.demo} role="status">
-            Données de démonstration, sans valeur statistique
+            {t("demo")}
           </span>
         )}
         <Link href={backHref} className={buttonClass({ variant: "ghost", className: f.hideSm })} {...tc.attrs("action.retour_carte")}>
@@ -740,27 +759,26 @@ export default function Fiche({ pcode }: { pcode: string }) {
         <ThemeToggle />
       </header>
 
-      <main lang="fr" className={f.layout}>
+      <main className={f.layout}>
         <article
           ref={sheetRef}
           className={`${f.sheet} ${mono ? f.mono : ""}`}
           aria-busy={state.status === "loading"}
-          aria-label="Fiche au format A4"
+          aria-label={t("aria.feuille")}
         >
-          {state.status === "loading" && <p className={f.status}>Chargement de la fiche...</p>}
+          {state.status === "loading" && <p className={f.status}>{t("etat.chargement")}</p>}
           {state.status === "error" && (
             <p className={f.error} role="alert">
-              Fiche indisponible pour {pcode} : {state.message}
+              {t("etat.erreur", { code: pcode, message: state.message })}
             </p>
           )}
 
           {card && view && (
             <>
               <div className={f.top}>
-                <Image className={f.topLogo} src="/brand/logo.svg" alt="Karen-biiga, atlas du risque de décrochage scolaire" width={137} height={36} unoptimized />
+                <Image className={f.topLogo} src="/brand/logo.svg" alt={t("logo_alt")} width={137} height={36} unoptimized />
                 <span className={f.topMeta}>
-                  Fiche {levelWord}
-                  {today ? `, éditée le ${today}` : ""}
+                  {today ? t("haut.fiche_date", { niveau: levelWord, date: today }) : t("haut.fiche", { niveau: levelWord })}
                 </span>
               </div>
 
@@ -770,24 +788,24 @@ export default function Fiche({ pcode }: { pcode: string }) {
                   <dl className={f.meta}>
                     {region && region.pcode !== card.pcode && (
                       <div>
-                        <dt>{LEVEL_LABEL[region.level] ?? "Région"}</dt>
+                        <dt>{tc(LEVEL_KEYS.has(region.level) ? `niveau.${region.level}` : "niveau.region")}</dt>
                         <dd>{region.name}</dd>
                       </div>
                     )}
                     <div>
-                      <dt>Code</dt>
+                      <dt>{t("meta.code")}</dt>
                       <dd>{card.pcode}</dd>
                     </div>
                     {former && (
                       <div>
-                        <dt>Avant 2025</dt>
+                        <dt>{t("meta.avant_2025")}</dt>
                         <dd>{former}</dd>
                       </div>
                     )}
                     {view.estimated && (
                       <div>
-                        <dt>Valeurs</dt>
-                        <dd>estimées</dd>
+                        <dt>{t("meta.valeurs")}</dt>
+                        <dd>{t("meta.estimees")}</dd>
                       </div>
                     )}
                   </dl>
@@ -797,107 +815,104 @@ export default function Fiche({ pcode }: { pcode: string }) {
               </header>
 
               {view.cur ? (
-                <section className={f.band} aria-label="Chiffres observés">
+                <section className={f.band} aria-label={t("bande.aria")}>
                   <div>
-                    <span className={f.k}>Taux d&apos;abandon, {schoolYear(view.cur.year)}</span>
+                    <span className={f.k}>{t("bande.taux", { annee: schoolYear(view.cur.year) })}</span>
                     <span className={f.v}>{fmt(view.cur.value, "%")}</span>
-                    <span className={f.d}>CP1 à CM1</span>
+                    <span className={f.d}>{t("bande.classes")}</span>
                   </div>
                   <div>
-                    <span className={f.k}>Sur un an</span>
+                    <span className={f.k}>{t("bande.sur_un_an")}</span>
                     <span className={f.v}>
                       {view.prev?.value != null && view.cur.value != null && !view.prev.note && !view.cur.note
                         ? points(view.cur.value - view.prev.value)
-                        : "n.d."}
+                        : tc("mention.nd")}
                     </span>
                     <span className={f.d}>
                       {view.prev?.note || view.cur.note
-                        ? "valeur signalée, variation non calculée (voir la note)"
-                        : `par rapport à ${schoolYear(view.cur.year - 1)}`}
+                        ? t("bande.variation_signalee")
+                        : t("bande.par_rapport", { annee: schoolYear(view.cur.year - 1) })}
                     </span>
                   </div>
                   <div>
-                    <span className={f.k}>Rang observé</span>
+                    <span className={f.k}>{t("bande.rang")}</span>
                     <span className={f.v}>
                       {view.rank?.rank != null ? (
                         <>
-                          <Ord n={view.rank.rank} /> <small>sur {view.rank.n}</small>
+                          <Ord n={view.rank.rank} /> <small>{t("rang.sur", { n: view.rank.n })}</small>
                         </>
                       ) : view.rank ? (
-                        "non classée"
+                        t("bande.non_classee")
                       ) : (
-                        "n.d."
+                        tc("mention.nd")
                       )}
                     </span>
                     <span className={f.d}>
                       {view.rank && view.rank.rank == null
-                        ? "valeur signalée (voir la note)"
-                        : `1 = taux le plus élevé${
-                            view.rank && view.rank.flagged > 0
-                              ? ` ; ${view.rank.flagged} ${view.rank.flagged > 1 ? `${levelPlural} signalées non classées` : `${levelWord} signalée non classée`}`
-                              : ""
-                          }`}
+                        ? t("bande.rang_signalee")
+                        : view.rank && view.rank.flagged > 0
+                          ? t("bande.rang_lecture_signalees", { count: view.rank.flagged, niveau: levelWord, niveaux: levelPlural })
+                          : t("bande.rang_lecture")}
                     </span>
                   </div>
                   <div>
-                    <span className={f.k}>Médiane des {levelPlural}</span>
+                    <span className={f.k}>{t("bande.mediane", { niveaux: levelPlural })}</span>
                     <span className={f.v}>{fmt(view.med, "%")}</span>
                     <span className={f.d}>
-                      {schoolYear(view.cur.year)}
-                      {view.rank && view.rank.flagged > 0 ? `, ${view.rank.n} classées` : ""}
+                      {view.rank && view.rank.flagged > 0
+                        ? t("bande.mediane_classees", { annee: schoolYear(view.cur.year), n: view.rank.n })
+                        : schoolYear(view.cur.year)}
                     </span>
                   </div>
                 </section>
               ) : (
-                <p className={f.reading}>Pas de taux d&apos;abandon publié pour cette unité.</p>
+                <p className={f.reading}>{t("bande.pas_de_taux")}</p>
               )}
 
               {view.fcYear != null && fc && (
-                <section className={f.fcSec} aria-label={`Prévision du taux d'abandon, ${schoolYear(view.fcYear)}`}>
+                <section className={f.fcSec} aria-label={t("prevision.titre", { annee: schoolYear(view.fcYear) })}>
                   <div className={f.fcMain}>
-                    <h2>Prévision du taux d&apos;abandon, {schoolYear(view.fcYear)}</h2>
+                    <h2>{t("prevision.titre", { annee: schoolYear(view.fcYear) })}</h2>
                     <p className={f.fcLine}>
                       <span className={f.bigFc}>{fmt(fc.value, "%")}</span>
                       {view.riskClass && (
                         <span className={f.risk}>
                           <i className={f.sw} style={{ background: fcIdx >= 0 ? FORECAST_PALETTE[fcIdx] : undefined }} aria-hidden="true" />
-                          risque {view.riskClass}
+                          {t("prevision.risque", { classe: riskWord(tc, view.riskClass) })}
                         </span>
                       )}
-                      {view.unstable && <span className="badge-instable">prévision instable</span>}
+                      {view.unstable && <span className="badge-instable">{tc("mention.instable")}</span>}
                     </p>
                     {fc.lo != null && fc.hi != null && fc.value != null && <Interval lo={fc.lo} v={fc.value} hi={fc.hi} />}
                     <p className={f.fcText}>
                       {fc.lo != null && fc.hi != null ? (
                         <>
-                          Intervalle de prévision à 80&nbsp;%&nbsp;:{" "}
+                          {t("prevision.intervalle")}{" "}
                           <b>
                             {fc.hi >= 100
-                              ? `plus de ${fmt(fc.lo, "%")} (borne écrêtée à 100 %)`
-                              : `${fmt1(fc.lo)} à ${fmt(fc.hi, "%")}`}
+                              ? t("prevision.plus_de", { bas: fmt(fc.lo, "%") })
+                              : t("prevision.de_a", { bas: fmt1(fc.lo), haut: fmt(fc.hi, "%") })}
                           </b>
-                          , 8 chances sur 10 que le taux réel y tombe. Classes possibles&nbsp;: {possibleClasses(fc.lo, fc.hi)}.
+                          , {t("prevision.chances", { classes: possibleClasses(t, tc, fc.lo, fc.hi) })}
                         </>
                       ) : (
-                        "Intervalle de prévision non disponible."
+                        t("prevision.intervalle_nd")
                       )}{" "}
-                      Rang prévu&nbsp;:{" "}
+                      {t("prevision.rang")}{" "}
                       {view.fcRank ? (
                         <>
                           <b>
-                            <Ord n={view.fcRank.rank} /> sur {view.fcRank.n}
+                            <Ord n={view.fcRank.rank} /> {t("rang.sur", { n: view.fcRank.n })}
                           </b>
                           {card.level === "province" && <ProbableRank pcode={card.pcode} />}.
                         </>
                       ) : (
-                        "n.d."
+                        tc("mention.nd")
                       )}
                     </p>
                     {view.unstable && (
                       <p className={f.fcText}>
-                        La série compte {view.unstable.length} années signalées (
-                        {view.unstable.map((y) => schoolYear(y)).join(", ")})&nbsp;: le rang et la classe se lisent avec
-                        prudence.
+                        {t("prevision.instable", { n: view.unstable.length, annees: view.unstable.map((y) => schoolYear(y)).join(", ") })}
                       </p>
                     )}
                   </div>
@@ -905,8 +920,8 @@ export default function Fiche({ pcode }: { pcode: string }) {
                     <div className={f.fcSide}>
                       <Pupils n={view.cur.value} />
                       <p className={f.fcText}>
-                        <b>Environ {Math.round(view.cur.value)} élèves sur 100</b> ont quitté l&apos;école en{" "}
-                        {schoolYear(view.cur.year)} (taux observé).
+                        <b>{t("prevision.eleves_sur_100", { n: Math.round(view.cur.value) })}</b>{" "}
+                        {t("prevision.ont_quitte", { annee: schoolYear(view.cur.year) })}
                       </p>
                     </div>
                   )}
@@ -916,11 +931,9 @@ export default function Fiche({ pcode }: { pcode: string }) {
               {view.context.length > 0 && (
                 <section className={f.ctx} aria-labelledby="fiche-contexte">
                   <div className={f.secHead}>
-                    <h2 id="fiche-contexte">Contexte</h2>
+                    <h2 id="fiche-contexte">{t("contexte.titre")}</h2>
                     <span>
-                      {view.whenSet.size > 1
-                        ? "Dernière valeur disponible ; les indicateurs n'ont pas tous la même dernière année"
-                        : "Dernière valeur disponible"}
+                      {view.whenSet.size > 1 ? t("contexte.derniere_valeur_diverse") : t("contexte.derniere_valeur")}
                     </span>
                   </div>
                   <dl className={f.ctxGrid}>
@@ -930,7 +943,7 @@ export default function Fiche({ pcode }: { pcode: string }) {
                         <dd>
                           <span className={f.num}>
                             {r.value}
-                            {r.estimated ? <abbr title="valeur estimée">*</abbr> : null}
+                            {r.estimated ? <abbr title={t("contexte.valeur_estimee")}>*</abbr> : null}
                           </span>{" "}
                           <span className={f.when}>{r.when}</span>
                           {r.remark && <span className={f.remark}>{r.remark}</span>}
@@ -942,7 +955,7 @@ export default function Fiche({ pcode }: { pcode: string }) {
               )}
 
               {view.charts.length > 0 && (
-                <section className={f.charts} aria-label="Évolution">
+                <section className={f.charts} aria-label={t("graph.aria_section")}>
                   {view.charts.map((c) => (
                     <MiniChart key={c.key} spec={c} years={view.years} fcYear={view.fcYear} sheetNotes={view.notes} />
                   ))}
@@ -951,30 +964,32 @@ export default function Fiche({ pcode }: { pcode: string }) {
 
               <footer className={f.foot}>
                 <p>
-                  <b>Sources.</b> {view.sources.join(" ; ")}
-                  {view.sources.length ? " ; " : ""}contours&nbsp;: OCHA HDX, COD-AB v03.
+                  <b>{t("pied.sources")}</b> {view.sources.join(" ; ")}
+                  {view.sources.length ? " ; " : ""}
+                  {t("pied.contours")}
                 </p>
                 <p>
-                  <b>Lecture des années.</b> «&nbsp;{schoolYear(view.cur?.year ?? 2023)} » est l&apos;année scolaire pendant
-                  laquelle les élèves ont quitté l&apos;école&nbsp;; le taux est publié dans l&apos;annuaire{" "}
-                  {schoolYear((view.cur?.year ?? 2023) + 1)}. Méthode détaillée&nbsp;: page «&nbsp;Méthode et
-                  sources&nbsp;» de l&apos;atlas.
-                  {view.context.some((r) => r.estimated) ? " * Valeur estimée (province issue d'une scission en 2025)." : ""}
-                  {demo ? " Données de démonstration, sans valeur statistique." : ""}
+                  <b>{t("pied.lecture_titre")}</b>{" "}
+                  {t("pied.lecture", {
+                    annee: schoolYear(view.cur?.year ?? 2023),
+                    annuaire: schoolYear((view.cur?.year ?? 2023) + 1),
+                  })}
+                  {view.context.some((r) => r.estimated) ? ` ${t("pied.estimee")}` : ""}
+                  {demo ? ` ${t("demo")}.` : ""}
                 </p>
               </footer>
             </>
           )}
         </article>
 
-        <aside className={f.aside} aria-label="Actions de la fiche">
+        <aside className={f.aside} aria-label={t("actions.aria")}>
           <div className={f.card}>
-            <h2>Actions</h2>
+            <h2>{t("actions.titre")}</h2>
             <Button variant="primary" icon="print" onClick={() => window.print()} disabled={!card}>
-              Imprimer ou enregistrer en PDF
+              {t("actions.imprimer")}
             </Button>
             <Button icon="report" aria-pressed={mono} onClick={toggleMono} disabled={!card}>
-              Aperçu noir et blanc
+              {t("actions.noir_blanc")}
             </Button>
             <Link href={backHref} className={buttonClass({ variant: "ghost" })} {...tc.attrs("action.retour_carte")}>
               <Icon name="carte" size="md" />
@@ -982,13 +997,13 @@ export default function Fiche({ pcode }: { pcode: string }) {
             </Link>
           </div>
           <div className={f.card}>
-            <h2>Version imprimée</h2>
+            <h2>{t("impression.titre")}</h2>
             <ul>
-              <li>A4 portrait, une seule page.</li>
-              <li>Noir et blanc lisible&nbsp;: classes en niveaux de gris, valeurs écrites.</li>
-              <li>Garçons en pointillé, filles en trait plein.</li>
-              <li>Toujours en clair, jamais en mode sombre.</li>
-              <li>Les boutons ne s&apos;impriment pas.</li>
+              <li>{t("impression.a4")}</li>
+              <li>{t("impression.noir_blanc")}</li>
+              <li>{t("impression.traits")}</li>
+              <li>{t("impression.clair")}</li>
+              <li>{t("impression.boutons")}</li>
             </ul>
           </div>
         </aside>
@@ -997,11 +1012,20 @@ export default function Fiche({ pcode }: { pcode: string }) {
   );
 }
 
+/** Keys of the risk classes in the "common" namespace, in the order of the classes (lib/classify). */
+const RISK_KEYS = ["risque.faible", "risque.modere", "risque.eleve", "risque.tres_eleve"] as const;
+
+/** Risk class word in the reader's language (the class from the API is French). */
+function riskWord(tc: Translator, cls: string): string {
+  const i = riskIndex(cls);
+  return i >= 0 ? tc(RISK_KEYS[i]) : cls;
+}
+
 /** Class words a forecast interval spans: "modéré à très élevé". */
-function possibleClasses(lo: number, hi: number): string {
+function possibleClasses(t: Translator, tc: Translator, lo: number, hi: number): string {
   const a = Math.max(0, riskIndexOf(lo));
   const b = Math.max(a, riskIndexOf(Math.min(hi, 99.9)));
-  return a === b ? RISK_LABELS[a] : `${RISK_LABELS[a]} à ${RISK_LABELS[b]}`;
+  return a === b ? tc(RISK_KEYS[a]) : t("prevision.classes_de_a", { a: tc(RISK_KEYS[a]), b: tc(RISK_KEYS[b]) });
 }
 
 /**
@@ -1010,10 +1034,11 @@ function possibleClasses(lo: number, hi: number): string {
  * at most); the sentence under it carries the exact values.
  */
 function Interval({ lo, v, hi }: { lo: number; v: number; hi: number }) {
+  const t = useT("fiche");
   const max = Math.min(100, Math.max(40, Math.ceil(hi / 20) * 20));
   const p = (x: number) => `${Math.max(0, Math.min(100, (x / max) * 100)).toFixed(2)}%`;
   const edges = [0, ...RISK_THRESHOLDS, max];
-  const label = `Prévision ${fmt(v, "%")}, intervalle de ${fmt1(lo)} à ${fmt(Math.min(hi, 100), "%")}, sur les classes de risque`;
+  const label = t("intervalle.aria", { valeur: fmt(v, "%"), bas: fmt1(lo), haut: fmt(Math.min(hi, 100), "%") });
   return (
     <div className={f.ivlWrap}>
       <div className={f.ivl} role="img" aria-label={label}>
@@ -1055,6 +1080,7 @@ function Pupils({ n }: { n: number }) {
  * is shown until everything is loaded, nor when /model gives no residuals.
  */
 function ProbableRank({ pcode }: { pcode: string }) {
+  const t = useT("fiche");
   const table = useProvinceTable();
   const model = useModelInfo();
   const range = useMemo(() => {
@@ -1065,7 +1091,7 @@ function ProbableRank({ pcode }: { pcode: string }) {
   if (!range) return null;
   return (
     <>
-      , probablement entre <Ord n={range.p10} /> et <Ord n={range.p90} />
+      , {t("prevision.probablement_entre")} <Ord n={range.p10} /> {t("prevision.et")} <Ord n={range.p90} />
     </>
   );
 }
