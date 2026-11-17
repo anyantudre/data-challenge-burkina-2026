@@ -71,18 +71,18 @@ def _summary(name: str, out: dict) -> str:
             u = out["unite"]
             s = f"{u['nom']}, {u['niveau']}{nb}: {len(out['indicateurs'])} indicateur(s)"
             if out.get("fiche_prevision"):
-                s += f", prévision {out['fiche_prevision']['annee']}"
+                s += f", prévision {out['fiche_prevision']['annee']}/{(out['fiche_prevision']['annee'] + 1) % 100:02d}"
             return s
         if name == "rank_units":
             return (f"{len(out['unites'])} unité(s) sur {out['stats']['n']}, "
-                    f"{out['indicateur']['id']} {out['annee']}")
+                    f"{out['indicateur']['libelle']}, {out['annee_scolaire']}")
         if name == "compare_units":
             return f"{len(out['unites'])} unités, {len(out['comparaison'])} indicateur(s)"
         if name == "screen_units":
             return (f"{len(out['retenues'])} province(s) retenue(s), "
                     f"{len(out['non_evaluables'])} non évaluable(s)")
         if name == "forecast":
-            return f"Prévision {out['annee']}{nb}: {len(out['previsions'])} unité(s)"
+            return f"Prévision {out['annee_scolaire']}{nb}: {len(out['previsions'])} unité(s)"
         if name == "search_docs":
             return f"{len(out['passages'])} passage(s) de la méthode"
     except (KeyError, TypeError):
