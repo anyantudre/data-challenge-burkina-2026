@@ -300,8 +300,8 @@ function Loaded({
   })();
 
   const audio = card.audio ? (
-    <section className={s.section}>
-      <AudioSummary audio={card.audio} source={source} />
+    <section className={s.section} id="resume-audio">
+      <AudioSummary audio={card.audio} source={source} anchor="resume-audio" />
     </section>
   ) : null;
   const audioFirst = lang === "mos";
@@ -341,6 +341,11 @@ function Loaded({
               <>
                 <Ordinal n={obsRankShown.rank} /> <small>{t("rang.sur", { n: obsRankShown.n })}</small>
                 {obsRankShown.tie ? <small className={s.tie}> {t("rang.ex_aequo")}</small> : null}
+              </>
+            ) : ref?.note ? (
+              // A flagged value is never ranked (same wording as the printable fiche).
+              <>
+                {t("unite.non_classee")} <small>{t("unite.non_classee_raison")}</small>
               </>
             ) : (
               tc("mention.nd")

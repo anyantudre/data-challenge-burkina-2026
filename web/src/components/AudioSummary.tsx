@@ -3,7 +3,7 @@
 // Audio summary of a unit in Mooré: nothing is shown until the generated file exists. The voice is a
 // synthetic voice and the Mooré text a machine translation not yet reviewed: both are said next to
 // the player. Never autoplays; the Mooré and French texts sit under the player, folded.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { mediaUrl, type Source } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import type { UnitAudio } from "@/lib/types";
@@ -16,13 +16,38 @@ function clock(t: number): string {
   return `${m}:${String(sec).padStart(2, "0")}`;
 }
 
-export default function AudioSummary({ audio, source }: { audio: UnitAudio | null | undefined; source: Source }) {
+// A link ending in #<anchor> (the Mooré list of fiches) brings the player into view once per page
+// load and puts focus on its play button; later unit changes leave the scroll alone.
+let anchorDone = false;
+
+export default function AudioSummary({
+  audio,
+  source,
+  anchor,
+}: {
+  audio: UnitAudio | null | undefined;
+  source: Source;
+  anchor?: string;
+}) {
   if (!audio?.url) return null;
-  return <Player audio={audio} src={mediaUrl(audio.url, source)} />;
+  return <Player audio={audio} src={mediaUrl(audio.url, source)} anchor={anchor} />;
 }
 
-function Player({ audio, src }: { audio: UnitAudio; src: string }) {
+function Player({ audio, src, anchor }: { audio: UnitAudio; src: string; anchor?: string }) {
   const ref = useRef<HTMLAudioElement>(null);
+  const box = useRef<HTMLElement>(null);
+  const playBtn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!anchor || anchorDone || window.location.hash !== `#${anchor}`) return;
+    anchorDone = true;
+    // Wait one frame so the panel (or the phone sheet) has laid out.
+    const id = window.requestAnimationFrame(() => {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      box.current?.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+      playBtn.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [anchor]);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -39,7 +64,7 @@ function Player({ audio, src }: { audio: UnitAudio; src: string }) {
   };
 
   return (
-    <section className={s.audio} aria-label={t("audio.titre", { langue: lang })}>
+    <section ref={box} className={s.audio} aria-label={t("audio.titre", { langue: lang })}>
       <div className={s.head}>
         <h3 className={s.title}>{t("audio.titre", { langue: lang })}</h3>
         {duration > 0 && <span className={s.dur}>{clock(duration)}</span>}
@@ -73,6 +98,7 @@ function Player({ audio, src }: { audio: UnitAudio; src: string }) {
       ) : (
         <div className={s.row}>
           <button
+            ref={playBtn}
             type="button"
             className={s.play}
             onClick={toggle}

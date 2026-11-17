@@ -36,19 +36,6 @@
 .demo strong {
   font-weight: 600;
 }
-.headLink {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  margin: -12px 0;
-  font-weight: 600;
-  color: var(--accent-ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.headLink:hover {
-  color: var(--ink);
-}
 
 .body {
   --left-w: 300px;
@@ -263,7 +250,9 @@
   justify-content: space-between;
 }
 .mapTitle {
-  flex: 1 1 280px;
+  /* The title always takes its own line and the tools sit under it, so the real title replacing
+     « Chargement… » never pushes the map down. */
+  flex: 1 1 100%;
   min-width: 0;
   font-size: 19px;
   line-height: 1.3;
@@ -540,9 +529,6 @@
   .masthead .spacer {
     display: none;
   }
-  .headLink {
-    margin: 0;
-  }
   .body,
   .body.leftClosed,
   .body.rightClosed {
@@ -712,10 +698,6 @@
   .inShell > .masthead {
     padding: 10px 16px;
   }
-}
-/* The shell's rail already links to the method page. */
-.inShell > .masthead .headLink {
-  display: none;
 }
 
 /* ---------- print: title, map, legend and sources on one page ---------- */

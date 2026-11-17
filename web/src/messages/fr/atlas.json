@@ -207,6 +207,8 @@
   "unite.valeur": "Valeur",
   "unite.sur_un_an": "Sur un an",
   "unite.rang_observe": "Rang observé",
+  "unite.non_classee": "non classée",
+  "unite.non_classee_raison": "(valeur signalée)",
   "unite.filles_garcons": "Filles {f} · Garçons {g}",
   "unite.ecart_nul": "(même taux)",
   "unite.ecart_filles_moins": "(filles\u00a0: {v} de moins)",
