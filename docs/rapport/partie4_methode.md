@@ -8,7 +8,7 @@ Nous prévoyons le **taux d'abandon publié par la DGESS** dans les annuaires st
 
 Deux particularités du taux publié, à garder en tête :
 - les fermetures d'écoles pour insécurité sont comptées comme abandons ;
-- un taux négatif (plus d'élèves entrés que sortis) est ramené à 0 par la DGESS.
+- un taux qui serait négatif (plus d'élèves entrés que sortis) est publié à 0.
 
 ## 4.2 Le découpage géographique
 
@@ -48,7 +48,7 @@ Mesures rapportées : MAE, RMSE (pénalise les grosses erreurs), biais (positif 
 | `gbm_robuste` | Même gradient boosting, avec une perte en erreur absolue : les années de choc pèsent moins dans l'apprentissage. |
 
 Les 24 variables, toutes connues à la rentrée de l'année t :
-- historique : abandon en t-1 et en t-2 ; en t-1, abandon recalculé depuis les effectifs, redoublement, part des classes dont l'abandon publié a été ramené à 0, promotion du CM1, rapport des effectifs entre t et t-1 ;
+- historique : abandon en t-1 et en t-2 ; en t-1, abandon recalculé depuis les effectifs, redoublement, part des classes dont l'abandon est publié à 0, promotion du CM1, rapport des effectifs entre t et t-1 ;
 - offre scolaire : élèves, élèves par maître, élèves par salle, écoles, population de 5 à 14 ans ;
 - contexte : déplacés internes, dont enfants, déplacés pour 1 000 enfants de 5 à 14 ans, pauvreté ;
 - satellite : 8 composantes (ae_pc1 à ae_pc8) des images de l'année civile t-1.
@@ -83,7 +83,7 @@ L'atlas range chaque prévision selon le taux prévu, arrondi à une décimale c
 
 ## 4.8 Les variables écartées
 
-- **Écoles fermées** (`ecoles_fermees`, `part_ecoles_fermees`) : écartées de tous les modèles. L'INSD les publie par année civile, et le chiffre d'une année civile n'est pas connu à la rentrée : il faudrait prendre l'année précédente. Le détail est dans le dictionnaire de données (`docs/dictionnaire_donnees.md`, table `feat_province_annee`, ligne `ecoles_fermees`).
+- **Écoles fermées** (`ecoles_fermees`, `part_ecoles_fermees`) : écartées de tous les modèles. L'INSD les publie par année civile. La table de travail les joint déjà avec l'année civile précédente (t-1), seule connue à la rentrée, mais la date exacte de mesure de ces chiffres n'est pas confirmée : la variable reste donc hors des modèles. Le détail est dans le dictionnaire de données (`docs/dictionnaire_donnees.md`, table `feat_province_annee`, ligne `ecoles_fermees`).
 - **Variables vides au test ou à la prévision** : aucune dans la table utilisée. Une variable vide au moment de prévoir serait retirée : le modèle ne verrait que des valeurs imputées.
 - **Modèle retenu** : `mediane_province` ne lit aucune variable de contexte, seulement l'historique d'abandon de la province.
 
@@ -91,10 +91,10 @@ L'atlas range chaque prévision selon le taux prévu, arrondi à une décimale c
 - Cible CP1 à CM1, pondérée par les élèves : data/gold/livraison_v3/LISEZ-MOI.txt (y_abandon) ; data/gold/livraison_v3/dim_indicator, ligne abandon_primaire, colonne description ; docs/dictionnaire_donnees.md, feat_province_annee, colonne y_abandon.
 - CM2 sans abandon publié : docs/dictionnaire_donnees.md, fct_flux_scolaire, colonne classe.
 - "3 lignes sur 135 en 2022" en moyenne simple : data/gold/livraison_v3/mart_abandon_province, colonne methode = moyenne_simple, comptée par annee (2022 : 3 ; autres années : 0 ; 135 lignes par année).
-- Convention annee = année de début, 2024 = 2024/25 : docs/dictionnaire_donnees.md, ligne 5 ; docs/organisation_equipe.md (colonne annee du contrat) ; année pendant laquelle les élèves abandonnent, publiée en t+1 : data/gold/livraison_v3/LISEZ-MOI.txt et pipeline/model/contrat.py (docstring).
-- Taux négatif ramené à 0, fermetures comptées comme abandons : data/gold/livraison_v3/LISEZ-MOI.txt, "Points d'attention" ; docs/dictionnaire_donnees.md, fct_flux_scolaire, colonne taux_abandon.
+- Convention annee = année de début, 2024 = 2024/25 : docs/dictionnaire_donnees.md, ligne 5 ; pipeline/model/contrat.py (colonne annee du contrat) ; année pendant laquelle les élèves abandonnent, publiée en t+1 : data/gold/livraison_v3/LISEZ-MOI.txt et pipeline/model/contrat.py (docstring).
+- Taux qui serait négatif publié à 0, fermetures comptées comme abandons : data/gold/livraison_v3/LISEZ-MOI.txt, "Points d'attention" ; docs/dictionnaire_donnees.md, fct_flux_scolaire, colonne taux_abandon.
 - 45 anciennes provinces, 13 régions : data/gold/livraison_v3/LISEZ-MOI.txt ; data/gold/livraison_v3/dim_province (45 lignes).
-- 47 provinces 2025, 43 inchangées, 4 issues du Soum et de la Tapoa, 17 et 13 régions pondérées par les élèves sans intervalle : docs/organisation_equipe.md, "Passage au découpage 2025".
+- 47 provinces 2025, 43 inchangées, 4 issues du Soum et de la Tapoa, 17 et 13 régions pondérées par les élèves sans intervalle : dbt/models/marts/fct_indicator.sql (passage au découpage 2025).
 - Apprentissage 2016 à 2022, test 2023, prévision 2024 : data/gold/livraison_v3/feat_province_annee, colonne split (min/max de annee par split) ; data/gold/livraison_v3/LISEZ-MOI.txt ; modele_evaluation.json, clés annee_test = [2023], annee_prevision = [2024].
 - Backtest 2020, 2021, 2022 : data/gold/modele_evaluation.json, clé annees_backtest.
 - "au moins deux années pour apprendre" : pipeline/model/entrainement.py, fonction _origines.

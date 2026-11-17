@@ -36,7 +36,7 @@ Carte en ligne : [LIEN À COMPLÉTER]
 - Le modèle retenu suit le **niveau habituel** de chaque province. Il ne prévoit pas un choc nouveau et réagit lentement à une amélioration. Kossin, Koulpélogo et Bam, très surestimées en 2023, restent haut dans le classement 2024 : leur rang est à confirmer avec les acteurs locaux.
 - Les intervalles sont **larges** (environ 25 points pour une province médiane). Ils disent l'incertitude générale, pas celle de chaque province.
 - Les scores de fiabilité reposent sur **une seule année de test**.
-- Le modèle prévoit le **taux publié**, avec ses conventions (fermetures comptées comme abandons, taux négatifs ramenés à 0).
+- Le modèle prévoit le **taux publié**, avec ses conventions (fermetures comptées comme abandons, taux qui seraient négatifs publiés à 0).
 
 ## Suites
 
@@ -50,9 +50,9 @@ Carte en ligne : [LIEN À COMPLÉTER]
 - Rangs, taux prévus arrondis à une décimale par la règle _round1 de api/main.py (Yagha 37.48 donne 37,5 ; Loroum 27.89 donne 27,9 ; Tapoa 27.25 donne 27,3), positions Soum 4e, Séno 5e, Oudalan 7e, Kompienga 10e, Namentenga 6e, Koulpélogo 8e, Kossin 9e : data/gold/forecast_province.parquet, sexe = "T", annee = 2024, colonne value triée ; noms et régions : data/gold/livraison_v3/dim_province, colonnes province_nom, region13_nom.
 - "quatre anciennes provinces du Sahel" : dim_province, region13_nom = "Sahel" (Oudalan, Séno, Soum, Yagha : 4 lignes).
 - 7 provinces 2025 en très élevé : règle api/main.py (_round1, RISK_CLASSES) appliquée à forecast_province.parquet sexe = "T", provinces_2025 de dim_province (Tapoa et Soum comptent 2 chacune). Calcul du rédacteur, à recontrôler contre l'API.
-- Reprise de la prévision par les provinces issues du Soum et de la Tapoa : docs/organisation_equipe.md, "Passage au découpage 2025".
+- Reprise de la prévision par les provinces issues du Soum et de la Tapoa : dbt/models/marts/fct_indicator.sql (passage au découpage 2025).
 - Yagha en tête pour F et G : forecast_province.parquet, sexe = "F" (40,05) et "G" (35,47).
-- Fermetures comptées comme abandons, taux négatifs ramenés à 0 : data/gold/livraison_v3/LISEZ-MOI.txt, "Points d'attention".
+- Fermetures comptées comme abandons, taux qui seraient négatifs publiés à 0 : data/gold/livraison_v3/LISEZ-MOI.txt, "Points d'attention".
 - Seuils des classes : api/main.py, RISK_CLASSES.
 - Intervalle à 80 % : modele_evaluation.json, intervalle_prevision.niveau = 0.8.
 - Intervalle de rang, prévision instable (au moins deux années atypiques) : web/src/app/methode/ModelSection.tsx, dernier paragraphe de la section Incertitude.
@@ -61,5 +61,5 @@ Carte en ligne : [LIEN À COMPLÉTER]
 - Kossin, Koulpélogo, Bam surestimées en 2023 : data/gold/predictions_test.parquet, model = "mediane_province", sexe = "T" (écarts +20,40, +14,93, +14,39) ; rangs 2024 (9, 8, 13) : forecast_province.parquet.
 - Une seule année de test : modele_evaluation.json, clé annee_test = [2023].
 - Écoles fermées, année civile précédente : modele_evaluation.json, variables_ecartees.date_a_confirmer ; pipeline/model/contrat.py, A_CONFIRMER ; docs/dictionnaire_donnees.md, colonne ecoles_fermees.
-- Rapports mensuels ESU sur les écoles fermées et rouvertes : docs/analyse_challenge.md, section 4.
+- Rapports mensuels ESU sur les écoles fermées et rouvertes : docs/sources/contexte.md.
 -->

@@ -23,11 +23,11 @@ Points à valider par l'équipe avant dépôt :
 - [À VÉRIFIER : toutes les pull requests ont-elles bien été relues par l'autre membre ?]
 
 <!-- SOURCES DES CHIFFRES
-- Limite 20 à 2 000 caractères : docs/analyse_challenge.md, section 1, "Déclaration d'usage de l'IA obligatoire". Texte à coller : 1 454 caractères au comptage du rédacteur (à recompter après modification).
+- Limite 20 à 2 000 caractères : Document du challenge (PDF des organisateurs, hors dépôt), déclaration d'usage de l'IA. Texte à coller : 1 454 caractères au comptage du rédacteur (à recompter après modification).
 - "13 novembre" : consigne de l'équipe transmise au rédacteur, non traçable dans le dépôt (rapport de vérification v1).
-- Pull requests relues, CI (tests Python, dbt build, npm run build) : docs/organisation_equipe.md, "Règles GitHub".
+- Pull requests relues, CI (tests Python, dbt build, npm run build) : .github/workflows/ci.yml.
 - Agent vérificateur puis relecture humaine : rapport de vérification v1 (hors dépôt, dossier controles).
-- Notes cachées non suivies : docs/analyse_challenge.md, section 2, "Texte caché dans le fichier".
+- Notes cachées non suivies : pipeline/common (empreintes des notes cachées) ; tests/test_anonymat.py.
 - Assistant de l'atlas, ordre Claude, Gemini, Groq : docs/agent-contract.md, variable AGENT_PROVIDERS (par défaut anthropic,gemini,groq) ; mode guidé : docs/agent-contract.md, champ mode (llm, guide) et AGENT_DAILY_TOKENS ; contrôle des chiffres : docs/agent-contract.md, événement check (EvCheck, nombres absents des sorties d'outils soulignés).
 - Mooré : pipeline/fiches/audio_moore.py (docstring : traduction par modèle, voix de synthèse, GPU local) ; README.md (make audio-mt, make audio-tts, make ui-mos « traduction automatique, non relue ») ; docs/agent-contract.md, TranslateResponse.mention « traduction automatique, non relue » et AudioSpec (voix_synthese, traduction_auto). pipeline/fiches/corrections_mos.json ne contient que sa notice, aucune correction.
 -->

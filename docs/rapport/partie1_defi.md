@@ -25,14 +25,14 @@ Le taux d'abandon publié par la DGESS (annuaires statistiques du primaire), sur
 La partie 6 dit où le risque est le plus fort et comment utiliser ces outils pour l'anticiper.
 
 <!-- SOURCES DES CHIFFRES
-- "Défi 1", libellé exact de la question : docs/analyse_challenge.md, ligne 14 (paragraphe "Défi 1").
+- "Défi 1", libellé exact de la question : Document du challenge (PDF des organisateurs, hors dépôt), présentation des défis.
 - Fermetures d'écoles qui font bondir l'abandon : data/gold/livraison_v3/LISEZ-MOI.txt, "Points d'attention" (plus de 50 % dans certaines provinces en 2021/22).
-- "13 régions" (ancien découpage) : docs/analyse_challenge.md, section 2 ; data/gold/livraison_v3/LISEZ-MOI.txt (fct_region_dgess : 13 régions).
-- "17 régions, 47 provinces" (découpage 2025) : docs/organisation_equipe.md, paragraphe "Passage au découpage 2025" ; docs/analyse_challenge.md, section 4 (HDX COD-AB v03 : 17 régions, 47 provinces).
+- "13 régions" (ancien découpage) : data/gold/livraison_v3/LISEZ-MOI.txt (fct_region_dgess : 13 régions).
+- "17 régions, 47 provinces" (découpage 2025) : dbt/models/marts/fct_indicator.sql (passage au découpage 2025) ; docs/sources_donnees.md (HDX COD-AB v03 : 17 régions, 47 provinces).
 - "CP1 à CM1" : data/gold/livraison_v3/LISEZ-MOI.txt (y_abandon) ; data/gold/livraison_v3/dim_indicator, ligne abandon_primaire, colonne label.
 - "2024/25" année prévue : data/gold/modele_evaluation.json, clé annee_prevision = [2024] ; convention 2024 = 2024/25 : docs/dictionnaire_donnees.md, ligne 5.
 - "intervalle à 80 %" : data/gold/modele_evaluation.json, clé intervalle_prevision.niveau = 0.8.
 - Taux publié un an plus tard (annuaire t+1) : data/gold/livraison_v3/LISEZ-MOI.txt, "CONVENTION D'ANNÉE".
 - Fermetures comptées comme abandons : data/gold/livraison_v3/LISEZ-MOI.txt, "Points d'attention".
-- Fiches audio en mooré, bascule 13/17 régions : docs/organisation_equipe.md (Mar. 17) ; docs/planification.md (Mar. 17).
+- Fiches audio en mooré, bascule 13/17 régions : pipeline/fiches/audio_moore.py ; niveau region13 de l'API (docs/api-contract.md).
 -->
