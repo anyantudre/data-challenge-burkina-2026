@@ -66,6 +66,8 @@ export interface ChoroplethMapProps {
   pending?: boolean;
   /** Units of the comparison basket (said in the accessible name of each unit). */
   basket?: readonly string[];
+  /** Zoom factor against the automatic framing (1 while the map keeps it), after each zoom. */
+  onZoom?: (factor: number) => void;
 }
 
 type UnitFeature = Feature<Geometry, UnitProperties>;
@@ -899,6 +901,21 @@ function Layer(props: ChoroplethMapProps) {
       map.off("zoomstart dragstart", onUser);
     };
   }, [map, bounds, shape, focus]);
+
+  // Zoom factor for the status bar: the automatic framing is the reference (1), a zoom by the
+  // reader is read against it until the map is framed again.
+  const baseZoom = useRef<number | null>(null);
+  useEffect(() => {
+    const report = () => {
+      const z = map.getZoom();
+      if (autoFit.current || baseZoom.current == null) baseZoom.current = z;
+      live.current.props.onZoom?.(2 ** (z - baseZoom.current));
+    };
+    map.on("zoomend", report);
+    return () => {
+      map.off("zoomend", report);
+    };
+  }, [map]);
 
   // Pan to the selected unit when it is not visible (zoomed in, selection from the list).
   useEffect(() => {

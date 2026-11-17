@@ -112,6 +112,7 @@
   "contexte.sources": "Source et couverture",
   "etat.titre": "État de la vue",
   "etat.couverture": "{n}/{total} renseignées",
+  "etat.zoom": "Zoom {facteur}×",
   "etat.raccourcis": "Ctrl K commandes, [ ] année, Espace lecture",
   "vue.niveau": "Niveau",
   "vue.actions": "Partager et exporter"

@@ -13,7 +13,7 @@ import { useSearchParams } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, type ModelSummary, type Source } from "@/lib/api";
 import { FORECAST_PALETTE, isRiskIndicator, quantileClasses, RISK_LABELS, RISK_THRESHOLDS, riskClasses, riskOfRow, type Classes } from "@/lib/classify";
-import { fmt, schoolYear, yearLabel } from "@/lib/format";
+import { fmt, numberFormat, schoolYear, yearLabel } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { closestAtLevel, indicatorAtLevel, isForecastable } from "@/lib/indicators";
 import { mapBus as defaultBus, useMapState, useMapUrlSync, type MapBus } from "@/lib/mapBus";
@@ -172,6 +172,9 @@ function BusUrlSync({ bus }: { bus: MapBus }) {
   return null;
 }
 
+/** Zoom factor of the status bar (« 1,0 »). */
+const ZOOM_FORMAT = numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
 export default function Atlas({
   layout,
   renderRight,
@@ -192,6 +195,7 @@ export default function Atlas({
   const [error, setError] = useState<string | null>(null);
   const [demo, setDemo] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [zoom, setZoom] = useState(1);
   const noteSource = useCallback((src: Source) => {
     if (src === "demo") setDemo(true);
   }, []);
@@ -1120,6 +1124,7 @@ export default function Atlas({
           showFlagged={showFlagged}
           pending={pending}
           basket={mapState.basket}
+          onZoom={setZoom}
         />
         {(highlightedHere.length > 0 || mapState.basket.length > 0 || !!mapState.filter) && (
           <div className={s.chips}>
@@ -1491,6 +1496,7 @@ export default function Atlas({
                 {indicator && year != null && !pending && (
                   <span>{ts("etat.couverture", { n: covered, total: units.length })}</span>
                 )}
+                <span>{ts("etat.zoom", { facteur: ZOOM_FORMAT.format(zoom) })}</span>
                 <span className={s.statusKeys}>
                   <Icon name="keyboard" size="sm" />
                   {ts("etat.raccourcis")}
