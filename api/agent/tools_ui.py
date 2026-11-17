@@ -144,6 +144,7 @@ def make_chart(a: S.MakeChartArgs) -> Output:
             "order by year", [a.ind, p])
         for r in rows:
             r["note"] = m._note(a.ind, r["value"], r["kind"])
+        m._flag_region_unit(a.ind, p, rows)
         m._plausibilite(a.ind, rows)
         rows = [r for r in rows if (a.year_from is None or r["year"] >= a.year_from)
                 and (a.year_to is None or r["year"] <= a.year_to)]

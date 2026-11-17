@@ -154,6 +154,69 @@ def _plausibilite(indicator_id: str, rows: list[dict]) -> None:
             r["note"] = note
 
 
+# A regional dropout rate aggregates its provinces: when one of them is flagged that year
+# (clipped to 0, exceptional, near zero), the regional rate carries the same distortion.
+REGION_LEVELS = ("region", "region13")
+NOTE_REGION = (
+    "Comprend {noms}, signalée{s} cette année\u00a0: taux régional faussé, à ne pas comparer "
+    "aux autres années."
+)
+
+
+def _region_flags(indicator_id: str, level: str) -> dict[tuple[str, int], list[str]]:
+    """(region pcode, year) -> names of its provinces whose observed dropout rate is flagged."""
+    if level not in REGION_LEVELS or not indicator_id.startswith(DROPOUT_PREFIX):
+        return {}
+    rows = _query(
+        """
+        select f.pcode, u.name, u.region_pcode, u.former_region_name, f.year, f.value, f.kind
+        from fct_indicator f join dim_unit u on u.pcode = f.pcode and u.level = 'province'
+        where f.indicator_id = ? and f.level = 'province'
+        order by f.pcode, f.year
+        """,
+        [indicator_id],
+    )
+    for r in rows:
+        r["note"] = _note(indicator_id, r["value"], r["kind"])
+    for _, unit_rows in groupby(rows, key=lambda r: r["pcode"]):
+        _plausibilite_abandon(list(unit_rows))
+    if level == "region13":
+        r13 = {u["name"]: u["pcode"] for u in _query("select pcode, name from dim_unit where level = 'region13'")}
+        region_of = lambda r: r13.get(r["former_region_name"])  # noqa: E731
+    else:
+        region_of = lambda r: r["region_pcode"]  # noqa: E731
+    out: dict[tuple[str, int], list[str]] = {}
+    for r in rows:
+        if r["note"] and region_of(r):
+            out.setdefault((region_of(r), r["year"]), []).append(r["name"])
+    return out
+
+
+def _region_note(names: list[str]) -> str:
+    names = sorted(names)
+    noms = f"{', '.join(names[:-1])} et {names[-1]}" if len(names) > 1 else names[0]
+    return NOTE_REGION.format(noms=noms, s="s" if len(names) > 1 else "")
+
+
+def _flag_regions(indicator_id: str, level: str, rows: list[dict], pcode: str | None = None) -> None:
+    """Note on the observed regional rates that include a flagged province. Rows carry their
+    pcode, or all belong to `pcode`."""
+    flags = _region_flags(indicator_id, level)
+    for r in rows:
+        names = flags.get((pcode or r["pcode"], r["year"]))
+        if r.get("kind") == "observed" and r.get("value") is not None and names and not r.get("note"):
+            r["note"] = _region_note(names)
+
+
+
+def _flag_region_unit(indicator_id: str, pcode: str, rows: list[dict]) -> None:
+    """_flag_regions for the rows of one unit, whatever its level (no-op below the region)."""
+    if not indicator_id.startswith(DROPOUT_PREFIX):
+        return
+    lv = _query("select level from dim_unit where pcode = ?", [pcode])
+    if lv and lv[0]["level"] in REGION_LEVELS:
+        _flag_regions(indicator_id, lv[0]["level"], rows, pcode=pcode)
+
 # A forecast that rests on a series with at least 2 flagged years (clipped to 0, or 50 % and
 # above) is shown as unstable: the median of past rates is then a weak guide.
 INSTABLE_MIN = 2
@@ -266,6 +329,7 @@ def indicator_values(indicator_id: str, level: Level = Query("province")) -> dic
     for r in rows:
         r["note"] = _note(indicator_id, r["value"], r["kind"])
         r["risk_class"] = _risk(indicator_id, r["value"], r["kind"])
+    _flag_regions(indicator_id, level, rows)
     for _, unit_rows in groupby(rows, key=lambda r: r["pcode"]):  # sorted by pcode, year
         _plausibilite(indicator_id, list(unit_rows))
     return {"indicator": indicator_id, "level": level, "rows": rows}
@@ -296,6 +360,8 @@ def unit(pcode: str) -> dict:
         r["risk_class"] = _risk(ind, r["value"], r["kind"])
         series.setdefault(ind, []).append(r)
     for ind, rows in series.items():
+        if u["level"] in REGION_LEVELS:
+            _flag_regions(ind, u["level"], rows, pcode=u["pcode"])
         _plausibilite(ind, rows)
 
     fiche = _forecast_card(u["level"], u["pcode"])

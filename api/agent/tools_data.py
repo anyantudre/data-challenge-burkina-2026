@@ -144,6 +144,7 @@ def ind_rows(ind: str, level: str) -> list[dict]:
     for r in rows:
         r["note"] = m._note(ind, r["value"], r["kind"])
         r["risk_class"] = m._risk(ind, r["value"], r["kind"])
+    m._flag_regions(ind, level, rows)
     by: dict[str, list[dict]] = {}
     for r in rows:
         by.setdefault(r["pcode"], []).append(r)
@@ -276,6 +277,7 @@ def unit_profile(a: S.UnitProfileArgs) -> dict:
         rows = series.get(ind)
         if not rows:
             continue
+        m._flag_region_unit(ind, a.pcode, rows)
         m._plausibilite(ind, rows)
         d = inds.get(ind)
         entry: dict[str, Any] = {"indicateur": ind, "libelle": clean(d["label"]) if d else ind,
@@ -366,6 +368,7 @@ def compare_units(a: S.CompareUnitsArgs) -> dict:
             for r in rows:
                 r["note"] = m._note(ind, r["value"], r["kind"])
                 r["risk_class"] = m._risk(ind, r["value"], r["kind"])
+            m._flag_region_unit(ind, u["pcode"], rows)
             m._plausibilite(ind, rows)
             if a.year is not None:
                 pick = [r for r in rows if r["year"] == a.year]

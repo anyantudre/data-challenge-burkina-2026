@@ -165,3 +165,17 @@ def test_model_summary_on_the_built_model():
     assert abs(min(q[2], 0) - body["intervalle"]["q_lo"]) < 1e-9
     assert abs(max(q[18], 0) - body["intervalle"]["q_hi"]) < 1e-9
     assert body["points_test"] and all(p["sexe"] == "T" for p in body["points_test"])
+
+
+def test_regional_rate_with_a_flagged_province_carries_a_note():
+    prov = client.get("/indicators/abandon_primaire/values", params={"level": "province"}).json()["rows"]
+    flagged = {(r["pcode"][:4], r["year"]) for r in prov if r["kind"] == "observed" and r["note"]}
+    if not flagged:
+        pytest.skip("no flagged province in the warehouse")
+    reg = client.get("/indicators/abandon_primaire/values", params={"level": "region"}).json()["rows"]
+    noted = {(r["pcode"], r["year"]) for r in reg if r["kind"] == "observed" and r["note"]}
+    assert flagged <= noted
+    pcode, year = sorted(flagged)[0]
+    card = client.get(f"/units/{pcode}").json()
+    point = next(p for p in card["series"]["abandon_primaire"] if p["year"] == year)
+    assert point["note"]
