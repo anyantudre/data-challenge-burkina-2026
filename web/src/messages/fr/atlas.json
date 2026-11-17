@@ -185,12 +185,13 @@
   "classement.non_classees": "Valeurs signalées, non classées ({count})",
   "classement.instable_titre": "Au moins deux années signalées dans la série\u00a0: la prévision repose sur une série instable.",
   "classement.note_instable": "prévision fondée sur une série qui compte au moins deux années signalées (taux écrêté à 0 ou exceptionnel)\u00a0: à lire avec prudence.",
-  "unite.intervalle_ecrete": "plus de {lo} (borne haute écrêtée à 100\u00a0%)",
+  "unite.intervalle_ecrete": "plus de {lo}",
   "unite.evolution": "Évolution",
   "unite.en_unite": "en {unite}",
   "unite.fiche_imprimable": "Fiche imprimable",
   "unite.nouvel_onglet": "(nouvel onglet)",
   "unite.ajouter_selection": "Ajouter à la sélection",
   "unite.retirer_selection": "Retirer de la sélection",
-  "unite.avant_2025": "Avant 2025\u00a0: {nom}"
+  "unite.avant_2025": "Avant 2025\u00a0: {nom}",
+  "unite.borne_ecretee": "borne haute écrêtée à 100\u00a0%"
 }

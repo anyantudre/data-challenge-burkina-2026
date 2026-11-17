@@ -338,7 +338,12 @@ function Loaded({
                 <ForecastSlot label={t("unite.intervalle")}>
                   {fc.lo != null && fc.hi != null
                     ? fc.hi >= 100
-                      ? t("unite.intervalle_ecrete", { lo: fmt(fc.lo, unit) })
+                      ? (
+                          <>
+                            {t("unite.intervalle_ecrete", { lo: fmt(fc.lo, unit) })}
+                            <small className={s.range}>{t("unite.borne_ecretee")}</small>
+                          </>
+                        )
                       : t("unite.intervalle_valeur", { lo: fmt1(fc.lo), hi: fmt(fc.hi, unit) })
                     : "n.d."}
                 </ForecastSlot>

@@ -615,9 +615,11 @@
      the sources may run on if a fiche is longer still. */
   .sheet {
     font-size: 8.5pt;
+    /* Fiches with four notes under the charts ran onto a second page. */
+    zoom: 0.86;
   }
   .chart {
-    max-height: 40mm;
+    max-height: 34mm;
   }
   .notes,
   .foot {

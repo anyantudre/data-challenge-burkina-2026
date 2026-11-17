@@ -487,6 +487,7 @@ export default function Atlas({
   useEffect(() => {
     const key = mapState.filter ? JSON.stringify(mapState.filter) : null;
     if (key === lastFilter.current) return;
+    if (key && filterForecast && forecastYear == null) return; // values not loaded yet
     lastFilter.current = key;
     if (key && filterForecast && forecastYear != null && !isForecastView && level === "province") {
       set({ year: String(forecastYear) });
@@ -676,7 +677,7 @@ export default function Atlas({
 
   const masthead = (
     <header className={s.masthead}>
-      <h1>{tc("app.nom")}</h1>
+      <h1 {...t.attrs("titre")}>{t("titre")}</h1>
       <span className={s.sub}>{t("sous_titre")}</span>
       <span className={s.spacer} />
       {demo && (

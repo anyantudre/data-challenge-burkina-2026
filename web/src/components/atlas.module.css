@@ -433,7 +433,7 @@
 .map > :global(.leaflet-container) {
   flex: 1 1 auto;
   height: auto !important;
-  min-height: 300px;
+  min-height: clamp(320px, 52vh, 620px);
 }
 /* Selection chips over the map (top left): highlighted units, comparison basket. */
 .chips {

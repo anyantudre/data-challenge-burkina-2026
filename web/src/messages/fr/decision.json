@@ -98,7 +98,7 @@
   "matrice.masse_def": "taux modéré, beaucoup d'élèves",
   "matrice.veille": "Veille",
   "matrice.veille_def": "taux et volume sous les seuils",
-  "matrice.estime": "Point creux\u00a0: volume estimé avec la population de 5 à 14 ans, faute d'effectif inscrit.",
+  "matrice.estime": "Point creux\u00a0: volume estimé, faute d'effectif inscrit\u00a0; la population de 5 à 14 ans est convertie en effectif attendu avec le rapport médian effectif sur population des autres provinces.",
   "matrice.base_effectif": "{n} élèves inscrits en {annee}",
   "matrice.base_pop": "{n} enfants de 5 à 14 ans en {annee}, volume estimé",
   "matrice.tooltip_taux": "Taux prévu\u00a0: {v}",
