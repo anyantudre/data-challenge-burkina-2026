@@ -2,6 +2,7 @@
 
 **Publisher:** INSD Burkina Faso, regional directorates. Published May 2026.
 **Listing page:** https://www.insd.bf/fr/statistiques/autres-statitiques/annuaires-statistiques-regionaux
+**Licence:** licence non précisée par le producteur (public statistical publication of INSD, cited by producer, title and year).
 **Coverage:** the former 13 regions. Most series run from 2014/15 to 2023/24.
 **Module:** `pipeline/ingest/insd_annuaires.py` (`python -m pipeline.ingest.insd_annuaires`)
 
@@ -115,5 +116,5 @@ Unmatched names would keep `commune_pcode = null` and be listed in the parse log
 ## Known issues in the source
 
 - Some cells are copied from a neighbouring row. In Boucle du Mouhoun, post-primary Tansila 2018/19 repeats Solenzo.
-- Some values are obviously wrong (Est, CEP admission rate for Tapoa boys in 2015: 725.5). The range check drops them.
+- Some values are not kept by the consistency checks (Est, CEP admission rate for Tapoa boys in 2015: 725.5, outside the range of a rate). The range check leaves them out.
 - Years after 2021/22 show many zeros in communes hit by insecurity. These are real closures or missing reports, and we keep them as printed.
