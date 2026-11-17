@@ -736,3 +736,10 @@
     padding: 6px 0;
   }
 }
+
+/* Links of the share menu look like its buttons. */
+.toolLink {
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+}

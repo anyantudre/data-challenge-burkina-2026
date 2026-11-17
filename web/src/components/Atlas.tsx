@@ -999,6 +999,15 @@ export default function Atlas({
                 {t("partager.bouton")}
               </button>
               <div id="atlas-partager" className={s.shareMenu} hidden={!shareOpen}>
+                {/* The document to pass on comes first: the printable list, then the open unit's fiche. */}
+                <a className={`${s.tool} ${s.toolLink}`} href="/rapport" target="_blank" rel="noopener">
+                  {t("partager.liste_pdf")}
+                </a>
+                {selectedRaw ? (
+                  <a className={`${s.tool} ${s.toolLink}`} href={`/fiche/${encodeURIComponent(selectedRaw)}`} target="_blank" rel="noopener">
+                    {t("partager.fiche_pdf")}
+                  </a>
+                ) : null}
                 <button type="button" className={s.tool} onClick={copyLink}>
                   {copied ? tc("action.lien_copie") : tc("action.copier_lien")}
                 </button>

@@ -253,5 +253,7 @@
   "unite.ctx.signalee": "valeur à vérifier",
   "unite.comparer_provinces": "Comparer ces provinces",
   "unite.comparer_4": "Comparer les 4 premières",
-  "unite.ctx.pendant": "pendant {annee}"
+  "unite.ctx.pendant": "pendant {annee}",
+  "partager.liste_pdf": "Imprimer la liste des provinces à risque (PDF)",
+  "partager.fiche_pdf": "Fiche de la province (PDF)"
 }

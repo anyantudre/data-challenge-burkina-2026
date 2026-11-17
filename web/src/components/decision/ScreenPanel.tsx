@@ -427,6 +427,12 @@ export default function ScreenPanel({ bus = mapBus, hideTitle }: ScreenPanelProp
             >
               {t("filtre.surligner")}
             </button>
+            {result.retenues.length > 0 && (
+              // The kept provinces as the A4 list of /rapport (same values, intervals and mentions).
+              <a className={s.button} href={`/rapport?liste=${result.retenues.join(",")}`} target="_blank" rel="noopener">
+                {t("filtre.imprimer")}
+              </a>
+            )}
             <button type="button" className={s.buttonQuiet} onClick={() => emit(null)}>
               {t("filtre.effacer")}
             </button>

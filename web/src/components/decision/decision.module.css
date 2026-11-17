@@ -704,3 +704,8 @@
   flex: 1 1 220px;
   font-weight: 600;
 }
+
+/* A link styled as a button (print the list). */
+a.button {
+  text-decoration: none;
+}
