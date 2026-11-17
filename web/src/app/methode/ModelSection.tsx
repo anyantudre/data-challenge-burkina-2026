@@ -1,12 +1,17 @@
 "use client";
 // "Modèle et fiabilité": every figure comes from GET /model (data/gold/modele_evaluation.json and
-// residus_backtest.json). Nothing is shown before the API answers.
-import { useEffect, useMemo, useState } from "react";
+// residus_backtest.json). Nothing is shown before the API answers. The section opens on a short
+// conclusion for decision makers (same wording as the limits of the printable report); the
+// comparison of the candidates is folded. The page stays in French.
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, ApiError, type ModelSummary } from "@/lib/api";
 import { fmt1, numberFormat, schoolYear } from "@/lib/format";
+import { translate, type Vars } from "@/lib/i18n";
 import m from "./methode.module.css";
 
 const nf2 = numberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const nfInt = numberFormat({ maximumFractionDigits: 0 });
+const tr = (key: string, vars?: Vars) => translate("fr", "assistant", key, vars).text;
 
 const MODEL_LABEL: Record<string, string> = {
   persistance: "Dernière valeur connue",
@@ -88,7 +93,43 @@ function Scatter({ data }: { data: ModelSummary }) {
   );
 }
 
-export default function ModelSection() {
+/** Three sentences: errors and top 10, meaning of the interval, unstable forecasts. */
+function Conclusion({ data }: { data: ModelSummary }) {
+  const best = data.candidats.find((c) => c.retenu);
+  const mae = best?.test?.mae;
+  const bt = data.annees_backtest;
+  const niveau = data.intervalle.niveau;
+  const couverture = data.intervalle_test.couverture;
+  return (
+    <div className={m.conclusion}>
+      <p>
+        {mae != null
+          ? tr("page.limite_modele", {
+              mae: fmt1(mae),
+              mae_backtest: best?.mae_backtest != null ? fmt1(best.mae_backtest) : "n.d.",
+              annees_backtest: bt.length > 1 ? `${schoolYear(bt[0])} à ${schoolYear(bt[bt.length - 1])}` : "n.d.",
+              largeur: data.intervalle.largeur_mediane != null ? nfInt.format(Math.round(data.intervalle.largeur_mediane)) : "n.d.",
+              annee: schoolYear(data.annee_test),
+              rappel: best?.test?.rappel_top10 != null ? nfInt.format(Math.round(best.test.rappel_top10 * 10)) : "n.d.",
+            })
+          : tr("page.limite_modele_sans")}
+      </p>
+      {niveau != null && couverture != null && (
+        <p>
+          {tr("methode.conclusion_intervalle", {
+            niveau: `${Math.round(niveau * 100)}\u00a0%`,
+            chances: Math.round(niveau * 10),
+            annee: schoolYear(data.annee_test),
+            couverture: pct(couverture),
+          })}
+        </p>
+      )}
+      <p>{tr("methode.conclusion_instable")}</p>
+    </div>
+  );
+}
+
+export default function ModelSection({ intro }: { intro?: ReactNode }) {
   const [data, setData] = useState<ModelSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -105,17 +146,23 @@ export default function ModelSection() {
 
   if (error) {
     return (
-      <p className={m.notice} role="status">
-        Les résultats du modèle ne sont pas disponibles pour le moment. Ils sont lus sur le serveur de données, jamais
-        recopiés dans la page.
-      </p>
+      <>
+        {intro}
+        <p className={m.notice} role="status">
+          Les résultats du modèle ne sont pas disponibles pour le moment. Ils sont lus sur le serveur de données,
+          jamais recopiés dans la page.
+        </p>
+      </>
     );
   }
   if (!data) {
     return (
-      <p className={m.notice} role="status" aria-live="polite">
-        Chargement des résultats du modèle…
-      </p>
+      <>
+        {intro}
+        <p className={m.notice} role="status" aria-live="polite">
+          Chargement des résultats du modèle…
+        </p>
+      </>
     );
   }
 
@@ -125,14 +172,18 @@ export default function ModelSection() {
   const itTest = data.intervalle_test;
   return (
     <>
+      <Conclusion data={data} />
+      {intro}
       <p>
-        Six candidats ont été comparés, des plus simples (dernière valeur connue, moyenne ou médiane de la province) à
+        {data.candidats.length === 6 ? "Six" : data.candidats.length} candidats ont été comparés, des plus simples (dernière valeur connue, moyenne ou médiane de la province) à
         des régressions sur l&apos;historique et le contexte. Le choix se fait sur les années d&apos;apprentissage
         seulement&nbsp;: chaque candidat prévoit {years(data.annees_backtest)} à partir des années précédentes, et
         l&apos;erreur moyenne la plus faible l&apos;emporte. Le modèle retenu est la{" "}
         <strong>{(MODEL_LABEL[data.modele_retenu] ?? data.modele_retenu).toLowerCase()}</strong>. L&apos;année {test}{" "}
         est gardée de côté pour le test ci-dessous.
       </p>
+      <details className={m.details}>
+        <summary>{tr("methode.comparer", { count: data.candidats.length })}</summary>
       <div
         className={m.tblwrap}
         tabIndex={0}
@@ -177,6 +228,7 @@ export default function ModelSection() {
         provinces les plus touchées en {test} que le modèle place aussi dans ses 10 premières. Erreur en
         apprentissage&nbsp;: erreur moyenne sur {years(data.annees_backtest)}, qui a servi au choix.
       </p>
+      </details>
 
       <Scatter data={data} />
 

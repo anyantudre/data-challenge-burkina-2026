@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import AppShell from "@/components/shell/AppShell";
 import AgentEval from "./AgentEval";
+import BackToMap from "./BackToMap";
 import ModelSection from "./ModelSection";
 import m from "./methode.module.css";
 
@@ -99,6 +99,7 @@ export default function MethodePage() {
   return (
     <AppShell syncMapUrl={false}>
       <article className={m.doc}>
+        <BackToMap />
         <h1>Méthode et sources</h1>
         <p className={m.lead}>
           Définitions, conventions et origine de chaque donnée affichée dans l&apos;atlas et dans les fiches province.
@@ -118,7 +119,7 @@ export default function MethodePage() {
         <section id="montre" aria-labelledby="h-montre">
           <h2 id="h-montre">Ce que montre l&apos;atlas</h2>
           <dl className={m.defs}>
-            <dt>Indicateur principal</dt>
+            <dt id="definition">Taux d&apos;abandon</dt>
             <dd>
               Taux d&apos;abandon au primaire, du CP1 au CM1&nbsp;: part des élèves inscrits dans une classe qui ne sont
               ni promus ni redoublants l&apos;année suivante. Pour chaque province, c&apos;est la moyenne des taux
@@ -127,9 +128,9 @@ export default function MethodePage() {
             </dd>
             <dt>Autres indicateurs</dt>
             <dd>
-              Une quarantaine au total&nbsp;: abandon des filles et des garçons, redoublement, admission, scolarisation,
-              achèvement, élèves par enseignant, écoles fermées, population de 5 à 14 ans, personnes déplacées internes,
-              pauvreté en 2019. Chacun n&apos;existe qu&apos;aux niveaux où sa source le publie.
+              Abandon des filles et des garçons, redoublement, admission, scolarisation, achèvement, élèves par
+              enseignant, écoles fermées, population de 5 à 14 ans, personnes déplacées internes, pauvreté en 2019.
+              Chacun n&apos;existe qu&apos;aux niveaux où sa source le publie.
             </dd>
             <dt>Niveaux</dt>
             <dd>
@@ -139,8 +140,10 @@ export default function MethodePage() {
             </dd>
             <dt>Classes de couleur</dt>
             <dd>
-              Cinq classes par quantiles, calculées une seule fois sur toutes les années de l&apos;indicateur au niveau
-              affiché. Une même couleur garde le même sens d&apos;une année à l&apos;autre.
+              Années observées&nbsp;: cinq classes par quantiles, calculées une seule fois sur toutes les années
+              observées de l&apos;indicateur au niveau affiché, pour qu&apos;une même couleur garde le même sens
+              d&apos;une année à l&apos;autre. Prévision 2024/25&nbsp;: quatre classes de risque (moins de 5&nbsp;%, 5
+              à 10&nbsp;%, 10 à 20&nbsp;%, 20&nbsp;% et plus).
             </dd>
             <dt>Pas de donnée</dt>
             <dd>Hachures grises. Une valeur absente n&apos;est jamais remplacée par zéro.</dd>
@@ -153,7 +156,8 @@ export default function MethodePage() {
             Un abandon ne se constate qu&apos;à la rentrée suivante&nbsp;: les taux imprimés dans l&apos;annuaire
             d&apos;une année décrivent le passage de l&apos;année précédente à celle-ci. Le recalcul des taux à partir
             des effectifs confirme ce sens. L&apos;atlas affiche toujours l&apos;année scolaire pendant laquelle les
-            élèves ont quitté l&apos;école.
+            élèves ont quitté l&apos;école. Les données observées vont de 2016/17 à 2023/24 (annuaires 2017/18 à
+            2024/25).
           </p>
           <div className={m.tblwrap}>
             <table className={m.tbl}>
@@ -284,13 +288,19 @@ export default function MethodePage() {
 
         <section id="modele-fiabilite" aria-labelledby="h-modele">
           <h2 id="h-modele">Modèle et fiabilité</h2>
-          <p>
-            Le modèle prévoit le taux d&apos;abandon de l&apos;année scolaire 2024/25 pour chacune des 45 anciennes
-            provinces, pour les filles, les garçons et l&apos;ensemble. Il n&apos;utilise que des données connues au
-            début de l&apos;année. Les 47 provinces de 2025 et les régions sont ensuite obtenues comme pour les valeurs
-            observées.
-          </p>
-          <ModelSection />
+          {/* #incertitude (links of the atlas) opens on the conclusion: reliability, interval, unstable. */}
+          <div id="incertitude" className={m.anchor}>
+            <ModelSection
+              intro={
+                <p>
+                  Le modèle prévoit le taux d&apos;abandon de l&apos;année scolaire 2024/25 pour chacune des 45
+                  anciennes provinces, pour les filles, les garçons et l&apos;ensemble. Il n&apos;utilise que des
+                  données connues au début de l&apos;année. Les 47 provinces de 2025 et les régions sont ensuite
+                  obtenues comme pour les valeurs observées.
+                </p>
+              }
+            />
+          </div>
           <dl className={m.defs}>
             <dt>Rang et classe de risque</dt>
             <dd>
@@ -458,7 +468,6 @@ export default function MethodePage() {
 
         <footer className={m.foot}>
           <span>Atlas du risque de décrochage scolaire, page «&nbsp;Méthode et sources&nbsp;»</span>
-          <Link href="/">Retour à l&apos;atlas</Link>
         </footer>
       </article>
     </AppShell>
