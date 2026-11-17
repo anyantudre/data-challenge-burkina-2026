@@ -204,7 +204,7 @@
 .reading {
   margin: 10px 0 0;
   padding-left: 12px;
-  border-left: 3px solid var(--obs-3);
+  border-left: 1px solid var(--rule);
   font-size: 13.5px;
   line-height: 1.5;
 }
