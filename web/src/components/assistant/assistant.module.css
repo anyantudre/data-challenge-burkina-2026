@@ -1,13 +1,16 @@
-/* Assistant tab. Charter: square corners, no shadow nor gradient, Source Serif 4 for titles and
-   Source Sans 3 for the rest, one accent (--accent), blue ramp of lib/classify for data, 44 px
-   targets, visible focus. The panel fills its container; the question field stays at the bottom. */
+/* Assistant tab, « Salle de veille » design: calm density, cards with the shared radius scale, the
+   accent (water green) for the map action and the focus, blue and orange kept for the data, 44 px
+   targets, visible focus. Tokens of app/globals.css only; the few local custom properties below
+   derive from them. The panel fills its container; the question field stays at the bottom. */
 
 .panel {
+  /* Code font for the names of tools and the keys (no font is loaded for it). */
+  --as-mono: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background: var(--bg);
+  background: var(--surface);
   color: var(--ink);
 }
 
@@ -16,8 +19,8 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 16px;
+  gap: var(--sp-3);
+  padding: 10px var(--sp-4);
   border-bottom: 1px solid var(--rule);
 }
 .headMain {
@@ -25,7 +28,7 @@
   flex: 1;
 }
 .title {
-  font-size: 18px;
+  font-size: 17px;
   line-height: 1.2;
 }
 .status {
@@ -33,7 +36,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 0 7px;
-  margin: 2px 0 0;
+  margin: 3px 0 0;
   font-size: 13px;
   color: var(--muted);
 }
@@ -41,10 +44,11 @@
   flex: none;
   width: 8px;
   height: 8px;
+  border-radius: 50%;
   background: var(--rule-strong);
 }
 .status[data-state="online"] .statusMark {
-  background: var(--accent);
+  background: var(--ok);
 }
 .status[data-state="guide"] {
   color: var(--warn-ink);
@@ -57,29 +61,16 @@
   animation: blink 1.2s ease-in-out infinite;
 }
 .fakeTag {
-  padding: 0 5px;
+  padding: 0 6px;
   border: 1px dashed var(--rule-strong);
+  border-radius: var(--r-pill);
   font-size: 11.5px;
   line-height: 16px;
   color: var(--ink-2);
 }
 .headBtn {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--rule);
-  background: var(--bg);
-  border-radius: 0;
-  font-size: 14px;
   color: var(--ink-2);
-  cursor: pointer;
-}
-.headBtn:hover {
-  border-color: var(--accent);
-  color: var(--accent-ink);
 }
 
 /* ---------- thread ---------- */
@@ -90,43 +81,86 @@
   overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  padding: 16px;
+  gap: var(--sp-4);
+  padding: var(--sp-4);
 }
-.intro p {
+
+/* Boxes of the service state and of an answer that failed: grey for a wait or a rule, red when the
+   service is out of reach. */
+.error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: var(--sp-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-2);
+  background: var(--surface-2);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.error[data-tone="danger"] {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+.error p {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
   margin: 0;
-  max-width: 60ch;
-  font-size: 15px;
+}
+.errorIcon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--ink-2);
+}
+.error[data-tone="danger"] .errorIcon {
+  color: var(--danger);
+}
+.guideNote {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  font-size: 14px;
   line-height: 1.5;
   color: var(--ink-2);
 }
-.notice {
-  margin: 0;
-  padding: 10px 12px;
-  background: var(--warn-bg);
-  color: var(--warn-ink);
-  border: 1px solid var(--warn-ink);
-  font-size: 14px;
-  line-height: 1.45;
-}
-.notice p {
+.guideNote p {
   margin: 0;
 }
-.notice .linkBtn {
-  color: var(--warn-ink);
+.guideChip,
+.whoTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-2);
 }
 
 /* ---------- guided questions ---------- */
 .suggest {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .suggestTitle {
-  font-family: var(--font-text);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
-  color: var(--ink-2);
+  color: var(--ink);
+}
+.suggestIntro {
+  margin: -4px 0 var(--sp-1);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
 }
 .suggestList {
   list-style: none;
@@ -134,199 +168,238 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 .suggestBtn {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
   min-height: 44px;
-  padding: 9px 12px;
+  padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--rule);
-  border-radius: 0;
-  background: var(--bg);
+  border-radius: var(--r-2);
+  background: var(--surface);
   text-align: left;
-  font-size: 14.5px;
+  font-size: 14px;
   line-height: 1.35;
   color: var(--ink);
   cursor: pointer;
-  transition: border-color 120ms ease-out, background-color 120ms ease-out;
+  transition:
+    border-color var(--d-1) var(--ease-out),
+    transform var(--d-1) var(--ease-out);
 }
-.suggestBtn svg {
+.suggestIcon {
   flex: none;
-  color: var(--accent);
+  color: var(--muted);
 }
 .suggestBtn:hover {
-  border-color: var(--accent);
-  background: var(--tint);
+  border-color: var(--rule-strong);
+  background: var(--surface-2);
 }
 .suggestBtn:active {
-  background: var(--tint-accent);
+  transform: scale(0.99);
 }
 .suggestBtn:disabled {
   color: var(--muted);
   cursor: default;
-  background: var(--bg);
+  background: var(--surface);
   border-color: var(--rule);
+  transform: none;
 }
 
 /* ---------- messages ---------- */
 .msgUser {
   align-self: flex-end;
   max-width: 88%;
-  padding: 9px 12px;
-  background: var(--tint);
-  border: 1px solid var(--rule);
+  padding: 10px 14px;
+  border-radius: var(--r-3) var(--r-3) 4px var(--r-3);
+  background: var(--ink);
+  color: var(--on-ink);
+  animation: rise var(--d-3) var(--ease-out);
 }
 .userText {
   margin: 0;
-  font-size: 15px;
+  font-size: 14.5px;
   line-height: 1.45;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  color: inherit;
 }
 .msgAssistant {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--sp-3);
   min-width: 0;
 }
 .who {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--muted);
 }
 .whoTag {
-  padding: 0 5px;
-  border: 1px solid currentColor;
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 16px;
-  color: var(--warn-ink);
+  border-color: transparent;
   background: var(--warn-bg);
+  color: var(--warn-ink);
 }
 .working {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+}
+.waitLine {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
   margin: 0;
   font-size: 14px;
+  line-height: 1.4;
   color: var(--muted);
-  animation: fade 1.6s ease-in-out infinite;
+}
+/* The ring of the wait, the same as in the buttons. */
+.spin {
+  flex: none;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
 }
 .note {
   margin: 0;
   font-size: 13px;
+  line-height: 1.45;
   color: var(--muted);
+}
+.selfStart {
+  align-self: flex-start;
+}
+/* A note and its « Réessayer » under it. */
+.noteRow {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
 }
 
 /* ---------- tool trace ---------- */
 .trace {
   border: 1px solid var(--rule);
+  border-radius: var(--r-2);
+  background: var(--surface-2);
 }
 .traceHead {
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-2);
   min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 0;
-  background: var(--tint);
-  text-align: left;
-  font-size: 14px;
+  padding: 6px var(--sp-3);
+  border-radius: var(--r-2);
+  font-size: 13.5px;
   color: var(--ink);
   cursor: pointer;
+  list-style: none;
 }
-.traceHead:hover {
-  background: var(--tint-accent);
+.traceHead::-webkit-details-marker {
+  display: none;
 }
 .traceHead:focus-visible {
   outline-offset: -2px;
+}
+.traceIcon {
+  flex: none;
+  color: var(--ink-2);
 }
 .traceTitle {
   font-weight: 600;
 }
 .traceMeta {
-  margin-left: auto;
   font-size: 13px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 .chev {
   flex: none;
+  margin-left: auto;
   color: var(--muted);
   transition: transform var(--d-2) var(--ease-out);
 }
-.chevOpen,
 .trace[open] > .traceHead .chev {
-  transform: rotate(90deg);
-}
-.trace > summary {
-  list-style: none;
-}
-.trace > summary::-webkit-details-marker {
-  display: none;
+  transform: rotate(180deg);
 }
 .steps {
   list-style: none;
   margin: 0;
-  padding: 2px 12px 6px;
+  padding: 0 var(--sp-3) 6px;
 }
 .step {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) auto;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
   gap: 10px;
   align-items: start;
   padding: 7px 0;
-}
-.step + .step {
   border-top: 1px solid var(--rule);
+  animation: rise var(--d-3) var(--ease-out);
 }
 .mark {
   flex: none;
   margin-top: 2px;
 }
 .markOk {
-  color: var(--accent);
+  color: var(--ok);
 }
 .markErr {
-  color: var(--warn-ink);
+  color: var(--danger);
 }
 .markRun {
   display: block;
-  width: 10px;
-  height: 10px;
-  margin: 5px 3px 0;
-  border: 1.5px solid var(--accent);
-  animation: blink 0.9s ease-in-out infinite;
+  width: 14px;
+  height: 14px;
+  margin: 3px 2px 0;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
 }
 .stepBody {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
 }
 .stepLabel {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
-}
-.stepSummary {
-  font-size: 13px;
-  line-height: 1.35;
-  color: var(--muted);
   overflow-wrap: anywhere;
 }
+.stepName {
+  margin-left: 6px;
+  font-family: var(--as-mono);
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.stepSummary,
+.stepFail {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.stepFail {
+  color: var(--danger);
+}
 .stepTime {
-  font-size: 12.5px;
+  padding-top: 2px;
+  font-size: 12px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  padding-top: 2px;
+}
+.step[data-status="error"] .stepTime {
+  color: var(--danger);
+  font-weight: 600;
 }
 
 /* ---------- map update ---------- */
@@ -334,24 +407,29 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0 10px;
+  gap: var(--sp-1) 10px;
   min-height: 44px;
-  padding: 2px 4px 2px 12px;
-  border: 1px solid var(--rule);
+  padding: 6px 6px 6px var(--sp-3);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-2);
+  background: var(--accent-soft);
   font-size: 14px;
-  line-height: 1.35;
+  line-height: 1.4;
 }
-.uiLine > span:nth-child(2) {
+.uiText {
   flex: 1;
-  min-width: 12ch;
-  padding: 8px 0;
+  min-width: 14ch;
+  padding: 4px 0;
+}
+.uiText b {
+  font-weight: 600;
 }
 .uiIcon {
   flex: none;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .uiDone {
-  padding: 0 8px;
+  padding: 0 var(--sp-2);
   font-size: 13.5px;
   color: var(--muted);
 }
@@ -359,9 +437,9 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 8px;
+  padding: 0 var(--sp-2);
   border: 0;
-  border-radius: 0;
+  border-radius: var(--r-1);
   background: none;
   font-size: 14px;
   font-weight: 600;
@@ -382,8 +460,9 @@
 /* ---------- answer text ---------- */
 .answer {
   font-size: 15px;
-  line-height: 1.55;
+  line-height: 1.6;
   overflow-wrap: anywhere;
+  animation: rise var(--d-3) var(--ease-out);
 }
 .answer p,
 .answer ul,
@@ -403,24 +482,46 @@
 .answer strong {
   font-weight: 600;
 }
+/* A number found in the tool outputs: solid line and seal. */
+.verified {
+  white-space: nowrap;
+  border-bottom: 1.5px solid var(--ok);
+}
+.seal {
+  margin-left: 1px;
+  width: 0.85em;
+  height: 0.85em;
+  vertical-align: -1px;
+  color: var(--ok);
+}
+/* A number not found: dotted line, never a seal. */
 .unverified {
-  text-decoration: underline dotted var(--warn-ink);
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 4px;
+  white-space: nowrap;
+  border-bottom: 1.5px dotted var(--danger);
   cursor: help;
 }
 .checkNote {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
   margin: 0;
+  padding: var(--sp-2) 10px;
+  border-radius: var(--r-1);
+  background: var(--warn-bg);
   font-size: 13px;
-  line-height: 1.4;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.checkIcon {
+  flex: none;
+  margin-top: 2px;
   color: var(--warn-ink);
 }
 
 /* ---------- sources ---------- */
 .citesTitle {
-  margin: 0 0 6px;
-  font-family: var(--font-text);
-  font-size: 13px;
+  margin: 0 0 2px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -429,65 +530,29 @@
   margin: 0;
   padding: 0;
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
 }
+/* Quiet buttons whose icon lines up with the text above. */
 .cite {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--rule);
-  font-size: 14px;
-  color: var(--accent-ink);
-  text-decoration: none;
+  max-width: calc(100% + var(--sp-3));
+  margin-left: calc(-1 * var(--sp-3));
+  color: var(--ink-2);
+  white-space: normal;
+  text-align: left;
+  line-height: 1.3;
 }
-.cite:hover {
-  border-color: var(--accent);
-  background: var(--tint);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-/* ---------- error ---------- */
-.error {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0 12px;
-  padding: 6px 6px 6px 12px;
-  background: var(--warn-bg);
-  border: 1px solid var(--warn-ink);
-  color: var(--warn-ink);
-  font-size: 14px;
-  line-height: 1.45;
-}
-.error p {
-  flex: 1;
-  min-width: 18ch;
-  margin: 0;
-  padding: 4px 0;
-}
-.error .linkBtn {
-  color: var(--warn-ink);
+.cite svg {
+  flex: none;
 }
 
 /* ---------- translation ---------- */
-.ghostBtn {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--accent);
-  border-radius: 0;
-  background: var(--bg);
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--accent-ink);
-  cursor: pointer;
-}
-.ghostBtn:hover {
-  background: var(--tint);
+.translate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
 }
 .mos {
   padding-top: 10px;
@@ -509,24 +574,31 @@
 
 /* ---------- chart ---------- */
 .chartFig {
+  /* Series colours: observed blue, forecast red, their mix, then the ink. */
+  --chart-s1: var(--obs-4);
+  --chart-s2: var(--fc-4);
+  --chart-s3: color-mix(in srgb, var(--obs-4) 55%, var(--fc-4));
+  --chart-s4: var(--ink-2);
+  /* A forecast bar or point, in the forecast ramp like the map. */
+  --chart-fc: var(--fc-3);
   margin: 0;
-  padding: 12px 12px 4px;
+  padding: var(--sp-3) var(--sp-3) var(--sp-1);
   border: 1px solid var(--rule);
+  border-radius: var(--r-3);
+  background: var(--surface);
 }
 .chartTitle {
-  font-family: var(--font-text);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.3;
 }
 .chartUnit {
-  font-family: var(--font-text);
   font-weight: 400;
   color: var(--muted);
 }
 .chartBox {
   height: 196px;
-  margin-top: 8px;
+  margin-top: var(--sp-2);
 }
 .chartKey {
   list-style: none;
@@ -551,7 +623,8 @@
 .keyBand {
   width: 16px;
   height: 10px;
-  background: color-mix(in srgb, var(--obs-3) 16%, transparent);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--chart-s1) 20%, transparent);
 }
 .keyWhisker {
   position: relative;
@@ -575,7 +648,7 @@
   border-right: 1px solid var(--ink);
 }
 .chartSource {
-  margin: 8px 0 0;
+  margin: var(--sp-2) 0 0;
   font-size: 12.5px;
   line-height: 1.4;
   color: var(--muted);
@@ -591,7 +664,7 @@
 }
 .tableWrap {
   overflow-x: auto;
-  margin-bottom: 8px;
+  margin-bottom: var(--sp-2);
 }
 .table {
   width: 100%;
@@ -614,10 +687,13 @@
 }
 .tip {
   padding: 6px 9px;
-  background: var(--bg);
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-1);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
   font-size: 12.5px;
   line-height: 1.4;
+  color: var(--ink);
 }
 .tip p {
   margin: 0;
@@ -635,6 +711,7 @@
   display: inline-block;
   width: 8px;
   height: 8px;
+  border-radius: 2px;
 }
 .tipNote {
   flex-basis: 100%;
@@ -658,7 +735,7 @@
 .row {
   display: grid;
   grid-template-columns: minmax(72px, 30%) minmax(0, 1fr) 58px;
-  gap: 8px;
+  gap: var(--sp-2);
   align-items: center;
   min-height: 22px;
   font-size: 13.5px;
@@ -677,7 +754,8 @@
   left: 0;
   top: 0;
   bottom: 0;
-  background: var(--accent);
+  border-radius: 0 3px 3px 0;
+  background: var(--chart-s1);
 }
 .rowDot {
   position: absolute;
@@ -685,8 +763,12 @@
   width: 10px;
   height: 10px;
   margin: -5px 0 0 -5px;
-  background: var(--accent-ink);
   border-radius: 50%;
+  background: var(--chart-s1);
+}
+.rowBar[data-kind="forecast"],
+.rowDot[data-kind="forecast"] {
+  background: var(--chart-fc);
 }
 .rowWhisker {
   position: absolute;
@@ -728,12 +810,14 @@
 .report {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr);
-  gap: 4px 12px;
-  padding: 12px;
+  gap: 4px var(--sp-3);
+  padding: var(--sp-3);
   border: 1px solid var(--rule);
+  border-radius: var(--r-3);
+  background: var(--surface);
 }
 .reportIcon {
-  color: var(--accent);
+  color: var(--ink-2);
 }
 .reportBody {
   min-width: 0;
@@ -750,38 +834,33 @@
 .reportLink {
   grid-column: 2;
   justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
   margin-top: 6px;
-  padding: 0 14px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
-}
-.reportLink:hover {
-  background: var(--accent-ink);
 }
 
 .audio > section {
   margin: 0;
 }
 
+/* ---------- empty answer: the unit's panel instead ---------- */
+.thin {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}
+
 /* ---------- composer ---------- */
 .composer {
   flex: none;
-  padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+  padding: 10px var(--sp-4) max(10px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--rule);
-  background: var(--bg);
+  background: var(--surface);
 }
 .chipRow {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
   min-width: 0;
 }
 .chipLead {
@@ -794,10 +873,11 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
-  height: 44px;
-  padding-left: 10px;
+  height: 36px;
+  padding-left: var(--sp-3);
   border: 1px solid var(--rule-strong);
-  background: var(--tint);
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
 }
 .chipKind {
   flex: none;
@@ -818,37 +898,48 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 42px;
+  width: 36px;
+  height: 34px;
   border: 0;
-  border-left: 1px solid var(--rule);
-  border-radius: 0;
+  border-radius: var(--r-pill);
   background: none;
   color: var(--ink-2);
   cursor: pointer;
+}
+/* 44 px to the touch */
+.chipRemove::before {
+  content: "";
+  position: absolute;
+  inset: -5px -4px;
 }
 .chipRemove:hover {
   color: var(--ink);
   background: var(--surface-3);
 }
+/* Wide screen: the text on top, the keys and the button under it. */
 .field {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  padding-left: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "input input"
+    "keys send";
+  align-items: end;
+  gap: 6px var(--sp-2);
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
   border: 1px solid var(--rule-strong);
-  background: var(--bg);
+  border-radius: var(--r-3);
+  background: var(--surface);
 }
 .field:focus-within {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 .input {
-  flex: 1;
+  grid-area: input;
   min-width: 0;
   min-height: 44px;
   max-height: 168px;
-  padding: 11px 0;
+  padding: 10px 0;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -866,10 +957,29 @@
 .input::placeholder {
   color: var(--muted);
 }
-/* Send and Stop: the shared icon button (components/ui), set in the field's corner. */
+.keys {
+  grid-area: keys;
+  align-self: center;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.keys kbd {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid var(--rule);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  font-family: var(--as-mono);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--ink-2);
+}
+/* Send and Stop: the shared icon button (components/ui), in the field's corner. */
 .sendBtn {
-  flex: none;
-  margin: 0 0 0 auto;
+  grid-area: send;
 }
 .help {
   margin: 6px 0 0;
@@ -879,7 +989,7 @@
 /* Always visible under the field, at every width: the assistant can be wrong. */
 .mention {
   margin: 6px 0 0;
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.4;
   color: var(--ink-2);
 }
@@ -889,16 +999,20 @@
     opacity: 0.25;
   }
 }
-@keyframes fade {
-  50% {
-    opacity: 0.55;
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+/* Steps, question and answer come in: a short rise. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
   }
 }
 
 @media (max-width: 480px) {
-  .thread {
-    padding: 14px 16px;
-  }
   .row {
     grid-template-columns: minmax(64px, 32%) minmax(0, 1fr) 54px;
   }
@@ -911,22 +1025,19 @@
 @media (prefers-reduced-motion: reduce) {
   .status[data-state="waking"] .statusMark,
   .status[data-state="checking"] .statusMark,
-  .markRun,
-  .working {
+  .msgUser,
+  .step,
+  .answer {
     animation: none;
+  }
+  .markRun,
+  .spin {
+    animation-duration: 2.4s;
   }
   .chev,
   .suggestBtn {
     transition: none;
   }
-}
-
-/* ---------- empty answer: the unit's panel instead ---------- */
-.thin {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
 }
 
 /* Phones and zoomed screens: the panel is a sheet whose bottom can sit below the screen, so the
@@ -950,21 +1061,42 @@
   .head {
     flex-wrap: wrap;
     gap: 0 10px;
-    padding: 6px 16px;
+    padding: 6px var(--sp-4);
   }
   .headMain {
     display: contents;
   }
   .status {
-    flex: 1 1 auto;
+    flex: 1 1 0;
+    min-width: 0;
     margin: 0;
   }
   .headBtn {
     margin-left: auto;
   }
+  .headBtnMore {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .mentionTop {
     order: 1;
     flex: 1 0 100%;
     margin: 2px 0 0;
+  }
+  .thread {
+    padding: 14px var(--sp-4);
+  }
+  /* Phone: the button beside the text, no key reminder (no keyboard keys to recall). */
+  .field {
+    grid-template-areas: "input send";
+    padding: 0 0 0 var(--sp-3);
+    gap: var(--sp-2);
+  }
+  .keys {
+    display: none;
   }
 }

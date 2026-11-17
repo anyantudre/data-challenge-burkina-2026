@@ -2,7 +2,9 @@
 // Question field: a context chip (the zone clicked, or the current highlight), removable; a text
 // area of 44 px at least that grows with the text; Enter sends, Shift + Enter goes to the next
 // line (never while an input method is composing). While an answer streams, the send button
-// becomes a stop button. Under the field, always visible: the assistant can be wrong.
+// becomes a stop button with a ring turning around it. On a wide screen the keys are recalled
+// under the text, next to the button; on a phone the button sits beside the text, to keep the
+// field small in the sheet. Under the field, always visible: the assistant can be wrong.
 import Honest from "@/components/Honest";
 import { Icon } from "@/components/shell/icons";
 import { IconButton } from "@/components/ui/Button";
@@ -101,6 +103,10 @@ const Composer = forwardRef<ComposerHandle, Props>(function Composer({ chip, onR
           onKeyDown={onKeyDown}
           enterKeyHint="send"
         />
+        <p className={s.keys} aria-hidden="true">
+          <kbd>{t("saisie.touche.entree")}</kbd> {t("saisie.aide.envoie")}, <kbd>{t("saisie.touche.maj")}</kbd>+
+          <kbd>{t("saisie.touche.entree")}</kbd> {t("saisie.aide.ligne")}
+        </p>
         {/* While the answer streams: Stop, with a ring turning around it. */}
         {streaming ? (
           <IconButton icon="stop" label={t("arreter")} variant="primary" loading className={s.sendBtn} onClick={onStop} />

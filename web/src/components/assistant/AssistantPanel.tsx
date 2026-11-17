@@ -8,8 +8,8 @@
 // than the map shows (the forecast 2024/25 over the observed 2023/24), the view is set to that
 // indicator and year before the highlight, unless the answer already set the view itself. Annuler
 // gives the previous view back with the highlight.
-import { Icon } from "@/components/shell/icons";
 import Honest from "@/components/Honest";
+import { buttonClass } from "@/components/ui/Button";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   EMPTY_TURN,
@@ -36,7 +36,8 @@ import { useLang, useT } from "@/lib/i18n";
 import { mapBus as defaultBus, useMapState, type MapBus, type MapState } from "@/lib/mapBus";
 import { useProvinceTable } from "@/lib/useProvinceTable";
 import Composer, { type ComposerHandle, type ContextChip } from "./Composer";
-import { AnswerView, ERROR_KEYS, QuestionView, type AssistantMessage, type Message } from "./MessageView";
+import { AnswerView, ERROR_KEYS, QuestionView, RetryButton, type AssistantMessage, type Message } from "./MessageView";
+import { Mark } from "./marks";
 import SuggestedQuestions, { type QuestionTarget } from "./SuggestedQuestions";
 import s from "./assistant.module.css";
 
@@ -146,6 +147,16 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
       if (!signal?.aborted) setService(st);
     });
   }, []);
+
+  // « Réessayer » of the out-of-reach notice: the notice stays, its button turning, until the answer.
+  const [rechecking, setRechecking] = useState(false);
+  const recheck = () => {
+    setRechecking(true);
+    fetchStatus({ onWaking: () => setService({ kind: "waking" }) }).then((st) => {
+      setService(st);
+      setRechecking(false);
+    });
+  };
 
   useEffect(() => {
     setFake(isFakeAgent());
@@ -522,25 +533,34 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
           </p>
         </div>
         {messages.length > 0 && (
-          <button type="button" className={s.headBtn} onClick={reset} title={t("nouvelle")}>
-            <Icon name="reset" size="sm" />
-            <span>{t("nouvelle_court")}</span>
-            <span className="visually-hidden"> {t("nouvelle_suite")}</span>
+          <button type="button" className={buttonClass({ variant: "ghost", size: "sm", className: s.headBtn })} onClick={reset} title={t("nouvelle")}>
+            <Mark name="plus" />
+            <span>
+              {t("nouvelle_court")}
+              <span className={s.headBtnMore}> {t("nouvelle_suite")}</span>
+            </span>
           </button>
         )}
       </header>
 
       <div className={s.thread} ref={threadRef} onScroll={onScroll}>
         {unreachable && (
-          <div className={s.notice}>
-            <p>{t("injoignable.texte")}</p>
-            <button type="button" className={s.linkBtn} onClick={() => checkStatus()}>
-              {tc("action.reessayer")}
-            </button>
+          <div className={s.error} data-tone="danger">
+            <p>
+              <Mark name="offline" className={s.errorIcon} />
+              <span>{t("injoignable.texte")}</span>
+            </p>
+            <RetryButton onClick={recheck} loading={rechecking} label={tc("action.reessayer")} />
           </div>
         )}
         {service.kind === "guide" && service.reason === "no_llm" && messages.length === 0 && (
-          <p className={s.notice}>{t("guide.texte")}</p>
+          <div className={s.guideNote}>
+            <p className={s.guideChip}>
+              <Mark name="guide" size="sm" />
+              {t("etat.guide")}
+            </p>
+            <p>{t("guide.texte")}</p>
+          </div>
         )}
 
         {messages.map((m) => {
@@ -556,6 +576,7 @@ export default function AssistantPanel({ view, bus = defaultBus, autoFocus, clas
               onUndo={() => undo(m)}
               onRetry={() => retry(m)}
               onTranslate={() => translate(m)}
+              onStop={stop}
               canTranslate={(service.kind === "online" || service.kind === "guide") && !!service.status?.translate}
               unit={unit}
               listen={lang === "mos" && !!unit && audio[unit.pcode] === true}

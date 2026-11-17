@@ -200,5 +200,16 @@
   "ui.zones_citees": "Zones citées",
   "ui.label_prevision": "{label} en {annee} (prévision)",
   "ui.label_annee": "{label} en {annee}",
-  "glose.erreur": "L'assistant peut se tromper\u00a0: vérifiez les chiffres sur la carte."
+  "glose.erreur": "L'assistant peut se tromper\u00a0: vérifiez les chiffres sur la carte.",
+  "questions.intro": "L'assistant consulte les données de l'atlas avec des outils, agit sur la carte et signale les chiffres qu'il n'a pas pu vérifier.",
+  "saisie.touche.entree": "Entrée",
+  "saisie.touche.maj": "Maj",
+  "saisie.aide.envoie": "envoie",
+  "saisie.aide.ligne": "nouvelle ligne",
+  "trace.echecs_one": "{count}\u00a0échec",
+  "trace.echecs_other": "{count}\u00a0échecs",
+  "trace.echec_detail": "Échec signalé, la réponse continue sans cette étape.",
+  "trace.en_cours": "en cours",
+  "verifie": "vérifié",
+  "verifie.titre": "Chiffre retrouvé dans les résultats des outils"
 }

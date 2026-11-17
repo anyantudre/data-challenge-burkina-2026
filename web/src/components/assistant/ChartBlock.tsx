@@ -2,12 +2,13 @@
 // Chart sent by the assistant (ChartSpec): every value comes from the server, the front only draws.
 // `line`: curves over the school years (4 at most), forecast dashed, 80 % interval as a band when
 // there is one curve, flagged values as hollow points. `bar` and `range`: one row per unit, at the
-// latest year of each series, with the interval as a whisker. Blue ramp of lib/classify, source
-// under the chart, values in a table for screen readers and the curious.
+// latest year of each series, with the interval as a whisker. Series colours are tokens of the
+// module (--chart-s1 to --chart-s4, from the observed blue and the forecast red), the forecast
+// year sits on a pale forecast band; source under the chart, values in a table for screen readers
+// and the curious.
 import { useId } from "react";
-import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { ChartPoint, ChartSeries, ChartSpec } from "@/lib/agentTypes";
-import { PALETTE } from "@/lib/classify";
 import { fmt as fmtBase, fmt1, numberFormat, schoolYear } from "@/lib/format";
 import { chartScale } from "@/lib/series";
 import { useT } from "@/lib/i18n";
@@ -17,9 +18,8 @@ const INK = "var(--ink)";
 const MUTED = "var(--muted)";
 const RULE = "var(--rule)";
 const RULE_STRONG = "var(--rule-strong)";
-// Darkest steps of the ramp first (the light ones are too pale for a line on white); the fourth
-// curve reuses the darkest blue with a dotted stroke.
-const SERIES_COLORS = [PALETTE[4], PALETTE[3], PALETTE[2], PALETTE[4]];
+// Series colours (assistant.module.css, .chartFig); the fourth curve is also dotted.
+const SERIES_COLORS = ["var(--chart-s1)", "var(--chart-s2)", "var(--chart-s3)", "var(--chart-s4)"];
 const SERIES_DASH = [undefined, undefined, undefined, "2 3"];
 
 const unitSuffix = (unit: string) => (unit === "%" ? "%" : unit || undefined);
@@ -96,6 +96,8 @@ function Lines({ series, unit, title, names }: { series: ChartSeries[]; unit: st
   const ticks = years.length > 5 ? years.filter((_, i) => i % 2 === 0) : years;
   const first = years[0];
   const last = years[years.length - 1];
+  // The forecast stretch, from the last observed year to the forecast year.
+  const fcFrom = hasFc ? Math.max(...series.flatMap((x) => x.points.filter((p) => p.kind === "observed").map((p) => p.year)), first) : null;
 
   return (
     <>
@@ -103,6 +105,9 @@ function Lines({ series, unit, title, names }: { series: ChartSeries[]; unit: st
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={rows} margin={{ top: 14, right: 10, bottom: 0, left: 0 }}>
             <CartesianGrid stroke={RULE} vertical={false} />
+            {fcFrom != null && fcFrom < last && (
+              <ReferenceArea x1={fcFrom} x2={last + 0.4} fill="var(--fc-1)" fillOpacity={0.45} stroke="none" ifOverflow="hidden" />
+            )}
             <XAxis
               dataKey="year"
               type="number"
@@ -125,7 +130,7 @@ function Lines({ series, unit, title, names }: { series: ChartSeries[]; unit: st
               axisLine={false}
             />
             <Tooltip content={<LineTip series={series} unit={unit} />} cursor={{ stroke: RULE_STRONG, strokeWidth: 1 }} isAnimationActive={false} />
-            {hasBand && <Area dataKey="band" stroke="none" fill={PALETTE[3]} fillOpacity={0.16} isAnimationActive={false} />}
+            {hasBand && <Area dataKey="band" stroke="none" fill={SERIES_COLORS[0]} fillOpacity={0.2} isAnimationActive={false} />}
             {series.map((x, i) => (
               <Line
                 key={`o${i}`}
@@ -280,9 +285,9 @@ function Rows({ series, unit, kind }: { series: ChartSeries[]; unit: string; kin
             <span className={s.rowName}>{x.name}</span>
             <span className={s.rowTrack}>
               {kind === "bar" ? (
-                <span className={s.rowBar} style={{ width: pct(p.value ?? 0) }} />
+                <span className={s.rowBar} data-kind={p.kind} style={{ width: pct(p.value ?? 0) }} />
               ) : (
-                <span className={s.rowDot} style={{ left: pct(p.value ?? 0) }} />
+                <span className={s.rowDot} data-kind={p.kind} style={{ left: pct(p.value ?? 0) }} />
               )}
               {p.lo != null && p.hi != null && (
                 <span className={s.rowWhisker} style={{ left: pct(p.lo), width: `calc(${pct(p.hi)} - ${pct(p.lo)})` }} />

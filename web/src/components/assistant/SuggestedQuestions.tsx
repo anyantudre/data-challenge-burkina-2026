@@ -1,9 +1,10 @@
 "use client";
 // Guided questions: three welcome questions on an empty conversation, three questions about the
 // zone clicked on the map while the Assistant tab is open. A click sends the question at once.
+// Each one a card with its speech bubble, as in the validated design.
 import type { AgentLevel } from "@/lib/agentTypes";
 import { useT } from "@/lib/i18n";
-import { Icon } from "@/components/shell/icons";
+import { Mark } from "./marks";
 import s from "./assistant.module.css";
 
 export interface QuestionTarget {
@@ -52,6 +53,7 @@ export default function SuggestedQuestions({
   return (
     <section className={s.suggest} aria-label={target ? t("questions.titre_unite", { nom: target.name }) : t("questions.titre_accueil")}>
       <h3 className={s.suggestTitle}>{target ? t("questions.titre_unite", { nom: target.name }) : t("questions.titre_accueil")}</h3>
+      {!target && <p className={s.suggestIntro}>{t("questions.intro")}</p>}
       <ul className={s.suggestList}>
         {items.map(({ key, vars }) => (
           <li key={key}>
@@ -59,8 +61,8 @@ export default function SuggestedQuestions({
                 const r = t.get(key, vars);
                 onAsk(fr(key, vars), r.lang === "mos" ? { text: r.text, lang: "mos" } : { text: r.text });
               }} disabled={disabled} {...t.attrs(key, vars)}>
+              <Mark name="question" className={s.suggestIcon} />
               <span>{t(key, vars)}</span>
-              <Icon name="next" size="sm" />
             </button>
           </li>
         ))}
