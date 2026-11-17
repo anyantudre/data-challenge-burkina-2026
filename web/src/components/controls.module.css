@@ -82,9 +82,24 @@ legend.label + * {
   line-height: 1.5;
   color: var(--muted);
 }
-.defLabel {
-  color: var(--ink-2);
+/* Definition folded in place: one line until the reader asks for it. */
+.defBox {
+  margin-top: 4px;
+}
+.defBox > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--accent-ink);
+  font-size: 14px;
   font-weight: 600;
+  cursor: pointer;
+}
+.defBox > summary:hover {
+  color: var(--ink);
+}
+.defBox[open] > .def {
+  margin-top: 2px;
 }
 
 /* State notes (indicator replaced, former regions unavailable). */

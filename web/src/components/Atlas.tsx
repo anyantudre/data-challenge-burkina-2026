@@ -9,20 +9,19 @@
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
-import { api, ApiError, type Source } from "@/lib/api";
-import { quantileClasses, riskClasses, type Classes } from "@/lib/classify";
+import { api, ApiError, type ModelSummary, type Source } from "@/lib/api";
+import { isRiskIndicator, quantileClasses, RISK_LABELS, riskClasses, riskOfRow, type Classes } from "@/lib/classify";
 import { fmt, schoolYear, yearLabel } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { closestAtLevel, indicatorAtLevel, isForecastable } from "@/lib/indicators";
 import { mapBus as defaultBus, useMapState, useMapUrlSync, type MapBus } from "@/lib/mapBus";
 import { commonLevel } from "@/lib/agent";
 import { isFlagged, isNeutral, rankIndex, rankUnits, type RankedUnit } from "@/lib/ranking";
-import { LEVELS, type GeoLevel, type Indicator, type IndicatorValues, type Level, type ValueRow } from "@/lib/types";
+import { LEVELS, type GeoLevel, type Indicator, type IndicatorValues, type Level, type UnitProperties, type ValueRow } from "@/lib/types";
 import Controls from "./Controls";
 import Legend from "./Legend";
 import Ranking from "./Ranking";
-import UnitPanel, { type ForecastInfo } from "./UnitPanel";
+import UnitPanel, { type ForecastInfo, type ProvinceItem, type Reliability } from "./UnitPanel";
 import UnitSearch from "./UnitSearch";
 import YearStrip from "./YearStrip";
 import s from "./atlas.module.css";
@@ -31,6 +30,25 @@ const ChoroplethMap = dynamic(() => import("./ChoroplethMap"), {
   ssr: false,
   loading: () => <p className={s.mapStatus}>…</p>,
 });
+
+/**
+ * Source of an indicator. For the DGESS yearbooks the data years are said first: the yearbook of
+ * t+1/t+2 publishes the school year t/t+1 (« annuaires 2017/18 à 2024/25 » hold 2016/17 to 2023/24).
+ * Any other source is shown as the API sends it.
+ */
+function sourceText(indicator: Indicator, t: (k: string, v?: Record<string, string | number>) => string): string {
+  const m = /^(.*?),?\s*annuaires statistiques du primaire (\d{4})\/\d{2} à (\d{4})\/\d{2}$/.exec(indicator.source);
+  if (!m) return indicator.source;
+  const a = Number(m[2]);
+  const b = Number(m[3]);
+  return t("meta.source_annuaires", {
+    producteur: m[1],
+    debut: schoolYear(a - 1),
+    fin: schoolYear(b - 1),
+    a: schoolYear(a),
+    b: schoolYear(b),
+  });
+}
 
 const isLevel = (v: string | null): v is Level => v != null && (LEVELS as string[]).includes(v);
 
@@ -57,7 +75,7 @@ function useNarrow(): boolean {
 /** URL search params are the single source of truth for the view (shareable links). */
 function useViewParams() {
   const sp = useSearchParams();
-  const set = useCallback((patch: Record<string, string | null>) => {
+  const set = useCallback((patch: Record<string, string | null>, opts?: { push?: boolean }) => {
     const next = new URLSearchParams(window.location.search);
     for (const [k, v] of Object.entries(patch)) {
       if (v == null || v === "") next.delete(k);
@@ -65,7 +83,10 @@ function useViewParams() {
     }
     const qs = next.toString().replace(/%2C/gi, ",").replace(/%3A/gi, ":");
     // Next.js syncs useSearchParams with the native History API, without a server round trip.
-    window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`);
+    // A push adds a history entry (Back returns to the view before).
+    const url = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
+    if (opts?.push) window.history.pushState(null, "", url);
+    else window.history.replaceState(null, "", url);
   }, []);
   return {
     ind: sp.get("ind"),
@@ -298,7 +319,7 @@ export default function Atlas({
   const currentValues = values && indicator && values.indicator === indicator.id && values.level === level ? values : null;
 
   // ---- derived: years, forecast years, class breaks on observed values only ----
-  const { years, forecastYears, observedClasses, hasEstimated, hasFlagged, rowsByYear } = useMemo(() => {
+  const { years, forecastYears, observedClasses, hasFlagged, rowsByYear } = useMemo(() => {
     const rows = currentValues?.rows ?? [];
     // `indicator.years` merges every level (region13 may run a year longer than provinces):
     // use the years of this level's rows when there are any.
@@ -321,7 +342,6 @@ export default function Atlas({
       years: sorted,
       forecastYears: fc,
       observedClasses: quantileClasses(obsValues),
-      hasEstimated: rows.some((r) => r.is_estimated),
       hasFlagged: rows.some((r) => r.kind === "observed" && !!r.note),
       rowsByYear: byYear,
     };
@@ -338,13 +358,17 @@ export default function Atlas({
     () => (forecastYear != null ? (rowsByYear.get(forecastYear) ?? null) : null),
     [rowsByYear, forecastYear],
   );
-  const riskCls = useMemo(
-    () => (forecastValues ? riskClasses([...forecastValues.values()].map((r) => r.value as number)) : null),
-    [forecastValues],
-  );
+  // Dropout rates: the four risk classes in observed years as in the forecast year (one scale,
+  // read on the rate shown). Other indicators: quantiles of the observed values.
+  const riskScale = isRiskIndicator(indicator?.id);
+  const riskCls = useMemo(() => {
+    if (!riskScale && !forecastValues) return null;
+    const rows = riskScale ? (currentValues?.rows ?? []) : [...(forecastValues?.values() ?? [])];
+    return riskClasses(rows.filter((r) => r.value != null && !(r.kind === "observed" && r.note)).map((r) => r.value as number));
+  }, [riskScale, currentValues, forecastValues]);
   const classesFor = useCallback(
-    (y: number | null): Classes | null => (y != null && y === forecastYear ? riskCls : observedClasses),
-    [forecastYear, riskCls, observedClasses],
+    (y: number | null): Classes | null => (riskScale || (y != null && y === forecastYear) ? riskCls : observedClasses),
+    [riskScale, forecastYear, riskCls, observedClasses],
   );
   const classes = classesFor(year);
   const showFlagged = params.flagged === "1";
@@ -440,7 +464,7 @@ export default function Atlas({
   const forecastByPcode = useMemo(() => {
     if (!forecastRanked) return null;
     const m = new Map<string, { rank: number; tie: boolean; risk: string | null }>();
-    for (const r of forecastRanked) m.set(r.pcode, { rank: r.rank, tie: r.tie, risk: r.row.risk_class ?? null });
+    for (const r of forecastRanked) m.set(r.pcode, { rank: r.rank, tie: r.tie, risk: RISK_LABELS[riskOfRow(r.row)] ?? null });
     return m;
   }, [forecastRanked]);
   const obsYear = isForecastView ? lastObserved : year;
@@ -449,6 +473,32 @@ export default function Atlas({
     const r = selectedRaw ? idx.byPcode.get(selectedRaw) : undefined;
     return r ? { rank: r.rank, n: idx.n, tie: r.tie, year: obsYear } : null;
   }, [observedRanked, selectedRaw, obsYear]);
+  // Reliability of the model (GET /model), read once: nominal level of the interval, top-10 recall
+  // and measured coverage on the test year. Nothing is shown when /model does not answer.
+  const [model, setModel] = useState<ModelSummary | null>(null);
+  useEffect(() => {
+    if (!forecastable || model) return;
+    const ctrl = new AbortController();
+    api
+      .model(ctrl.signal)
+      .then((r) => setModel(r.data))
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [forecastable, model]);
+  const reliability = useMemo<Reliability | null>(() => {
+    const best = model?.candidats.find((c) => c.retenu);
+    const niveau = model?.intervalle.niveau;
+    const rappel = best?.test?.rappel_top10;
+    if (!model || niveau == null || rappel == null || model.annee_test == null) return null;
+    const n = best?.test?.n ?? null;
+    const cov = model.intervalle_test.couverture;
+    return {
+      niveau,
+      rappel,
+      anneeTest: model.annee_test,
+      couverture: cov != null && n ? { k: Math.round(cov * n), n } : null,
+    };
+  }, [model]);
   const forecastInfo = useMemo<ForecastInfo | null>(() => {
     if (!forecastRanked || forecastYear == null) return null;
     const idx = rankIndex(forecastRanked);
@@ -457,8 +507,71 @@ export default function Atlas({
       year: forecastYear,
       rank: r ? { rank: r.rank, n: idx.n, tie: r.tie } : null,
       range: (selectedRaw && rankRanges?.get(selectedRaw)) || null,
+      reliability,
     };
-  }, [forecastRanked, forecastYear, selectedRaw, rankRanges]);
+  }, [forecastRanked, forecastYear, selectedRaw, rankRanges, reliability]);
+
+  // ---- region panel: its provinces, with the rate of the view shown ----
+  const wantProvinces = level === "region" && !!selectedRaw && !!indicator && indicator.levels.includes("province");
+  const [provinceData, setProvinceData] = useState<{ geo: GeoLevel; values: IndicatorValues } | null>(null);
+  useEffect(() => {
+    if (!wantProvinces || !indicator) return;
+    const ctrl = new AbortController();
+    const key = `${indicator.id}:province`;
+    const geoP = geoCache.current.get("province")
+      ? Promise.resolve(geoCache.current.get("province")!)
+      : api.geo("province", ctrl.signal).then((r) => {
+          geoCache.current.set("province", r.data);
+          return r.data;
+        });
+    const valP = valuesCache.current.get(key)
+      ? Promise.resolve(valuesCache.current.get(key)!)
+      : api.values(indicator.id, "province", ctrl.signal).then((r) => {
+          valuesCache.current.set(key, r.data);
+          return r.data;
+        });
+    Promise.all([geoP, valP])
+      .then(([g, v]) => setProvinceData({ geo: g, values: v }))
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [wantProvinces, indicator]);
+  const regionProvinces = useMemo<ProvinceItem[] | null>(() => {
+    if (!wantProvinces || !provinceData || !indicator || provinceData.values.indicator !== indicator.id || year == null) return null;
+    const rows = new Map<string, ValueRow>();
+    for (const r of provinceData.values.rows) if (r.year === year) rows.set(r.pcode, r);
+    const worseFirst = isNeutral(indicator) || indicator.higher_is_worse !== false;
+    const items = provinceData.geo.features
+      .map((f) => f.properties)
+      .filter((u: UnitProperties) => u.adm1_pcode === selectedRaw)
+      .map((u) => {
+        const r = rows.get(u.pcode);
+        return {
+          pcode: u.pcode,
+          name: u.name,
+          value: r?.value ?? null,
+          kind: r?.kind ?? null,
+          estimated: !!r?.is_estimated,
+          instable: !!r?.instable,
+          flagged: isFlagged(r),
+          risk: isRiskIndicator(indicator.id) && r ? riskOfRow(r) : -1,
+        };
+      });
+    // Worst first; flagged values and missing values after, never read as low.
+    const order = (x: ProvinceItem) => (x.value == null ? 2 : x.flagged ? 1 : 0);
+    return items.sort(
+      (a, b) =>
+        order(a) - order(b) ||
+        (a.value != null && b.value != null ? (worseFirst ? b.value - a.value : a.value - b.value) : 0) ||
+        a.name.localeCompare(b.name, "fr"),
+    );
+  }, [wantProvinces, provinceData, indicator, year, selectedRaw]);
+  const openProvince = useCallback(
+    (pcode: string) => {
+      set({ level: "province", unit: pcode, droite: "1" }, { push: true });
+      if (bus.getSnapshot().onglet !== "assistant") bus.apply({ type: "set_onglet", onglet: "unite" });
+    },
+    [set, bus],
+  );
 
   // ---- map layers driven by mapBus: highlight, filter, labels ----
   const highlighted = useMemo(() => new Set(mapState.highlighted), [mapState.highlighted]);
@@ -557,56 +670,78 @@ export default function Atlas({
   }, [selectedUnit, indicator, year, t, tc]);
 
   // ---- share and export ----
+  // « Lien copié » is said once, by the action zone (role=status), not by the button.
   const [copied, setCopied] = useState(false);
   const copyLink = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
       setCopied(true);
+      setAnnounce(tc("action.lien_copie"));
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       window.prompt(tc("action.copier_lien"), window.location.href);
     }
   }, [tc]);
+  // Every year of the indicator at this level, observed and forecast, sorted by year then unit;
+  // the class is the one shown on screen (same rule as the map and the ranking).
   const downloadCsv = useCallback(() => {
-    if (!indicator || year == null) return;
-    const head = ["pcode", "nom", "region", "annee", "valeur", "unite", "type", "estimee", "note", "classe_risque", "rang", "unites_classees"];
-    const n = ranked.length;
-    const rankBy = new Map(ranked.map((r) => [r.pcode, r.rank]));
+    if (!indicator) return;
+    const head = [
+      "pcode", "nom", "region", "indicateur", "source", "annee", "type", "valeur", "borne_basse", "borne_haute",
+      "unite", "estimee", "note", "instable", "classe_risque", "rang", "unites_classees",
+    ];
     const cell = (v: unknown) => {
       const x = v == null ? "" : String(v);
       return /[";\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x;
     };
+    const num = (v: number | null | undefined) => (v == null ? "" : String(v).replace(".", ","));
+    const risky = isRiskIndicator(indicator.id);
     const lines = [head.join(";")];
-    for (const u of units) {
-      const r = valueByPcode.get(u.pcode);
-      lines.push(
-        [
-          u.pcode,
-          u.name,
-          u.adm1_name ?? "",
-          schoolYear(year),
-          r?.value == null ? "" : String(r.value).replace(".", ","),
-          indicator.unit,
-          r ? (r.kind === "forecast" ? "prevision" : "observe") : "",
-          r?.is_estimated ? "oui" : "non",
-          r?.note ?? "",
-          r?.risk_class ?? "",
-          rankBy.get(u.pcode) ?? "",
-          n,
-        ]
-          .map(cell)
-          .join(";"),
-      );
+    for (const y of [...rowsByYear.keys()].sort((a, b) => a - b)) {
+      const rows = rowsByYear.get(y)!;
+      const rk = rankIndex(rankUnits(units, rows, indicator, { flaggedLast: true }));
+      for (const u of units) {
+        const r = rows.get(u.pcode);
+        if (!r) continue;
+        // A flagged value (clipped to 0, exceptional) gets no class: never a plain « faible ».
+        const k = risky && !isFlagged(r) ? riskOfRow(r) : -1;
+        lines.push(
+          [
+            u.pcode, u.name, u.adm1_name ?? "", indicator.label, indicator.source, yearLabel(indicator.id, y),
+            r.kind === "forecast" ? "prévision" : "observé", num(r.value), num(r.lo), num(r.hi), indicator.unit,
+            r.is_estimated ? "oui" : "non", r.note ?? "", r.instable ? "oui" : "", k >= 0 ? RISK_LABELS[k] : "",
+            rk.byPcode.get(u.pcode)?.rank ?? "", rk.n,
+          ]
+            .map(cell)
+            .join(";"),
+        );
+      }
     }
     const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `${indicator.id}_${level}_${schoolYear(year).replace("/", "-")}.csv`;
+    a.download = `${indicator.id}_${level}.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }, [indicator, year, ranked, units, valueByPcode, level]);
+  }, [indicator, rowsByYear, units, level]);
+  // Share menu (phones): one button, Escape closes it and gives the focus back.
+  const [shareOpen, setShareOpen] = useState(false);
+  const shareRef = useRef<HTMLDivElement | null>(null);
+  const shareBtn = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!shareOpen) return;
+    const away = (e: PointerEvent) => {
+      if (!shareRef.current?.contains(e.target as Node)) setShareOpen(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [shareOpen]);
+
+  // ---- one polite announcement of the view (year, indicator, level), once the values are in ----
+  const [viewSaid, setViewSaid] = useState("");
+  const viewFirst = useRef(true);
 
   const covered = valueByPcode.size;
   // Values not arrived yet: no « no data » legend, hatch or message meanwhile.
@@ -620,6 +755,46 @@ export default function Atlas({
     return m;
   }, [valueByPcode]);
   const levelsWord = t(`niveaux.${level}`);
+  // The search also finds the 13 former regions (« Nord »), loaded once the map is drawn.
+  const [r13Units, setR13Units] = useState<UnitProperties[] | null>(null);
+  useEffect(() => {
+    if (!region13Available || level === "region13" || r13Units || pending) return;
+    const ctrl = new AbortController();
+    const id = window.setTimeout(() => {
+      const cached = geoCache.current.get("region13");
+      (cached ? Promise.resolve(cached) : api.geo("region13", ctrl.signal).then((r) => r.data))
+        .then((g) => {
+          geoCache.current.set("region13", g);
+          setR13Units(g.features.map((f) => f.properties));
+        })
+        .catch(() => {});
+    }, 1200);
+    return () => {
+      window.clearTimeout(id);
+      ctrl.abort();
+    };
+  }, [region13Available, level, r13Units, pending]);
+  const onSearch = useCallback(
+    (pcode: string) => {
+      if (pcode.startsWith("R13_") && level !== "region13") {
+        setPlaying(false);
+        set({ level: "region13", unit: pcode, droite: "1" });
+        if (bus.getSnapshot().onglet !== "assistant") bus.apply({ type: "set_onglet", onglet: "unite" });
+      } else select(pcode);
+    },
+    [level, set, bus, select],
+  );
+  // Marks present on the map shown (the legend lists only these).
+  const mapMarks = useMemo(() => {
+    let estimated = false;
+    let flagged = false;
+    for (const r of valueByPcode.values()) {
+      if (r.is_estimated) estimated = true;
+      if (isFlagged(r)) flagged = true;
+    }
+    const noData = units.some((u) => valueByPcode.get(u.pcode)?.value == null);
+    return { estimated, flagged, noData };
+  }, [valueByPcode, units]);
   const top3 = ranked.filter((r) => !r.unranked && (showFlagged || !isFlagged(r.row))).slice(0, 3);
   const neutral = isNeutral(indicator);
 
@@ -660,6 +835,9 @@ export default function Atlas({
       onSource={noteSource}
       observedRank={observedRank}
       forecast={forecastable ? forecastInfo : null}
+      provinces={regionProvinces}
+      onProvince={openProvince}
+      isForecastView={isForecastView}
     />
   ) : null;
 
@@ -675,6 +853,17 @@ export default function Atlas({
       ? t("indicateur.non_publie_titre", { indicateur: unpublished.label, niveau: levelsWord.toLowerCase() })
       : t("carte.titre_vide");
 
+  useEffect(() => {
+    if (pending || playing || !indicator) return;
+    if (viewFirst.current) {
+      viewFirst.current = false; // the first view is the page itself, not a change
+      return;
+    }
+    const msg = t("annonce.vue", { titre: mapTitle, n: covered, niveau: levelsWord.toLowerCase() });
+    const id = window.setTimeout(() => setViewSaid(msg), 500);
+    return () => window.clearTimeout(id);
+  }, [mapTitle, pending, playing, indicator, covered, levelsWord, t]);
+
   const masthead = (
     <header className={s.masthead}>
       <h1 {...t.attrs("titre")}>{t("titre")}</h1>
@@ -686,15 +875,18 @@ export default function Atlas({
           {t("demo.texte")}
         </span>
       )}
-      <Link className={s.headLink} href="/methode">
-        {t("lien.methode")}
-      </Link>
     </header>
   );
   const contextNode = (
     <>
       <div className={s.block}>
-        <UnitSearch units={units} level={level} onSelect={select} />
+        <UnitSearch
+          units={units}
+          level={level}
+          onSelect={onSearch}
+          extra={level === "region13" ? undefined : (r13Units ?? undefined)}
+          extraLabel={(nom) => t("recherche.ancienne_region", { nom })}
+        />
       </div>
       <Controls
         indicators={indicators}
@@ -721,7 +913,7 @@ export default function Atlas({
           {indicator && (
             <>
               <dt>{t("meta.source")}</dt>
-              <dd>{indicator.source}</dd>
+              <dd>{sourceText(indicator, t)}</dd>
             </>
           )}
           {indicator && year != null && (
@@ -746,24 +938,26 @@ export default function Atlas({
       </div>
     </>
   );
-  const centreNode = (
-    <main className={s.centre}>
+  // Centre column: title, toggle, top 3, map, year strip. Inside the shell the masthead joins it in <main>.
+  const centreBody = (
+    <>
       <div className={s.mapHead}>
         <div className={s.titleRow}>
           <h2 className={s.mapTitle}>{mapTitle}</h2>
           <div className={s.tools}>
             {forecastYear != null && lastObserved != null && (
               <div className={s.segmented} role="group" aria-label={t("bascule.aria")}>
+                {/* « Observé » follows the observed year shown (2022/23 stays pressed as observed). */}
                 <button
                   type="button"
-                  {...tc.attrs("annee.observee", { annee: schoolYear(lastObserved) })}
                   aria-pressed={!isForecastView}
                   onClick={() => {
+                    if (!isForecastView) return;
                     setPlaying(false);
                     set({ year: String(lastObserved) });
                   }}
                 >
-                  {tc("annee.observee", { annee: schoolYear(lastObserved) })}
+                  {tc("annee.observee", { annee: yearLabel(indicator?.id, isForecastView ? lastObserved : year) })}
                 </button>
                 <button
                   type="button"
@@ -779,24 +973,44 @@ export default function Atlas({
               </div>
             )}
             <span className={s.toolsInline}>
-              <button type="button" className={s.tool} onClick={copyLink} aria-live="polite">
+              <button type="button" className={s.tool} onClick={copyLink}>
                 {copied ? tc("action.lien_copie") : tc("action.copier_lien")}
               </button>
-              <button type="button" className={s.tool} onClick={downloadCsv} disabled={!indicator || ranked.length === 0}>
+              <button type="button" className={s.tool} onClick={downloadCsv} disabled={!indicator || years.length === 0}>
                 {t("action.csv")}
               </button>
             </span>
-            <details className={s.toolsMenu}>
-              <summary>{t("outils.menu")}</summary>
-              <div className={s.toolsMenuList}>
-                <button type="button" className={s.tool} onClick={copyLink} aria-live="polite">
+            <div
+              className={s.share}
+              ref={shareRef}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && shareOpen) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setShareOpen(false);
+                  shareBtn.current?.focus();
+                }
+              }}
+            >
+              <button
+                type="button"
+                ref={shareBtn}
+                className={s.tool}
+                aria-expanded={shareOpen}
+                aria-controls="atlas-partager"
+                onClick={() => setShareOpen((o) => !o)}
+              >
+                {t("partager.bouton")}
+              </button>
+              <div id="atlas-partager" className={s.shareMenu} hidden={!shareOpen}>
+                <button type="button" className={s.tool} onClick={copyLink}>
                   {copied ? tc("action.lien_copie") : tc("action.copier_lien")}
                 </button>
-                <button type="button" className={s.tool} onClick={downloadCsv} disabled={!indicator || ranked.length === 0}>
+                <button type="button" className={s.tool} onClick={downloadCsv} disabled={!indicator || years.length === 0}>
                   {t("action.csv")}
                 </button>
               </div>
-            </details>
+            </div>
           </div>
         </div>
         {top3.length > 0 && (
@@ -912,8 +1126,12 @@ export default function Atlas({
           <Legend
             indicator={indicator}
             classes={classes}
-            hasEstimated={hasEstimated}
-            hasFlagged={hasFlagged && !showFlagged}
+            level={level}
+            forecastView={isForecastView}
+            hasEstimated={mapMarks.estimated}
+            hasNoData={mapMarks.noData}
+            hasFlagged={mapMarks.flagged && !showFlagged}
+            flaggedShown={mapMarks.flagged && showFlagged}
             hasUnevaluable={unevaluable.size > 0}
             hasDimmed={dimmed.size > 0}
             maxShown={maxShown}
@@ -927,6 +1145,9 @@ export default function Atlas({
         )}
         <p className="visually-hidden" role="status" aria-live="polite">
           {announce}
+        </p>
+        <p className="visually-hidden" aria-live="polite">
+          {viewSaid}
         </p>
       </div>
       <div className={s.strip}>
@@ -949,8 +1170,9 @@ export default function Atlas({
         />
         <p className={s.attribution}>{t("attribution")}</p>
       </div>
-    </main>
+    </>
   );
+  const centreNode = <main className={s.centre}>{centreBody}</main>;
   const atlasCtx: AtlasContext = {
     indicator,
     level,
@@ -974,10 +1196,10 @@ export default function Atlas({
         {syncUrl ? <BusUrlSync bus={bus} /> : null}
         {layout({
           page: (
-            <div className={s.inShell}>
+            <main className={s.inShell}>
               {masthead}
-              {centreNode}
-            </div>
+              <div className={s.centre}>{centreBody}</div>
+            </main>
           ),
           context: <div className={s.shellContext}>{contextNode}</div>,
           right: rightNode,

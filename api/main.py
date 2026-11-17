@@ -6,6 +6,7 @@ import json
 import logging
 import math
 import os
+from decimal import ROUND_HALF_UP, Decimal
 from functools import lru_cache
 from itertools import groupby
 from pathlib import Path
@@ -180,11 +181,18 @@ RISK_CLASSES = [(5.0, "faible"), (10.0, "modéré"), (20.0, "élevé")]
 RISK_TOP = "très élevé"
 
 
+def _round1(value: float) -> float:
+    """Rate rounded to one decimal as the atlas displays it (half up on the shortest decimal
+    form: 9.95 shows "10,0 %"), so the class always matches the figure the reader sees."""
+    return float(Decimal(repr(float(value))).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
 def _risk(indicator_id: str, value: float | None, kind: str) -> str | None:
-    """Risk class of a forecast dropout rate, else None."""
+    """Risk class of a forecast dropout rate, on the displayed (rounded) value, else None."""
     if kind != "forecast" or value is None or not indicator_id.startswith(DROPOUT_PREFIX):
         return None
-    return next((label for bound, label in RISK_CLASSES if value < bound), RISK_TOP)
+    shown = _round1(value)
+    return next((label for bound, label in RISK_CLASSES if shown < bound), RISK_TOP)
 
 
 def _forecast_card(level: str, pcode: str) -> dict | None:

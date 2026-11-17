@@ -12,7 +12,7 @@ import { GeoJSON, MapContainer, Pane, useMap, ZoomControl } from "react-leaflet"
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import L from "leaflet";
 import { api } from "@/lib/api";
-import { colorFor, FLAGGED_FILL, NO_DATA_FILL, PENDING_FILL, UNEVALUABLE_FILL, type Classes } from "@/lib/classify";
+import { colorFor, FLAGGED_FILL, isRiskIndicator, NO_DATA_FILL, PENDING_FILL, RISK_LABELS, riskOfRow, UNEVALUABLE_FILL, type Classes } from "@/lib/classify";
 import { fmt, schoolYear } from "@/lib/format";
 import { useT, type Translator } from "@/lib/i18n";
 import type { GeoLevel, Indicator, Level, UnitProperties, ValueRow } from "@/lib/types";
@@ -134,6 +134,27 @@ function ensurePatterns(map: L.Map) {
     }
     defs.appendChild(pattern);
   }
+  // Flagged value shown in colour at the reader's request: ink and white diagonals over the
+  // colour (transparent ground), so a value clipped to 0 never reads as a plain « faible ».
+  if (!defs.querySelector("#flagged-mark")) {
+    const pattern = document.createElementNS(ns, "pattern");
+    pattern.setAttribute("id", "flagged-mark");
+    pattern.setAttribute("patternUnits", "userSpaceOnUse");
+    pattern.setAttribute("width", "8");
+    pattern.setAttribute("height", "8");
+    pattern.setAttribute("patternTransform", "rotate(-45)");
+    for (const [x, stroke, w] of [["0", INK, "1.4"], ["2", "#ffffff", "1"]] as const) {
+      const line = document.createElementNS(ns, "line");
+      line.setAttribute("x1", x);
+      line.setAttribute("y1", "0");
+      line.setAttribute("x2", x);
+      line.setAttribute("y2", "8");
+      line.setAttribute("stroke", stroke);
+      line.setAttribute("stroke-width", w);
+      pattern.append(line);
+    }
+    defs.appendChild(pattern);
+  }
 }
 
 let dimOpacity: number | null = null;
@@ -177,8 +198,9 @@ function tipHtml(p: UnitProperties, props: ChoroplethMapProps, t: Translator, tc
       )}</span></div>`,
     );
   }
-  if (isFc && row?.risk_class) {
-    h.push(`<div class="${s.tipRow} ${s.tipThin}"><span>${esc(tc("risque.titre"))}</span><span>${esc(row.risk_class)}</span></div>`);
+  const k = isFc ? riskOfRow(row) : -1;
+  if (k >= 0) {
+    h.push(`<div class="${s.tipRow} ${s.tipThin}"><span>${esc(tc("risque.titre"))}</span><span>${esc(RISK_LABELS[k])}</span></div>`);
   }
   if (row?.is_estimated) h.push(`<div class="${s.tipMeta}">${esc(tc(unit === "%" ? "mention.estimee_detail" : "mention.estimee_detail_compte"))}</div>`);
   if (row?.note) h.push(`<div class="${s.tipNote}">${esc(row.note)}</div>`);
@@ -191,8 +213,9 @@ function tipHtml(p: UnitProperties, props: ChoroplethMapProps, t: Translator, tc
       h.push(
         `<div class="${s.tipRow}"><span>${esc(t("infobulle.prevision", { annee: schoolYear(fcYear) }))}</span><strong>${esc(fmt(fc.value, unit))}</strong></div>`,
       );
-      if (fc.risk_class) {
-        h.push(`<div class="${s.tipRow} ${s.tipThin}"><span>${esc(tc("risque.titre"))}</span><span>${esc(fc.risk_class)}</span></div>`);
+      const fk = riskOfRow(fc);
+      if (fk >= 0) {
+        h.push(`<div class="${s.tipRow} ${s.tipThin}"><span>${esc(tc("risque.titre"))}</span><span>${esc(RISK_LABELS[fk])}</span></div>`);
       }
     }
   }
@@ -248,19 +271,43 @@ function Layer(props: ChoroplethMapProps) {
       opacity: 1,
     };
   };
-  /** Accessible name of a unit path: name, value and notes (the visual tooltip is aria-hidden). */
+  /**
+   * Short accessible name of a unit path: « Nahouri : 6,0 % en 2023/24 ; prévu 6,6 % en 2024/25,
+   * risque modéré », then the marks (estimée, signalée, instable...). The indicator is said by the
+   * map region and the title, not 47 times.
+   */
   const labelFor = (pcode: string): string => {
     const { props: p, t: tt, tc: ttc } = live.current;
     const f = byPcodeRef.current.get(pcode);
     const row = p.valueByPcode.get(pcode);
-    const parts = [f?.properties.name ?? pcode];
-    if (p.indicator) parts.push(`${p.indicator.label} ${schoolYear(p.year)}${row?.kind === "forecast" ? ` (${tt("carte.prevision_mot")})` : ""} : ${fmt(row?.value, p.indicator.unit)}`);
-    if (row?.risk_class) parts.push(`${ttc("risque.titre")} ${row.risk_class}`);
-    if (row?.is_estimated) parts.push(ttc("mention.estimee"));
-    if (row?.note) parts.push(ttc("mention.signalee"));
-    if (row?.instable) parts.push(ttc("mention.instable"));
-    if (p.basket?.includes(pcode)) parts.push(tt("carte.dans_selection"));
-    return parts.join(", ");
+    const name = f?.properties.name ?? pcode;
+    if (!p.indicator) return name;
+    const unit = p.indicator.unit;
+    const risky = isRiskIndicator(p.indicator.id);
+    const riskOf = (r: ValueRow | undefined) => {
+      const k = risky && r && !(r.kind === "observed" && r.note) ? riskOfRow(r) : -1;
+      return k >= 0 ? `, ${tt("carte.nom_risque", { classe: RISK_LABELS[k] })}` : "";
+    };
+    let main: string;
+    if (row?.value == null) main = tt("legende.pas_de_donnee");
+    else if (row.kind === "forecast") {
+      main = tt("carte.nom_prevu", { v: fmt(row.value, unit), annee: schoolYear(p.year) }) + riskOf(row);
+    } else {
+      main = tt("carte.nom_observe", { v: fmt(row.value, unit), annee: schoolYear(p.year) });
+      const fc = p.forecastYear != null ? p.forecastRows?.get(pcode) : undefined;
+      if (fc?.value != null) {
+        main += ` ; ${tt("carte.nom_prevu", { v: fmt(fc.value, unit), annee: schoolYear(p.forecastYear) })}${riskOf(fc)}`;
+      }
+    }
+    const marks = [
+      row?.is_estimated ? ttc("mention.estimee") : null,
+      row?.note ? ttc("mention.signalee") : null,
+      row?.instable || (row?.kind !== "forecast" && p.forecastRows?.get(pcode)?.instable) ? ttc("mention.instable") : null,
+      p.unevaluable?.has(pcode) ? ttc("carte.non_evaluable") : null,
+      p.dimmed?.has(pcode) ? tt("legende.estompee") : null,
+      p.basket?.includes(pcode) ? tt("carte.dans_selection") : null,
+    ].filter(Boolean);
+    return [`${name} : ${main}`, ...marks].join(", ");
   };
   // Roving focus: one unit in the Tab order (the selected one, else the first by name); the
   // arrows move to the nearest unit in that direction, Home and End to the first and last.
@@ -413,6 +460,8 @@ function Layer(props: ChoroplethMapProps) {
     const el = map.getContainer();
     const ind = props.indicator?.label ?? t("carte.titre_vide");
     el.setAttribute("role", "region");
+    // One stop less for keyboard users: the skip link lands on #atlas-carte, the next Tab on a unit.
+    el.setAttribute("tabindex", "-1");
     el.setAttribute("aria-roledescription", t("carte.role"));
     el.setAttribute("aria-label", t("carte.aria_court", { indicateur: ind, niveau: t(`niveaux.${level}`).toLowerCase(), annee: schoolYear(props.year) }));
     let help = el.querySelector<HTMLElement>("[data-map-help]");
@@ -452,6 +501,19 @@ function Layer(props: ChoroplethMapProps) {
     return feats;
   }, [valueByPcode, byPcode]);
   const estKey = estimated.map((f) => f.properties.pcode).join(",");
+
+  // ---- flagged values shown in colour (diagonal mark over the colour) ----
+  const flaggedShown = useMemo(() => {
+    const feats: UnitFeature[] = [];
+    if (!showFlagged) return feats;
+    for (const [pcode, row] of valueByPcode) {
+      const f = row.kind === "observed" && row.note && row.value != null ? byPcode.get(pcode) : undefined;
+      if (f) feats.push(f);
+    }
+    return feats;
+  }, [valueByPcode, byPcode, showFlagged]);
+  const flagKey = flaggedShown.map((f) => f.properties.pcode).join(",");
+  const flagData = useMemo<FeatureCollection>(() => ({ type: "FeatureCollection", features: flaggedShown }), [flagKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const estData = useMemo<FeatureCollection>(() => ({ type: "FeatureCollection", features: estimated }), [estKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- highlighted units (ink outline) ----
@@ -627,6 +689,14 @@ function Layer(props: ChoroplethMapProps) {
                   moveFocus(pcode, next);
                   return;
                 }
+                // + and - zoom from a unit (the Leaflet box itself is out of the Tab order).
+                if (k.key === "+" || k.key === "=" || k.key === "-" || k.key === "_") {
+                  k.preventDefault();
+                  k.stopPropagation();
+                  if (k.key === "+" || k.key === "=") map.zoomIn();
+                  else map.zoomOut();
+                  return;
+                }
                 if (k.key !== "Enter" && k.key !== " ") return;
                 k.preventDefault();
                 k.stopPropagation();
@@ -648,6 +718,11 @@ function Layer(props: ChoroplethMapProps) {
         }}
         eventHandlers={{ add: () => queueMicrotask(restyle) }}
       />
+      <Pane name="flaggedmark" style={{ zIndex: 404, pointerEvents: "none" }}>
+        {flaggedShown.length > 0 && (
+          <Overlay key={`flag:${level}:${flagKey}`} data={flagData} style={{ stroke: false, fill: true, fillColor: "url(#flagged-mark)", fillOpacity: 1 }} />
+        )}
+      </Pane>
       <Pane name="estimated" style={{ zIndex: 405, pointerEvents: "none" }}>
         {estimated.length > 0 && (
           <Overlay key={`est:${level}:${estKey}`} data={estData} style={{ color: INK, weight: 1.2, dashArray: "3 3", fill: false }} />

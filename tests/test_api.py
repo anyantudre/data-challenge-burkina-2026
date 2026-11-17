@@ -85,6 +85,12 @@ def test_forecast_rows_carry_a_risk_class():
     assert _risk("abandon_primaire_filles", 10.0, "forecast") == "élevé"
     assert _risk("abandon_primaire", 20.0, "forecast") == "très élevé"
     assert _risk("abandon_primaire", 30.0, "observed") is None
+    # The class follows the figure shown with one decimal (9,95 shows "10,0 %").
+    assert _risk("abandon_primaire", 4.94, "forecast") == "faible"
+    assert _risk("abandon_primaire", 4.99, "forecast") == "modéré"
+    assert _risk("abandon_primaire", 9.94, "forecast") == "modéré"
+    assert _risk("abandon_primaire", 9.95, "forecast") == "élevé"
+    assert _risk("abandon_primaire", 19.95, "forecast") == "très élevé"
     rows = client.get("/indicators/abandon_primaire/values", params={"level": "province"}).json()["rows"]
     fc = [r for r in rows if r["kind"] == "forecast"]
     assert all(r["risk_class"] for r in fc)

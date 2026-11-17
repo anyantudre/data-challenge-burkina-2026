@@ -1,20 +1,31 @@
 "use client";
 
-// Map legend, laid over the map (bottom left): title with the unit, then either the five quantile
-// classes of the observed years or the four risk classes of the forecast year, then the hatches
-// (no data, flagged value, filter cannot evaluate), estimated provinces and dimmed units.
+// Map legend, laid over the map (bottom left): title with the unit, then either the four classes
+// of the dropout rates (observed and forecast years alike) or the five quantile classes of the
+// other indicators, then only the marks present on the map shown (no data, flagged value, filter
+// cannot evaluate, estimated units, dimmed units).
 import { PALETTE, RISK_KEYS, RISK_PALETTE, type Classes } from "@/lib/classify";
 import { fmt, numberFormat } from "@/lib/format";
 import { useT, type Translator } from "@/lib/i18n";
-import type { Indicator } from "@/lib/types";
+import { genderOf } from "@/lib/indicators";
+import type { Indicator, Level } from "@/lib/types";
 import s from "./legend.module.css";
 
 interface Props {
   indicator: Indicator | null;
   classes: Classes | null;
+  /** Level shown: estimated units are provinces, or regions holding such provinces. */
+  level?: Level;
+  /** The year shown is a forecast: the classes are risk classes. */
+  forecastView?: boolean;
+  /** Some units of the map shown are estimated. */
   hasEstimated: boolean;
+  /** Some units of the map shown have no value. */
+  hasNoData?: boolean;
   /** Some values of the year shown carry a note and are hatched. */
   hasFlagged?: boolean;
+  /** Some values of the year shown carry a note and are drawn in colour, with a mark. */
+  flaggedShown?: boolean;
   /** The active filter cannot evaluate some units. */
   hasUnevaluable?: boolean;
   /** Units outside the selection or the filter are dimmed. */
@@ -78,10 +89,34 @@ function stretchedTop(c: Classes): boolean {
   return middle > 0 && c.max - b[b.length - 1] > 2 * middle;
 }
 
-export default function Legend({ indicator, classes, hasEstimated, hasFlagged, hasUnevaluable, hasDimmed, maxShown, yearLabel }: Props) {
+export default function Legend({
+  indicator,
+  classes,
+  level = "province",
+  forecastView = false,
+  hasEstimated,
+  hasNoData = false,
+  hasFlagged,
+  flaggedShown = false,
+  hasUnevaluable,
+  hasDimmed,
+  maxShown,
+  yearLabel,
+}: Props) {
   const t = useT("atlas");
   const tc = useT("common");
   const risk = classes?.kind === "risk";
+  // An observed rate is a measure, not a risk: same four thresholds, another title.
+  const gender = indicator ? genderOf(indicator.id) : "";
+  const title = risk
+    ? forecastView
+      ? tc("risque.titre")
+      : t(gender === "filles" ? "legende.titre_observe_filles" : gender === "garcons" ? "legende.titre_observe_garcons" : "legende.titre_observe")
+    : indicator
+      ? indicator.label
+      : t("legende.indicateur");
+  const estimatedKey =
+    level === "region" ? "legende.estimee_region" : indicator?.unit === "%" ? "legende.estimee" : "legende.estimee_compte";
   const phrase = indicator && !risk ? unitPhrase(indicator.unit, indicator.label, t) : null;
   const rows = classes
     ? risk
@@ -92,7 +127,7 @@ export default function Legend({ indicator, classes, hasEstimated, hasFlagged, h
   return (
     <div className={s.legend}>
       <p className={s.title}>
-        {risk ? tc("risque.titre") : indicator ? indicator.label : t("legende.indicateur")}
+        {title}
         {phrase ? `, ${phrase}` : null}
       </p>
       <ul className={s.list}>
@@ -102,14 +137,22 @@ export default function Legend({ indicator, classes, hasEstimated, hasFlagged, h
             <span>{r.label}</span>
           </li>
         ))}
-        <li>
-          <span className={`${s.swatch} ${s.noData}`} aria-hidden="true" />
-          <span>{t("legende.pas_de_donnee")}</span>
-        </li>
+        {hasNoData && (
+          <li>
+            <span className={`${s.swatch} ${s.noData}`} aria-hidden="true" />
+            <span>{t("legende.pas_de_donnee")}</span>
+          </li>
+        )}
         {hasFlagged && (
           <li>
             <span className={`${s.swatch} ${s.flagged}`} aria-hidden="true" />
             <span>{t("legende.signalee")}</span>
+          </li>
+        )}
+        {flaggedShown && (
+          <li>
+            <span className={`${s.swatch} ${s.flaggedShown}`} aria-hidden="true" />
+            <span>{t("legende.signalee_affichee")}</span>
           </li>
         )}
         {hasUnevaluable && (
@@ -121,7 +164,7 @@ export default function Legend({ indicator, classes, hasEstimated, hasFlagged, h
         {hasEstimated && (
           <li>
             <span className={`${s.swatch} ${s.estimated}`} aria-hidden="true" />
-            <span>{t(indicator?.unit === "%" ? "legende.estimee" : "legende.estimee_compte")}</span>
+            <span>{t(estimatedKey)}</span>
           </li>
         )}
         {hasDimmed && (
@@ -137,7 +180,7 @@ export default function Legend({ indicator, classes, hasEstimated, hasFlagged, h
           {!risk && stretchedTop(classes) && maxShown != null && (
             <p className={s.extreme}>{t("legende.max_annee", { v: fmt(maxShown, indicator?.unit), annee: yearLabel ?? "" })}</p>
           )}
-          <p className={s.note}>{t(risk ? "legende.note_risque" : "legende.note_quantiles")}</p>
+          <p className={s.note}>{t(risk ? (forecastView ? "legende.note_risque" : "legende.note_seuils") : "legende.note_quantiles")}</p>
         </details>
       )}
     </div>

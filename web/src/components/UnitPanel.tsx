@@ -16,15 +16,15 @@ import {
 } from "recharts";
 import Link from "next/link";
 import { api, ApiError, type Source } from "@/lib/api";
-import { riskIndex } from "@/lib/classify";
-import { fmt, fmt1, LEVEL_LABEL, ordinal, schoolYear, numberFormat } from "@/lib/format";
-import { useT } from "@/lib/i18n";
+import { RISK_LABELS, riskIndexOf, riskOfRow, round1 } from "@/lib/classify";
+import { fmt, fmt1, fmtDelta, LEVEL_LABEL, ordinal, schoolYear } from "@/lib/format";
+import { useLang, useT } from "@/lib/i18n";
 import { mapBus, useMapState } from "@/lib/mapBus";
 import { genderOf } from "@/lib/indicators";
 import { chartScale } from "@/lib/series";
-import type { Indicator, Level, SeriesPoint, UnitCard } from "@/lib/types";
+import type { Indicator, Kind, Level, SeriesPoint, UnitCard } from "@/lib/types";
 import AudioSummary from "./AudioSummary";
-import { ForecastSlot, RiskScale } from "./ForecastSlot";
+import { RiskScale } from "./ForecastSlot";
 import s from "./unitPanel.module.css";
 
 /** Forecast of the indicator shown, for the selected unit (null: indicator not forecast at this level). */
@@ -35,6 +35,34 @@ export interface ForecastInfo {
   rank: { rank: number; n: number; tie: boolean } | null;
   /** Probable rank interval (80 %), when the uncertainty tool provides it. */
   range: { lo: number; hi: number } | null;
+  /** Reliability of the model (GET /model); null when /model does not answer (the line is hidden). */
+  reliability?: Reliability | null;
+}
+
+/** Reliability figures read in GET /model, never written in the code. */
+export interface Reliability {
+  /** Nominal level of the interval (0.8). */
+  niveau: number;
+  /** Share of the 10 most affected provinces of the test year found by the model (0.7). */
+  rappel: number;
+  /** Test year (2023 = 2023/24). */
+  anneeTest: number;
+  /** Measured coverage of the interval on the test year (41 provinces out of 45). */
+  couverture: { k: number; n: number } | null;
+}
+
+/** A province of a region, with the rate of the view shown (region panel). */
+export interface ProvinceItem {
+  pcode: string;
+  name: string;
+  value: number | null;
+  kind: Kind | null;
+  estimated: boolean;
+  instable: boolean;
+  /** Value with a note: listed last, never read as low. */
+  flagged: boolean;
+  /** Risk class index (dropout rates), -1 otherwise. */
+  risk: number;
 }
 
 export interface UnitPanelProps {
@@ -50,6 +78,12 @@ export interface UnitPanelProps {
   observedRank: { rank: number; n: number; tie: boolean; year: number | null } | null;
   /** Forecast section, only for the dropout rates outside the communes; null hides it. */
   forecast: ForecastInfo | null;
+  /** Region panel: its provinces with the rate of the view shown (null: not shown). */
+  provinces?: ProvinceItem[] | null;
+  /** Opens a province of the region (the map moves to the provinces). */
+  onProvince?: (pcode: string) => void;
+  /** The atlas shows the forecast year: the forecast block comes first. */
+  isForecastView?: boolean;
 }
 
 type State =
@@ -63,8 +97,6 @@ const MUTED = "#5d646c";
 const RULE = "#d6d9dd";
 const RULE_STRONG = "#9aa1a8";
 
-const nfDelta = numberFormat({ maximumFractionDigits: 1, signDisplay: "exceptZero" });
-
 /** "1er" / "12e" with the suffix raised. */
 function Ordinal({ n }: { n: number }) {
   const o = ordinal(n);
@@ -76,7 +108,19 @@ function Ordinal({ n }: { n: number }) {
   );
 }
 
-export default function UnitPanel({ pcode, indicator, level, year, onBack, onSource, observedRank, forecast }: UnitPanelProps) {
+export default function UnitPanel({
+  pcode,
+  indicator,
+  level,
+  year,
+  onBack,
+  onSource,
+  observedRank,
+  forecast,
+  provinces = null,
+  onProvince,
+  isForecastView = false,
+}: UnitPanelProps) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -149,6 +193,9 @@ export default function UnitPanel({ pcode, indicator, level, year, onBack, onSou
       observedRank={observedRank}
       forecast={forecast}
       titleRef={titleRef}
+      provinces={provinces}
+      onProvince={onProvince}
+      isForecastView={isForecastView}
     />
   );
 }
@@ -162,6 +209,9 @@ function Loaded({
   observedRank,
   forecast,
   titleRef,
+  provinces,
+  onProvince,
+  isForecastView,
 }: {
   card: UnitCard;
   source: Source;
@@ -171,9 +221,13 @@ function Loaded({
   observedRank: UnitPanelProps["observedRank"];
   forecast: ForecastInfo | null;
   titleRef: RefObject<HTMLHeadingElement | null>;
+  provinces: ProvinceItem[] | null;
+  onProvince?: (pcode: string) => void;
+  isForecastView: boolean;
 }) {
   const t = useT("atlas");
   const { basket } = useMapState();
+  const { lang } = useLang();
   const inBasket = basket.includes(card.pcode);
   const tc = useT("common");
   const unit = indicator?.unit ?? "";
@@ -197,13 +251,18 @@ function Loaded({
   const showForecast = !!forecast && card.level !== "commune" && level !== "commune";
   const fcYear = showForecast ? forecast!.year : null;
   const fc = fcYear != null ? (forecasts.find((p) => p.year === fcYear && p.value != null) ?? null) : null;
-  const risk = riskIndex(fc?.risk_class);
+  // The API's class (same rule as the map: rate rounded to one decimal).
+  const risk = riskOfRow(fc);
+  const riskRange: [number, number] | null =
+    fc?.lo != null && fc?.hi != null ? [riskIndexOf(fc.lo), riskIndexOf(Math.min(fc.hi, 100))] : null;
   // Unstable forecast: the series it rests on has at least 2 flagged years (API field for the main rate).
   const flaggedYears = observed.filter((p) => p.note).length;
   const instable =
     indicator?.id === "abandon_primaire" && typeof card.fiche?.instable === "boolean" ? card.fiche.instable : flaggedYears >= 2;
   const gender = indicator ? genderOf(indicator.id) : "";
   const fcRank = forecast?.rank ?? null;
+  const isRegion = card.level === "region";
+  const rel = forecast?.reliability ?? null;
 
   // Notes (exceptional values) get letters a, b, c in year order.
   const letters = new Map<number, string>();
@@ -213,7 +272,8 @@ function Loaded({
 
   const levelLabel = LEVEL_LABEL[card.level] ?? "Unité";
   const parents = [...card.parents].reverse().map((p) => `${(LEVEL_LABEL[p.level] ?? "").toLowerCase()} ${p.name}`);
-  const idLine = [card.level === "region13" ? `${levelLabel} (découpage d'avant 2025)` : `${levelLabel} ${card.pcode}`, ...parents].join(", ");
+  // The code stays in the fiche and the accessible name of the title, not in the visible line.
+  const idLine = [card.level === "region13" ? t("unite.region13") : levelLabel, ...parents].join(", ");
   const former =
     card.level !== "region13" && card.former
       ? [
@@ -227,12 +287,230 @@ function Loaded({
   const obsRankShown = observedRank && ref && observedRank.year === ref.year ? observedRank : null;
   const isRate = unit === "%";
 
+  // Girls and boys of the same year, for the main dropout rate; the gap is computed on the
+  // rounded figures shown so the subtraction on screen is exact.
+  const sexLine = (() => {
+    if (indicator?.id !== "abandon_primaire" || !ref) return null;
+    const at = (id: string) => card.series[id]?.find((p) => p.year === ref.year && p.kind === "observed") ?? null;
+    const f = at("abandon_primaire_filles");
+    const g = at("abandon_primaire_garcons");
+    if (f?.value == null || g?.value == null || f.note || g.note) return null;
+    const gap = Math.round((round1(f.value) - round1(g.value)) * 10) / 10;
+    return { f: f.value, g: g.value, gap };
+  })();
+
+  const audio = card.audio ? (
+    <section className={s.section}>
+      <AudioSummary audio={card.audio} source={source} />
+    </section>
+  ) : null;
+  const audioFirst = lang === "mos";
+
+  const observedBlock = (
+    <section className={s.section} aria-labelledby="obs-title">
+      <h3 id="obs-title" className={s.h3}>
+        {t("unite.observe_titre", { annee: schoolYear(ref?.year) })}
+      </h3>
+      <p className={s.indicator}>{indicator?.label}</p>
+      <div className={s.kpis}>
+        <div>
+          <span className={s.k}>{isRate ? t("unite.taux") : t("unite.valeur")}</span>
+          <span className={s.v}>
+            {fmt(ref?.value, unit)}
+            {ref?.note ? <NoteMark letter={letters.get(ref.year)} /> : null}
+          </span>
+        </div>
+        <div>
+          <span className={s.k}>{t("unite.sur_un_an")}</span>
+          <span className={s.v}>
+            {delta != null ? (
+              fmtDelta(delta, isRate ? "pt" : unit || undefined)
+            ) : (
+              <>
+                {tc("mention.nd")}
+                {deltaNote ? <NoteMark letter={letters.get(deltaNote.year)} /> : null}
+              </>
+            )}
+          </span>
+          {deltaNote ? <span className={s.kNote}>{t("unite.variation_note")}</span> : null}
+        </div>
+        <div>
+          <span className={s.k}>{t("unite.rang_observe")}</span>
+          <span className={s.v}>
+            {obsRankShown ? (
+              <>
+                <Ordinal n={obsRankShown.rank} /> <small>{t("rang.sur", { n: obsRankShown.n })}</small>
+                {obsRankShown.tie ? <small className={s.tie}> {t("rang.ex_aequo")}</small> : null}
+              </>
+            ) : (
+              tc("mention.nd")
+            )}
+          </span>
+        </div>
+      </div>
+      {sexLine && (
+        <p className={s.sexes}>
+          {t("unite.filles_garcons", { f: fmt(sexLine.f, "%"), g: fmt(sexLine.g, "%") })}{" "}
+          <span className={s.sexGap}>
+            {sexLine.gap === 0
+              ? t("unite.ecart_nul")
+              : t(sexLine.gap < 0 ? "unite.ecart_filles_moins" : "unite.ecart_filles_plus", {
+                  v: fmtDelta(Math.abs(sexLine.gap), "pt").replace(/^\+/, ""),
+                })}
+          </span>
+        </p>
+      )}
+    </section>
+  );
+
+  const forecastBlock =
+    showForecast && fc ? (
+      <section className={s.section} aria-labelledby="fc-title">
+        <h3 id="fc-title" className={s.h3}>
+          <span>
+            {t(gender === "filles" ? "unite.prevision_filles" : gender === "garcons" ? "unite.prevision_garcons" : "unite.prevision", {
+              annee: schoolYear(fcYear),
+            })}
+          </span>
+          {instable && <span className="badge-instable">{tc("mention.instable")}</span>}
+        </h3>
+        <div className={s.fcHead}>
+          <p className={s.fcClass}>
+            {risk >= 0 ? t("unite.risque_mot", { classe: RISK_LABELS[risk] }) : t("unite.risque_aucun")}
+          </p>
+          <RiskScale
+            value={risk}
+            range={riskRange}
+            label={risk >= 0 ? t("unite.risque_aria", { classe: RISK_LABELS[risk] }) : t("unite.risque_aucun")}
+          />
+        </div>
+        <dl className={s.fcList}>
+          <div>
+            <dt>{t("unite.taux_prevu")}</dt>
+            <dd className={s.fcRate}>{fmt(fc.value, unit)}</dd>
+          </div>
+          <div>
+            <dt>{t("unite.intervalle_court", { niveau: Math.round((rel?.niveau ?? 0.8) * 100) })}</dt>
+            <dd>
+              {fc.lo != null && fc.hi != null ? (
+                fc.hi >= 100 ? (
+                  <>
+                    {t("unite.intervalle_ecrete", { lo: fmt(fc.lo, unit) })} <small>{t("unite.borne_ecretee")}</small>
+                  </>
+                ) : (
+                  t("unite.intervalle_valeur", { lo: fmt1(fc.lo), hi: fmt(fc.hi, unit) })
+                )
+              ) : isRegion ? (
+                <>
+                  {t("unite.intervalle_region")}
+                  {provinces?.length ? (
+                    <>
+                      {" "}
+                      <a href="#unit-provinces" className={s.inlineLink}>
+                        {t("unite.voir_provinces")}
+                      </a>
+                    </>
+                  ) : null}
+                </>
+              ) : (
+                tc("mention.nd")
+              )}
+            </dd>
+          </div>
+          {riskRange && riskRange[0] !== riskRange[1] ? (
+            <div>
+              <dt>{t("unite.classes_possibles")}</dt>
+              <dd>{t("unite.classes_de_a", { a: RISK_LABELS[riskRange[0]], b: RISK_LABELS[riskRange[1]] })}</dd>
+            </div>
+          ) : null}
+          <div>
+            <dt>{forecast?.range ? t("unite.classement_incertain") : t("unite.rang_prevu")}</dt>
+            <dd>
+              {forecast?.range ? (
+                t("unite.entre_rangs", { lo: ordinal(forecast.range.lo), hi: ordinal(forecast.range.hi), n: fcRank?.n ?? "" })
+              ) : fcRank ? (
+                <>
+                  <Ordinal n={fcRank.rank} /> <small>{t("rang.sur", { n: fcRank.n })}</small>
+                  {fcRank.tie ? <small className={s.tie}> {t("rang.ex_aequo")}</small> : null}
+                </>
+              ) : (
+                tc("mention.nd")
+              )}
+            </dd>
+          </div>
+        </dl>
+        {rel && fc.lo != null && fc.hi != null ? (
+          <p className={s.reliability}>
+            {t("unite.fiabilite_intervalle", { k: Math.round(rel.niveau * 10) })}{" "}
+            {rel.couverture
+              ? t("unite.fiabilite_test", {
+                  annee: schoolYear(rel.anneeTest),
+                  c: rel.couverture.k,
+                  n: rel.couverture.n,
+                  k: Math.round(rel.rappel * 10),
+                })
+              : t("unite.fiabilite_top10", { annee: schoolYear(rel.anneeTest), k: Math.round(rel.rappel * 10) })}{" "}
+            <Link href="/methode#modele-fiabilite" className={s.inlineLink}>
+              {t("unite.fiabilite_lien")}
+            </Link>
+          </p>
+        ) : null}
+        {instable && <p className={s.small}>{t("unite.instable_detail", { n: flaggedYears })}</p>}
+      </section>
+    ) : null;
+
+  const provincesBlock =
+    isRegion && provinces && provinces.length > 0 ? (
+      <section className={s.section} aria-labelledby="unit-provinces">
+        <h3 id="unit-provinces" className={s.h3} tabIndex={-1}>
+          <span>{t("unite.provinces_de", { nom: card.name, n: provinces.length })}</span>
+          <span className={s.muted}>
+            {t(isForecastView ? "unite.provinces_prevu" : "unite.provinces_observe", { annee: schoolYear(year) })}
+          </span>
+        </h3>
+        <ul className={s.provList}>
+          {provinces.map((p) => {
+            const value = p.value == null ? tc("mention.nd") : fmt(p.value, unit);
+            const cls = !p.flagged && p.risk >= 0 ? RISK_LABELS[p.risk] : null;
+            // The visible text is the accessible name; hidden words only join it into a sentence.
+            return (
+              <li key={p.pcode}>
+                <button type="button" className={s.provRow} onClick={() => onProvince?.(p.pcode)}>
+                  <span className={s.provName}>
+                    {p.name}
+                    <span className="visually-hidden">, </span>
+                  </span>
+                  <span className={s.provVal}>
+                    {p.kind === "forecast" ? <span className="visually-hidden">{t("unite.prevu_mot")} </span> : null}
+                    {value}
+                    <span className="visually-hidden">, </span>
+                  </span>
+                  <span className={s.provClass}>
+                    {p.flagged ? tc("mention.signalee") : (cls ?? "")}
+                  </span>
+                  {p.estimated || p.instable ? (
+                    <span className={s.provBadges}>
+                      <span className="visually-hidden">, </span>
+                      {p.estimated ? <span className="badge-estime">{tc("mention.estimee")}</span> : null}
+                      {p.estimated && p.instable ? <span className="visually-hidden">, </span> : null}
+                      {p.instable ? <span className="badge-instable">{tc("mention.instable")}</span> : null}
+                    </span>
+                  ) : null}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    ) : null;
+
   return (
     <article className={s.panel} aria-labelledby="unit-title">
       <header className={s.head}>
         <div className={s.headText}>
           <h2 id="unit-title" ref={titleRef} tabIndex={-1} className={s.name}>
             {card.name}
+            <span className="visually-hidden"> ({card.pcode})</span>
           </h2>
           <p className={s.meta}>
             {idLine}
@@ -260,120 +538,26 @@ function Loaded({
           {inBasket ? t("unite.retirer_selection") : t("unite.ajouter_selection")}
         </button>
       </header>
+      {audioFirst ? audio : null}
       {estimated && (
         <p className={s.est}>
-          <span className="badge-estime">{tc("mention.estimee")}</span> {t("unite.estimee", { niveau: levelLabel })}
+          <span className="badge-estime">{tc("mention.estimee")}</span>{" "}
+          {t(isRegion ? "unite.estimee_region" : "unite.estimee", { niveau: levelLabel })}
         </p>
       )}
 
       {!indicator ? (
-        <p className={s.status}>Chargement de l&apos;indicateur...</p>
+        <p className={s.status}>{t("unite.chargement_indicateur")}</p>
       ) : observed.length === 0 && forecasts.length === 0 ? (
         <section className={s.section}>
-          <p className={s.status}>
-            Pas de valeur pour « {indicator.label} » dans cette unité. L&apos;indicateur n&apos;est peut-être pas
-            publié à ce niveau : choisissez-en un autre dans les réglages.
-          </p>
+          <p className={s.status}>{t("unite.pas_de_valeur", { indicateur: indicator.label })}</p>
         </section>
       ) : (
         <>
-          <section className={s.section} aria-labelledby="obs-title">
-            <h3 id="obs-title" className={s.h3}>
-              Observé, {schoolYear(ref?.year)}
-            </h3>
-            <p className={s.indicator}>{indicator.label}</p>
-            <div className={s.kpis}>
-              <div>
-                <span className={s.k}>{isRate ? "Taux" : "Valeur"}</span>
-                <span className={s.v}>
-                  {fmt(ref?.value, unit)}
-                  {ref?.note ? <NoteMark letter={letters.get(ref.year)} /> : null}
-                </span>
-              </div>
-              <div>
-                <span className={s.k}>Sur un an</span>
-                <span className={s.v}>
-                  {delta != null ? (
-                    `${nfDelta.format(delta)}${isRate ? "\u00a0pt" : unit ? `\u00a0${unit}` : ""}`
-                  ) : (
-                    <>
-                      n.d.
-                      {deltaNote ? <NoteMark letter={letters.get(deltaNote.year)} /> : null}
-                    </>
-                  )}
-                </span>
-                {deltaNote ? <span className={s.kNote}>{t("unite.variation_note")}</span> : null}
-              </div>
-              <div>
-                <span className={s.k}>Rang observé</span>
-                <span className={s.v}>
-                  {obsRankShown ? (
-                    <>
-                      <Ordinal n={obsRankShown.rank} /> <small>{t("rang.sur", { n: obsRankShown.n })}</small>
-                      {obsRankShown.tie ? <small className={s.tie}> {t("rang.ex_aequo")}</small> : null}
-                    </>
-                  ) : (
-                    "n.d."
-                  )}
-                </span>
-              </div>
-            </div>
-          </section>
-
-          {showForecast && fc && (
-            <section className={s.section} aria-labelledby="fc-title">
-              <h3 id="fc-title" className={s.h3}>
-                {t(gender === "filles" ? "unite.prevision_filles" : gender === "garcons" ? "unite.prevision_garcons" : "unite.prevision", {
-                  annee: schoolYear(fcYear),
-                })}
-                {instable && (
-                  <>
-                    {" "}
-                    <span className={s.instable}>{t("unite.instable")}</span>
-                  </>
-                )}
-              </h3>
-              <div className={s.fcGrid}>
-                <ForecastSlot label={t("unite.taux_prevu")}>{fmt(fc.value, unit)}</ForecastSlot>
-                <ForecastSlot label={t("unite.intervalle")}>
-                  {fc.lo != null && fc.hi != null
-                    ? fc.hi >= 100
-                      ? (
-                          <>
-                            {t("unite.intervalle_ecrete", { lo: fmt(fc.lo, unit) })}
-                            <small className={s.range}>{t("unite.borne_ecretee")}</small>
-                          </>
-                        )
-                      : t("unite.intervalle_valeur", { lo: fmt1(fc.lo), hi: fmt(fc.hi, unit) })
-                    : "n.d."}
-                </ForecastSlot>
-                <ForecastSlot label={t("unite.rang_prevu")}>
-                  {fcRank ? (
-                    <>
-                      <Ordinal n={fcRank.rank} /> <small>{t("rang.sur", { n: fcRank.n })}</small>
-                      {fcRank.tie ? <small className={s.tie}> {t("rang.ex_aequo")}</small> : null}
-                      {forecast?.range ? (
-                        <small className={s.range}>{t("rang.probable", { lo: forecast.range.lo, hi: forecast.range.hi })}</small>
-                      ) : null}
-                    </>
-                  ) : (
-                    "n.d."
-                  )}
-                </ForecastSlot>
-                <ForecastSlot label={tc("risque.titre")}>
-                  <RiskScale
-                    value={risk}
-                    label={risk >= 0 ? t("unite.risque_aria", { classe: fc.risk_class ?? "" }) : t("unite.risque_aucun")}
-                  />
-                </ForecastSlot>
-              </div>
-              {instable && <p className={s.small}>{t("unite.instable_detail", { n: flaggedYears })}</p>}
-            </section>
-          )}
-
-          <section className={s.section}>
-            <AudioSummary audio={card.audio} source={source} />
-          </section>
+          {isForecastView ? forecastBlock : null}
+          {observedBlock}
+          {isForecastView ? null : forecastBlock}
+          {provincesBlock}
 
           <section className={s.section} aria-labelledby="evo-title">
             <h3 id="evo-title" className={s.h3}>
@@ -390,9 +574,11 @@ function Loaded({
             />
           </section>
 
+          {audioFirst ? null : audio}
+
           <section className={`${s.section} ${s.last}`} aria-labelledby="table-title">
             <h3 id="table-title" className={s.h3}>
-              Valeurs par année
+              {t("unite.valeurs_par_annee")}
             </h3>
             <ValuesTable
               observed={observed}

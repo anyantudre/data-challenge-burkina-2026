@@ -2,15 +2,15 @@
 
 // Ranking of units for the year shown: answers "where is dropout highest?".
 // Contract owned by Atlas.tsx. Hover is linked both ways with the map through `hovered` / `onHover`.
-// Ties share their rank (« 3 (ex aequo) »): the two halves of a split province carry the same
-// estimated value, so they are marked « estimée » and explained under the list.
+// One line per unit: rank, name (badges right after it, on a short second line when needed),
+// value, then the class in words (forecast view: class and probable rank range; observed view of
+// a forecast indicator: the class forecast for the next year). Ties share their rank.
 import { useState } from "react";
-import { riskIndex } from "@/lib/classify";
+import { RISK_LABELS, riskOfRow } from "@/lib/classify";
 import { fmt, schoolYear } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { isNeutral, joinNames, sharedEstimates, type RankedUnit } from "@/lib/ranking";
 import type { Indicator, Level } from "@/lib/types";
-import { RISK_LEVELS } from "./ForecastSlot";
 import s from "./ranking.module.css";
 
 export interface RankingProps {
@@ -36,17 +36,6 @@ export interface RankingProps {
 }
 
 const LIMIT = 10;
-
-function RiskBoxes({ risk }: { risk: string | null }) {
-  const k = riskIndex(risk);
-  return (
-    <span className={`${s.risk} ${s.riskReady}`} title={risk ?? undefined}>
-      {RISK_LEVELS.map((l, i) => (
-        <i key={l} className={i <= k ? s.riskOn : undefined} />
-      ))}
-    </span>
-  );
-}
 
 export default function Ranking({
   ranked,
@@ -74,13 +63,10 @@ export default function Ranking({
   const word = plural.toLowerCase();
   const unit = indicator?.unit;
   const neutral = isNeutral(indicator);
-  const worseFirst = neutral || indicator?.higher_is_worse !== false;
-  const extraCol = isForecastView || !!forecast;
-
-  // Bar scale: values with a note (exceptional years) do not squash the others.
-  const plain = ranked.filter((r) => !r.row.note).map((r) => r.value);
-  const scale = Math.max(...(plain.length ? plain : ranked.map((r) => r.value)), 0);
-  const width = (v: number) => (scale > 0 ? Math.max(0, Math.min(100, (v / scale) * 100)) : 0);
+  const hasRange = isForecastView && !!rankRanges && rankRanges.size > 0;
+  // Last column: class of the value shown (forecast view) or forecast class (observed view).
+  const classCol = isForecastView || !!forecast;
+  const showParent = level === "province" || level === "commune";
 
   // Flagged values (not ranked) come after the list, in their own group.
   const unranked = ranked.filter((r) => r.unranked);
@@ -95,43 +81,43 @@ export default function Ranking({
   const shownSet = new Set(shown.map((r) => r.pcode));
   const shared = sharedEstimates(ranked).filter((g) => g.pcodes.some((p) => shownSet.has(p)));
 
-  const lastCell = (r: RankedUnit) => {
+  const gridClass = [s.grid, classCol ? "" : s.noClass, hasRange ? s.withRange : "", showParent ? s.withParent : ""].join(" ");
+
+  const classCell = (r: RankedUnit) => {
     if (isForecastView) {
+      const k = riskOfRow(r.row);
+      const label = k >= 0 ? RISK_LABELS[k] : tc("mention.nd");
       return (
-        <>
-          <span className={s.fc} aria-hidden="true">
-            <RiskBoxes risk={r.row.risk_class ?? null} />
-          </span>
-          <span className="visually-hidden">. {t("classement.sr_risque", { classe: r.row.risk_class ?? "n.d." })}</span>
-        </>
+        <span className={s.cls}>
+          <span aria-hidden="true">{label}</span>
+          <span className="visually-hidden">, {t("classement.sr_risque", { classe: label })}</span>
+        </span>
       );
     }
     if (!forecast) return null;
     const f = forecast.get(r.pcode);
     return (
-      <>
-        <span className={s.fc} aria-hidden="true">
-          <span className={`${s.slot} ${s.slotOn}`}>{f ? f.rank : "n.d."}</span>
-          <RiskBoxes risk={f?.risk ?? null} />
-        </span>
+      <span className={s.cls}>
+        <span aria-hidden="true">{f?.risk ?? tc("mention.nd")}</span>
         <span className="visually-hidden">
+          ,{" "}
           {f
-            ? `. ${t("classement.sr_prevision", { annee: schoolYear(forecastYear), rang: f.rank, classe: f.risk ?? "n.d." })}`
-            : ". n.d."}
+            ? t("classement.sr_prevision", { annee: schoolYear(forecastYear), rang: f.rank, classe: f.risk ?? tc("mention.nd") })
+            : tc("mention.nd")}
         </span>
-      </>
+      </span>
     );
   };
 
   const row = (r: RankedUnit, isExtra = false) => {
     const note = r.row.note;
     const hl = r.pcode === hovered;
-    const range = isForecastView ? rankRanges?.get(r.pcode) : undefined;
-    const parent = r.parent && level !== "region" && level !== "region13" ? r.parent : null;
+    const range = hasRange ? rankRanges?.get(r.pcode) : undefined;
+    const badges = r.row.is_estimated || r.row.instable;
     return (
       <button
         type="button"
-        className={`${s.row} ${s.grid} ${extraCol ? "" : s.noExtra} ${hl ? s.hl : ""}`}
+        className={`${s.row} ${gridClass} ${hl ? s.hl : ""}`}
         onClick={() => onSelect(r.pcode)}
         onMouseEnter={() => !isExtra && onHover(r.pcode)}
         onMouseLeave={() => !isExtra && onHover(null)}
@@ -140,7 +126,7 @@ export default function Ranking({
       >
         <span className={s.rank}>
           {r.unranked ? (
-            <span aria-hidden="true">–</span>
+            <span aria-hidden="true">·</span>
           ) : (
             <>
               <span className="visually-hidden">{t("classement.rang")} </span>
@@ -149,49 +135,54 @@ export default function Ranking({
             </>
           )}
         </span>
-        <span className={s.name}>
-          {r.name}
-          {r.row.is_estimated ? (
-            <>
-              {" "}
-              <span className="badge-estime">{tc("mention.estimee")}</span>
-            </>
-          ) : null}
-          {r.row.instable ? (
-            <>
-              {" "}
+        <span className={s.name}>{r.name}</span>
+        {/* Badges right under the name, on a second line that spans the value columns. */}
+        {badges ? (
+          <span className={s.badges}>
+            <span className="visually-hidden">, </span>
+            {r.row.is_estimated ? <span className="badge-estime">{tc("mention.estimee")}</span> : null}
+            {r.row.instable ? (
               <span className="badge-instable" title={t("classement.instable_titre")}>
                 {tc("mention.instable")}
               </span>
-            </>
-          ) : null}
-          {parent || r.tie || range ? (
-            <small>
-              {[
-                parent,
-                r.tie ? t("classement.ex_aequo_ligne", { rang: r.rank }) : null,
-                range ? t("rang.probable", { lo: range.lo, hi: range.hi }) : null,
-              ]
-                .filter(Boolean)
-                .join(", ")}
-            </small>
-          ) : null}
-        </span>
-        <span className={s.bar} aria-hidden="true">
-          <i style={{ transform: `scaleX(${width(r.value) / 100})` }} />
-        </span>
+            ) : null}
+          </span>
+        ) : null}
+        {showParent ? (
+          <span className={s.parent}>
+            {r.parent ? (
+              <>
+                <span className="visually-hidden">, </span>
+                {r.parent}
+              </>
+            ) : null}
+          </span>
+        ) : null}
         <span className={s.val}>
+          <span className="visually-hidden">, </span>
           {fmt(r.value, unit)}
           {note ? (
             <>
               <sup className={s.star} title={note} aria-hidden="true">
                 *
               </sup>
-              <span className="visually-hidden">. {t("classement.sr_note", { note })}</span>
+              <span className="visually-hidden">, {t("classement.sr_note", { note })}</span>
             </>
           ) : null}
         </span>
-        {lastCell(r)}
+        {classCell(r)}
+        {hasRange ? (
+          <span className={s.range}>
+            {range ? (
+              <>
+                <span className="visually-hidden">, {t("classement.sr_rang_probable")} </span>
+                {t("classement.rang_de_a", { lo: range.lo, hi: range.hi })}
+              </>
+            ) : (
+              ""
+            )}
+          </span>
+        ) : null}
       </button>
     );
   };
@@ -204,12 +195,11 @@ export default function Ranking({
         </h2>
         {indicator && !pending ? (
           <p className={s.sub}>
-            {t(isForecastView ? "classement.sous_titre_prevision" : "classement.sous_titre", {
-              indicateur: indicator.label,
+            {t(isForecastView ? "classement.contexte_prevu" : "classement.contexte_observe", {
               annee: schoolYear(year),
-            })}{" "}
-            {t(worseFirst ? "classement.ordre_desc" : "classement.ordre_asc")}{" "}
-            {rankedOnly.length > 0 ? t("classement.classees", { count: rankedOnly.length, niveau: word }) : null}
+              count: rankedOnly.length,
+              niveau: word,
+            })}
           </p>
         ) : null}
       </header>
@@ -224,21 +214,19 @@ export default function Ranking({
         </p>
       ) : (
         <>
-          <div className={`${s.cols} ${s.grid} ${extraCol ? "" : s.noExtra}`} aria-hidden="true">
+          <div className={`${s.cols} ${gridClass}`} aria-hidden="true">
             <span className={s.r}>{t("classement.col_rang")}</span>
             <span>{tc(`niveau.${level}`)}</span>
-            <span />
+            {showParent ? <span className={s.parent}>{tc("niveau.region")}</span> : null}
             <span className={s.r}>
               {isForecastView ? t("classement.col_prevu") : unit === "%" ? t("classement.col_taux") : t("classement.col_valeur")}
             </span>
             {isForecastView ? (
-              <span className={s.fch}>{tc("risque.titre")}</span>
+              <span>{t("classement.col_classe")}</span>
             ) : forecast ? (
-              <span className={s.fch}>
-                {t("classement.col_prevision")}
-                <em>{schoolYear(forecastYear)}</em>
-              </span>
+              <span>{t("classement.col_classe_prevue", { annee: schoolYear(forecastYear) })}</span>
             ) : null}
+            {hasRange ? <span>{t("classement.col_rang_probable")}</span> : null}
           </div>
           <ol className={s.list}>
             {shown.map((r) => (
@@ -275,27 +263,23 @@ export default function Ranking({
               </ol>
             </>
           )}
+          {hasRange ? <p className={s.note}>{t("classement.note_rang_probable")}</p> : null}
           {isForecastView && rankedOnly.some((r) => r.row.instable) ? (
             <p className={s.note}>
               <span className="badge-instable">{tc("mention.instable")}</span> {t("classement.note_instable")}
             </p>
           ) : null}
-          {shared.map((g) => (
-            <p key={g.pcodes.join(",")} className={s.note}>
+          {shared.length > 0 ? (
+            <p className={s.note}>
               <span className="badge-estime">{tc("mention.estimee")}</span>{" "}
-              {t("classement.note_estimee", { noms: joinNames(g.names) })}
+              {t("classement.note_estimee", { noms: shared.map((g) => joinNames(g.names)).join(" ; ") })}
             </p>
-          ))}
+          ) : null}
           {[...notes].map(([note, names]) => (
             <p key={note} className={s.note}>
               <sup aria-hidden="true">*</sup> {names.join(", ")} ({schoolYear(year)})&nbsp;: {note}
             </p>
           ))}
-          {isForecastView ? (
-            <p className={s.note}>{t("classement.note_risque")}</p>
-          ) : forecast ? (
-            <p className={s.note}>{t("classement.note_colonne_prevision", { annee: schoolYear(forecastYear) })}</p>
-          ) : null}
         </>
       )}
     </section>

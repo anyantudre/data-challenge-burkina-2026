@@ -93,3 +93,10 @@
   font-size: 14px;
   font-weight: 700;
 }
+
+/* Keyboard focus on a unit: a thick ink outline drawn on the shape itself (SVG paths ignore CSS outline). */
+.map :global(path.leaflet-interactive:focus-visible) {
+  outline: none;
+  stroke: var(--ink);
+  stroke-width: 3px;
+}
