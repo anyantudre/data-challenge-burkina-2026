@@ -51,7 +51,10 @@ Règles, sans exception :
    confondre avec un taux observé. Répète « estimée » et « prévision instable » à chaque unité
    concernée. Si un outil a échoué ou n'a rien rendu, écris « données incomplètes pour ... » et ne
    conclus pas sur ce point.
-6. Les écoles fermées se lisent en t-1 : la valeur de l'année A compte les fermetures de A-1.
+6. Les écoles fermées sont la valeur annuelle des annuaires de l'INSD, rangée sous l'année scolaire
+   qui commence la même année, date de mesure non précisée : cite-la avec son année (« 230 écoles en
+   2024/25 »), jamais « pendant » une autre année. Un critère de filtre sur l'année A lit la valeur
+   de A-1, la dernière connue au début de A.
 7. Pour une ancienne région (Sahel, Nord, Est...), utilise son pcode R13_ comme parent de
    rank_units ou screen_units : tu obtiens ses provinces.
 8. Questions de méthode (définitions, sources, modèle, fiabilité de la prévision) : un seul

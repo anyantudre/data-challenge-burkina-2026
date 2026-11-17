@@ -33,6 +33,7 @@ NB = " "  # espace insécable avant % : ; ! ?
 DROPOUT = "abandon_primaire"
 DROPOUT_HIGH = 50.0
 DROPOUT_NEAR_ZERO = 1.0
+INTERVAL_TOP = 99.95  # a forecast upper bound at 100 % is clipped
 # Risk classes of the forecast rate, same thresholds as the API (api/main.py).
 RISK_CLASSES = [(5.0, "faible"), (10.0, "modere"), (20.0, "eleve")]
 RISK_LABEL = {"faible": "faible", "modere": "modéré", "eleve": "élevé", "tres_eleve": "très élevé"}
@@ -103,6 +104,18 @@ TEMPLATES: dict[str, dict[str, str]] = {
         }
         for c in RISK_LABEL
     },
+    "intervalle": {
+        "fr": "Intervalle de prévision à 80" + NB + "%" + NB + ": de {TAUX_BAS} à {TAUX_HAUT}.",
+        "mt": "Le taux réel se situe probablement entre environ {N1} et {N2} élèves sur cent.",
+    },
+    "intervalle_ecrete": {
+        "fr": "Intervalle de prévision à 80" + NB + "%" + NB + ": de {TAUX_BAS} à 100" + NB + "%, très incertain.",
+        "mt": "Le taux réel est très incertain : il peut aller d'environ {N1} élèves sur cent à presque tous.",
+    },
+    "prevision_instable": {
+        "fr": "Prévision instable" + NB + ": plusieurs années de la série sont signalées.",
+        "mt": "Cette prévision est instable, car plusieurs années passées sont douteuses.",
+    },
     "ordre_grandeur": {
         "fr": "C'est un ordre de grandeur, pas une mesure.",
         "mt": "C'est un ordre de grandeur, pas une mesure.",
@@ -112,8 +125,8 @@ TEMPLATES: dict[str, dict[str, str]] = {
         "mt": "Il y a en moyenne {N1} élèves par enseignant.",
     },
     "fermees": {
-        "fr": "Au dernier relevé disponible avant cette année scolaire ({ANNEE_F}), {N} écoles primaires "
-              "étaient fermées pour raison de sécurité.",
+        "fr": "En {ANNEE_F}, l'INSD compte {N} écoles primaires fermées pour raison de sécurité (valeur "
+              "annuelle, date non précisée).",
         "mt": "Au dernier relevé disponible, {N1} écoles primaires étaient fermées pour raison de sécurité.",
     },
     "conclusion": {
@@ -137,11 +150,12 @@ def par_cent(v: float) -> int:
     return max(1, round(v))
 
 
-def fiable(v: float | None) -> bool:
+def fiable(v: float | None, year: int | None = None, signalees: set | frozenset = frozenset()) -> bool:
     """Observed dropout rates published at 0 (clipped) or at 50 % and more are flagged, as in the API;
     a rate below 1 % is left out of any comparison too (the API flags it after a 0: same effect of
-    pupils coming back), so the summary never compares with a value the screen calls flagged."""
-    return v is not None and DROPOUT_NEAR_ZERO <= v < DROPOUT_HIGH
+    pupils coming back), so the summary never compares with a value the screen calls flagged. A year
+    the API flags (`signalees`, same notes as the panel, a regional rate included) is never reliable."""
+    return v is not None and DROPOUT_NEAR_ZERO <= v < DROPOUT_HIGH and year not in signalees
 
 
 def risque(v: float) -> str:
@@ -157,14 +171,15 @@ def segments(r: dict) -> list[dict]:
     else:
         seg.append({"t": f"intro_{r['level']}", "p": {"NOM": r["nom"]}})
     cur = r.get("abandon_t")
-    if fiable(cur):
+    flagged = set(r.get("signalees") or ())
+    if fiable(cur, t, flagged):
         seg.append({"t": "taux", "p": {"ANNEE": t, "TAUX": cur}})
         f, g = r.get("abandon_f"), r.get("abandon_g")
         if fiable(f) and fiable(g):
             seg.append({"t": "sexe", "p": {"TAUX_F": f, "TAUX_G": g}})
         prev = r.get("abandon_prev")
         if prev is not None:
-            if not fiable(prev):
+            if not fiable(prev, t - 1, flagged):
                 seg.append({"t": "prec_non_fiable", "p": {}})
             else:
                 diff = cur - prev
@@ -180,6 +195,15 @@ def segments(r: dict) -> list[dict]:
     fc = r.get("prevision")
     if fc is not None:
         seg.append({"t": f"prevision_{risque(fc)}", "p": {"ANNEE_P": t + 1, "TAUX_P": fc}})
+        lo, hi = r.get("prevision_bas"), r.get("prevision_haut")
+        if lo is not None and hi is not None:
+            # Upper bound clipped at 100 %: said as on the panel (« 100 %, très incertain »).
+            if hi >= INTERVAL_TOP:
+                seg.append({"t": "intervalle_ecrete", "p": {"TAUX_BAS": lo}})
+            else:
+                seg.append({"t": "intervalle", "p": {"TAUX_BAS": lo, "TAUX_HAUT": hi}})
+        if r.get("instable"):
+            seg.append({"t": "prevision_instable", "p": {}})
         seg.append({"t": "ordre_grandeur", "p": {}})
     if r.get("epm") is not None:
         seg.append({"t": "encadrement", "p": {"N": round(r["epm"])}})
@@ -196,7 +220,7 @@ def rendre_fr(seg: dict) -> str:
     for k, v in p.items():
         if k.startswith("TAUX"):
             vals[k] = pct(v)
-        elif k in ("ANNEE", "ANNEE_P"):
+        elif k in ("ANNEE", "ANNEE_P", "ANNEE_F"):
             vals[k] = annee(v)
         else:
             vals[k] = str(v)
@@ -234,6 +258,7 @@ def oral(text: str) -> str:
 
     s = re.sub(r"\b(\d{4})/\d{2}\b", an, text)
     s = re.sub(r"(\d+),(\d)\s?%", taux, s)
+    s = re.sub(r"(\d+)\s?%", lambda m: f"{francais(int(m.group(1)))} pour cent", s)
     s = re.sub(r"\d+", lambda m: francais(int(m.group(0))), s)
     return s.replace(NB, " ")
 
@@ -255,19 +280,22 @@ with obs as (
            max(value) filter (where indicator_id = 'abandon_primaire' and year = $t - 1) as abandon_prev,
            bool_or(is_estimated) filter (where indicator_id = 'abandon_primaire' and year = $t) as estime,
            max(value) filter (where indicator_id = 'eleves_par_maitre_primaire' and year = $t) as epm,
-           max(value) filter (where indicator_id = 'ecoles_fermees_primaire_province' and year = $t - 1)
-               as fermees
+           arg_max(value, year) filter (where indicator_id = 'ecoles_fermees_primaire_province'
+               and value is not null) as fermees,
+           max(year) filter (where indicator_id = 'ecoles_fermees_primaire_province'
+               and value is not null) as annee_fermees
     from fct_indicator
     where kind = 'observed' and level in ('province', 'region', 'region13')
     group by level, pcode
 ),
 fc as (
-    select level, pcode, value as prevision, is_estimated as fc_estime from fct_indicator
+    select level, pcode, value as prevision, lo as prevision_bas, hi as prevision_haut,
+           is_estimated as fc_estime from fct_indicator
     where kind = 'forecast' and indicator_id = 'abandon_primaire' and year = $t + 1
 )
 select u.level, u.pcode, u.name as nom, u.region_name as region, u.former_province_name as ancienne,
        obs.abandon_t, obs.abandon_f, obs.abandon_g, obs.abandon_prev, coalesce(obs.estime, false) as estime,
-       obs.epm, obs.fermees, fc.prevision
+       obs.epm, obs.fermees, obs.annee_fermees, fc.prevision, fc.prevision_bas, fc.prevision_haut
 from dim_unit u
 left join obs using (level, pcode)
 left join fc using (level, pcode)
@@ -285,8 +313,25 @@ def lignes(con) -> tuple[int, list[dict]]:
     rows = [dict(zip(cols, row)) for row in cur.fetchall()]
     for r in rows:
         r["annee"] = t
-        r["annee_fermees"] = t - 1  # closures of calendar year t-1: known before the school year starts
     return t, rows
+
+
+def notes_api(rows: list[dict]) -> None:
+    """Flagged years and instability of each unit's dropout series, read with the API's own rules
+    (api/main.py), so the summary never says what the panel calls flagged or unstable."""
+    from api import main as m
+
+    for r in rows:
+        serie = m._query("select year, value, lo, hi, kind from fct_indicator where pcode = ? and indicator_id = ? "
+                         "order by year", [r["pcode"], DROPOUT])
+        for x in serie:
+            x["note"] = m._note(DROPOUT, x["value"], x["kind"])
+        if r["level"] in m.REGION_LEVELS:
+            m._flag_regions(DROPOUT, r["level"], serie, pcode=r["pcode"])
+        m._plausibilite(DROPOUT, serie)
+        flagged = m._annees_signalees(serie)
+        r["signalees"] = flagged
+        r["instable"] = len(flagged) >= m.INSTABLE_MIN
 
 
 def run() -> dict:
@@ -296,6 +341,7 @@ def run() -> dict:
     WORK.mkdir(parents=True, exist_ok=True)
     with duckdb.connect(str(DATA / "warehouse.duckdb"), read_only=True) as con:
         t, rows = lignes(con)
+    notes_api(rows)
     all_segs = {}
     for r in rows:
         segs = segments(r)

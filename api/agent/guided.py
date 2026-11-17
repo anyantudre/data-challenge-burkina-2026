@@ -287,10 +287,11 @@ def intent_screen(run: Runner, q: str, found: list[dict], preset: str | None, te
 
 
 def _when(ind: str, year: int, kind: str | None) -> str:
-    """« prévision 2024/25 », « valeur observée 2023/24 », or for closed schools (year A counts the
-    closures of A-1) « fermetures pendant 2023/24, relevé 2024/25 » (the map shows 2024/25)."""
+    """« prévision 2024/25 », « valeur observée 2023/24 », or for closed schools « 2024/25, valeur
+    annuelle INSD, date non précisée » (the annual value under the school year that starts the same
+    year, as on /methode, the panel and the fiche)."""
     if ind.startswith(CLOSED_PREFIX):
-        return f"fermetures pendant {school_year(year - 1)}, relevé {school_year(year)}"
+        return f"{school_year(year)}, valeur annuelle INSD, date non précisée"
     if CALENDAR_RE.match(ind):
         return f"année {year}"
     return ("prévision " if kind == "forecast" else "valeur observée ") + school_year(year)
@@ -485,9 +486,9 @@ def intent_profile(run: Runner, q: str, u: dict) -> str:
         if not obs:
             continue
         o = obs[-1]
-        if e["indicateur"].startswith("ecoles_fermees"):  # year A counts the closures of A-1
-            txt.append(f"Écoles primaires fermées pendant {school_year(o['annee'] - 1)}{NB}: "
-                       f"{fmt(o['valeur'], 'écoles', 0)}.")
+        if e["indicateur"].startswith("ecoles_fermees"):  # annual INSD value, date not given
+            txt.append(f"Écoles primaires fermées{NB}: {fmt(o['valeur'], 'écoles', 0)} en "
+                       f"{school_year(o['annee'])} (valeur annuelle INSD, date non précisée).")
         else:
             txt.append(f"{e['libelle']}{NB}: {fmt(o['valeur'], e['unite'])} en {school_year(o['annee'])}"
                        + (" (valeur signalée)" if o.get("signalee") else "") + ".")

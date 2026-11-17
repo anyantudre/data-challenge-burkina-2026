@@ -480,8 +480,9 @@ function Loaded({
     const id = c.ids.find((i) => pts(i).length > 0);
     const p = id ? pts(id).at(-1) : undefined;
     if (!p || p.value == null) return [];
-    // Closed schools of year A count the closures of A-1 (same reading as the assistant and the filter).
-    const year = c.key === "ecoles" ? t("unite.ctx.pendant", { annee: schoolYear(p.year - 1) }) : schoolYear(p.year);
+    // Closed schools: the annual value of the INSD yearbooks, under the school year that starts the
+    // same year, the date of the count not given (same reading as /methode, the fiche, the comparator).
+    const year = schoolYear(p.year);
     return [{ key: c.key, value: c.pct ? fmt(p.value, "%") : nf0.format(p.value), year, note: p.note ?? null }];
   });
   const contextBlock =
@@ -498,6 +499,7 @@ function Loaded({
               <dd>
                 {r.value} <small>{r.year}</small>
                 {r.key === "pdi" ? <small> ({t("unite.ctx.pdi_note")})</small> : null}
+                {r.key === "ecoles" ? <small> ({t("unite.ctx.ecoles_note")})</small> : null}
                 {r.note ? (
                   <small title={r.note}> ({t("unite.ctx.signalee")})</small>
                 ) : null}

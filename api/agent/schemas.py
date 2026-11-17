@@ -97,7 +97,7 @@ class Critere(_Strict):
     """One criterion: value of `indicateur` at `annee` compared to `seuil`.
 
     `annee` null means the latest observed year. For an indicator whose id starts with
-    `ecoles_fermees`, year A reads the value of A-1 (closures of the previous year).
+    `ecoles_fermees`, year A reads the value of A-1, the latest known at the start of A.
     """
 
     indicateur: IndicatorId

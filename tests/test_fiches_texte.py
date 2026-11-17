@@ -15,7 +15,7 @@ NB = " "
 
 def _row(**kw):
     base = {"level": "province", "pcode": "BFX", "nom": "Exemple", "region": "Essai", "ancienne": "Exemple",
-            "annee": 2023, "annee_fermees": 2022, "abandon_t": 5.3, "abandon_f": 4.4, "abandon_g": 6.2,
+            "annee": 2023, "annee_fermees": 2024, "abandon_t": 5.3, "abandon_f": 4.4, "abandon_g": 6.2,
             "abandon_prev": 4.7, "estime": False, "epm": 48.2, "fermees": 12, "prevision": 7.25}
     return {**base, **kw}
 
@@ -53,10 +53,13 @@ def test_prevision_classe_et_ordre_de_grandeur():
     assert "risque très élevé" in _fr(prevision=37.5)
 
 
-def test_estime_et_fermees_t_moins_1():
+def test_estime_et_fermees_comme_le_panneau():
     t = _fr(estime=True, ancienne="Soum")
     assert "estimés" in t and "Soum" in t
-    assert "dernier relevé disponible" in _fr() and "(2022)" in _fr()
+    # Latest annual INSD value under its own school year, as on the panel, the fiche and /methode.
+    t = _fr(fermees=230, annee_fermees=2024)
+    assert "En 2024/25, l'INSD compte 230 écoles primaires fermées" in t and "date non précisée" in t
+    assert "dernier relevé disponible avant" not in t and "(2022)" not in t
 
 
 def test_niveaux():
@@ -106,3 +109,30 @@ def test_pas_de_comparaison_avec_un_taux_presque_nul():
     # Loroum: 0,7 % in 2022/23 just after a 0: flagged on screen, never compared in the summary.
     t = _fr(abandon_prev=0.69)
     assert "non fiable" in t and "0,7" not in t
+
+
+def test_jamais_de_comparaison_avec_une_annee_signalee_par_l_api():
+    # A rate the API flags (a regional rate that includes a flagged province, for example) is never
+    # compared, even when it looks plausible.
+    t = _fr(abandon_prev=4.7, signalees=[2022])
+    assert "non fiable" in t and "4,7" not in t and "plus que" not in t and "moins que" not in t
+
+
+def test_intervalle_et_prevision_instable():
+    t = _fr(prevision=27.9, prevision_bas=6.31, prevision_haut=79.38, instable=True)
+    assert f"Intervalle de prévision à 80{NB}%{NB}: de 6,3{NB}% à 79,4{NB}%." in t
+    assert "Prévision instable" in t and "ordre de grandeur" in t
+    t = _fr(prevision=37.5, prevision_bas=8.7, prevision_haut=100.0, instable=True)
+    assert f"de 8,7{NB}% à 100{NB}%, très incertain" in t and "100,0" not in t
+    t = _fr(prevision=7.25, prevision_bas=3.0, prevision_haut=12.0)
+    assert "Intervalle de prévision" in t and "instable" not in t
+    o = gf.oral(_fr(prevision=27.9, prevision_bas=6.31, prevision_haut=79.38, instable=True))
+    assert "quatre-vingts pour cent" in o and not re.search(r"\d", o)
+
+
+def test_loroum_ne_compare_pas_et_cite_la_derniere_valeur():
+    t = _fr(abandon_t=34.34, abandon_prev=0.69, signalees=[2020, 2021, 2022], instable=True, prevision=27.89,
+            prevision_bas=6.31, prevision_haut=79.38, fermees=230, annee_fermees=2024)
+    assert "0,7" not in t and "plus que l'année précédente" not in t
+    assert "Prévision instable" in t and "de 6,3" in t and "79,4" in t
+    assert "230 écoles" in t and "2024/25" in t and "285" not in t

@@ -332,7 +332,7 @@ def unit_profile(a: S.UnitProfileArgs) -> dict:
                 delta["variation"] = as_count(delta["variation"])
             entry["variation_derniere_annee"] = delta
         if ind.startswith(CLOSED_PREFIX):
-            entry["lecture"] = "l'année A compte les écoles fermées pendant l'année A-1"
+            entry["lecture"] = "valeur annuelle des annuaires INSD, rangée sous l'année scolaire qui commence la même année, date de mesure non précisée ; un critère de filtre sur l'année A lit la valeur de A-1"
         out_inds.append(entry)
     fiche = m._forecast_card(u["level"], u["pcode"])
     if fiche is not None:
@@ -399,7 +399,7 @@ def rank_units(a: S.RankUnitsArgs) -> dict:
         counts_whole([out["stats"]], ("mediane", "q1", "q3", "min", "max"))
     _estimated_groups(out["unites"])
     if a.ind.startswith(CLOSED_PREFIX):
-        out["lecture"] = "l'année A compte les écoles fermées pendant l'année A-1"
+        out["lecture"] = "valeur annuelle des annuaires INSD, rangée sous l'année scolaire qui commence la même année, date de mesure non précisée ; un critère de filtre sur l'année A lit la valeur de A-1"
     return out
 
 

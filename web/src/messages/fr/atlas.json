@@ -253,7 +253,7 @@
   "unite.ctx.signalee": "valeur à vérifier",
   "unite.comparer_provinces": "Comparer ces provinces",
   "unite.comparer_4": "Comparer les 4 premières",
-  "unite.ctx.pendant": "pendant {annee}",
+  "unite.ctx.ecoles_note": "valeur annuelle INSD, date non précisée",
   "partager.liste_pdf": "Imprimer la liste des provinces à risque (PDF)",
   "partager.fiche_pdf": "Fiche de la province (PDF)",
   "indicateur.court.abandon_primaire": "Abandon au primaire, ensemble",

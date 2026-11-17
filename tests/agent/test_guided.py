@@ -33,7 +33,8 @@ def test_profile(client):
     assert _ui(evs)[0] == {"type": "select_unit", "pcode": "BF9101"}
     t = _text(evs)
     assert "Nabri" in t and "24,6\u00a0%" in t and "rang 1 sur 6" in t
-    assert "pendant 2023/24" in t  # closed schools read in t-1
+    assert "35 écoles en 2024/25 (valeur annuelle INSD, date non précisée)" in t  # as on /methode
+    assert "pendant" not in t
     assert next(e for e in evs if e["event"] == "check")["status"] == "ok"
 
 
@@ -123,7 +124,7 @@ def test_counts_without_decimal_and_partial_coverage_is_said(client):
     _, evs = chat(client, "Quelles provinces ont le plus d'écoles fermées ?")
     t = _text(evs)
     assert "Nabri (35 écoles)" in t and "Tolga (3 écoles)" in t and "35,0" not in t
-    assert "fermetures pendant 2023/24, relevé 2024/25" in t  # year A counts the closures of A-1
+    assert "2024/25, valeur annuelle INSD, date non précisée" in t and "pendant" not in t
     hl = next(a for a in _ui(evs) if a["type"] == "highlight")
     assert "2024/25" in hl["label"]  # the front adds no second year to the label
     assert "données disponibles pour 2 provinces sur 6 seulement" in t
@@ -140,7 +141,7 @@ def test_two_criteria_none_ignored_in_silence(client):
     assert t.startswith("Taux d'abandon au primaire (filles), valeur observée 2023/24")
     assert "Soubri (20,5\u00a0%)" in t
     assert ("Autre critère de la question\u00a0: écoles primaires fermées (données disponibles pour 2 "
-            "provinces sur 6 seulement, fermetures pendant 2023/24, relevé 2024/25), non croisé ici.") in t
+            "provinces sur 6 seulement, 2024/25, valeur annuelle INSD, date non précisée), non croisé ici.") in t
     assert "Décider > Filtrer les provinces" in t
     assert next(e for e in evs if e["event"] == "check")["status"] == "ok"
 
@@ -182,7 +183,7 @@ def test_a_ranking_on_closed_schools_is_not_a_ranking_on_dropout(client):
 def test_a_value_of_one_unit_is_given_not_the_dropout_profile(client):
     _, evs = chat(client, "Combien d'écoles ont fermé à Nabri ?")
     text = _text(evs)
-    assert "35 écoles" in text and "fermetures pendant 2023/24" in text and "abandon" not in text
+    assert "35 écoles, 2024/25, valeur annuelle INSD" in text and "abandon" not in text
     assert "unit_profile" in _tools(evs)
     _, evs = chat(client, "Quelle population de 5 à 14 ans à Nabri ?")
     text = _text(evs)
