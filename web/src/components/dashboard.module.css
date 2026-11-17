@@ -1,0 +1,66 @@
+/* Atlas dashboard: content of the right tabs (Unité placeholder, Sélection tools switch). */
+
+.empty {
+  margin: 0;
+  padding: 20px 16px;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.selection {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  margin: 12px 16px 4px;
+  border: 1px solid var(--rule-strong);
+}
+.switch button {
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 0;
+  border-right: 1px solid var(--rule-strong);
+  border-bottom: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+.switch button:nth-child(2n) {
+  border-right: 0;
+}
+.switch button:nth-last-child(-n + 2) {
+  border-bottom: 0;
+}
+.switch button:hover:not([aria-pressed="true"]) {
+  background: var(--tint);
+  color: var(--ink);
+}
+.switch button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+}
+.switch button:focus-visible {
+  outline-offset: -3px;
+}
+
+.tool {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 16px 20px;
+}
+
+/* Ranking and unit panel: same gutter as the former right column. */
+.pad {
+  padding: 4px 16px 20px;
+}

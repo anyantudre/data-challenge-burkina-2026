@@ -59,5 +59,7 @@
   "fiches.legende_audio": "Le symbole de haut-parleur signale un résumé audio en mooré.",
   "pied.methode": "Méthode et sources",
   "langue.choisir": "Langue de l'interface",
-  "langue.passer": "Passer en {langue}"
+  "langue.passer": "Passer en {langue}",
+  "onglets.unite_vide": "Choisissez une zone sur la carte, dans la recherche ou dans le classement pour afficher sa fiche ici.",
+  "selection.outils": "Outil de la sélection"
 }

@@ -632,3 +632,35 @@
   padding: 2px 0;
   margin: 8px 0 0;
 }
+
+/* ---------- inside the shell (AppShell): the shell owns the side columns ---------- */
+.inShell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.inShell > .masthead {
+  flex: none;
+  padding: 10px 20px 9px;
+}
+.inShell > .centre {
+  flex: 1 1 auto;
+}
+/* Settings of the view in the shell's context panel. */
+.shellContext .block {
+  padding-left: 0;
+  padding-right: 0;
+}
+@media (max-width: 1023.98px) {
+  .inShell {
+    height: auto;
+  }
+  .inShell > .masthead {
+    padding: 10px 16px;
+  }
+}
+/* The shell's rail already links to the method page. */
+.inShell > .masthead .headLink {
+  display: none;
+}

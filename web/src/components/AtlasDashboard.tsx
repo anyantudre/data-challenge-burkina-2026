@@ -1,0 +1,146 @@
+"use client";
+// Atlas page as a dashboard: the shell (navigation rail, context panel, right tabs) around the
+// atlas, with the decision tools and the assistant in the right tabs. Every part talks through
+// the map bus: a filter, a highlight or a view set by the assistant reaches the map the same way
+// as a click.
+import { useEffect, useMemo, useRef } from "react";
+import type { Outil } from "@/lib/agentTypes";
+import { useT } from "@/lib/i18n";
+import { mapBus, useMapState } from "@/lib/mapBus";
+import { rankRanges } from "@/lib/uncertainty";
+import { rankItems, useModelInfo, useProvinceTable, useScreen } from "@/lib/useProvinceTable";
+import Atlas from "./Atlas";
+import AssistantPanel from "./assistant/AssistantPanel";
+import Comparator from "./decision/Comparator";
+import PriorityMatrix from "./decision/PriorityMatrix";
+import ScreenPanel from "./decision/ScreenPanel";
+import TargetSim from "./decision/TargetSim";
+import AppShell from "./shell/AppShell";
+import RightTabs from "./shell/RightTabs";
+import s from "./dashboard.module.css";
+
+/** Tools of the Sélection tab, in the order of the switch. */
+const SELECTION_TOOLS: { id: Outil; key: string }[] = [
+  { id: "filtre", key: "nav.decider.filtre" },
+  { id: "comparer", key: "nav.decider.comparer" },
+  { id: "matrice", key: "nav.decider.matrice" },
+  { id: "simuler", key: "nav.decider.simuler" },
+];
+const OPTIONAL_TOOLS: readonly Outil[] = ["simuler"];
+
+function SelectionTab({ outil }: { outil: Outil | null }) {
+  const t = useT("shell");
+  const current: Outil = outil ?? "comparer";
+  return (
+    <div className={s.selection}>
+      <div className={s.switch} role="group" aria-label={t("selection.outils")}>
+        {SELECTION_TOOLS.map((x) => (
+          <button
+            key={x.id}
+            type="button"
+            aria-pressed={current === x.id}
+            onClick={() => mapBus.apply({ type: "set_outil", outil: x.id })}
+          >
+            {t(x.key)}
+          </button>
+        ))}
+      </div>
+      <div className={s.tool}>
+        {current === "filtre" ? <ScreenPanel /> : null}
+        {current === "comparer" ? <Comparator /> : null}
+        {current === "matrice" ? <PriorityMatrix /> : null}
+        {current === "simuler" ? <TargetSim /> : null}
+      </div>
+    </div>
+  );
+}
+
+export default function AtlasDashboard() {
+  const t = useT("shell");
+  const tc = useT("common");
+  const map = useMapState();
+
+  // Filter result on the province table: kept units stay, others fade, missing criteria hatch.
+  const table = useProvinceTable();
+  const screen = useScreen(table, map.filter);
+  const filterView = useMemo(
+    () =>
+      screen
+        ? { kept: new Set(screen.retenues), unevaluable: new Set(screen.nonEvaluables.map((n) => n.pcode)) }
+        : null,
+    [screen],
+  );
+
+  // Probable rank interval of each province for the forecast year (seeded draws on the residuals).
+  const model = useModelInfo();
+  const ranges = useMemo(() => {
+    if (table.status !== "ready" || !model) return null;
+    const d = table.data;
+    const out = rankRanges(rankItems(d.table, d.pcodes, d.forecastYear), model.residuals);
+    return new Map(Object.values(out).map((r) => [r.pcode, { lo: r.p10, hi: r.p90 }]));
+  }, [table, model]);
+
+  // A decision tool chosen from the navigation opens the Sélection tab.
+  const lastOutil = useRef(map.outil);
+  useEffect(() => {
+    if (lastOutil.current === map.outil) return;
+    lastOutil.current = map.outil;
+    if (map.outil && map.onglet !== "selection") mapBus.apply({ type: "set_onglet", onglet: "selection" });
+  }, [map.outil, map.onglet]);
+
+  return (
+    <Atlas
+      syncUrl={false}
+      filterView={filterView}
+      rankRanges={ranges}
+      renderRight={(c) => (
+        <RightTabs
+          tabs={[
+            { id: "classement", content: <div className={s.pad}>{c.rankingNode}</div> },
+            {
+              id: "unite",
+              content: c.unitNode ? <div className={s.pad}>{c.unitNode}</div> : <p className={s.empty}>{t("onglets.unite_vide")}</p>,
+            },
+            {
+              id: "selection",
+              // Charts measure their box: the tools render only while their tab is shown.
+              content: map.onglet === "selection" ? <SelectionTab outil={map.outil} /> : null,
+              badge: map.basket.length ? map.basket.length : undefined,
+            },
+            {
+              id: "assistant",
+              content: (
+                <AssistantPanel
+                  view={{
+                    ind: c.indicator?.id ?? null,
+                    level: c.level,
+                    year: c.year,
+                    unit: c.unit,
+                    unitName: c.unitName,
+                    unitLevel: c.unitName ? c.level : null,
+                    regionName: c.level === "province" ? c.unitRegion : null,
+                  }}
+                />
+              ),
+            },
+          ]}
+        />
+      )}
+      layout={(p) => (
+        <AppShell
+          mainAs="div"
+          mainId="atlas"
+          skipTarget="atlas-carte"
+          skipLabel={tc("evitement.carte")}
+          defaultNavOpen
+          context={p.context}
+          aside={p.right}
+          optionalTools={OPTIONAL_TOOLS}
+          syncMapUrl
+        >
+          {p.page}
+        </AppShell>
+      )}
+    />
+  );
+}

@@ -97,9 +97,27 @@ export interface AtlasContext {
   /** Ready-made right column contents, for a tabbed container. */
   rankingNode: ReactNode;
   unitNode: ReactNode | null;
+  /** Display names of the unit of the URL, when it belongs to the current level. */
+  unitName: string | null;
+  unitRegion: string | null;
+}
+
+/** Parts of the page handed to a shell layout instead of the built-in three columns. */
+export interface AtlasParts {
+  /** Masthead and centre column (map), filling the main area of the shell. */
+  page: ReactNode;
+  /** Settings of the view (search, indicator, level, coverage), for the shell's context panel. */
+  context: ReactNode;
+  /** Content of the right column (renderRight, else the ranking or the unit panel). */
+  right: ReactNode;
 }
 
 export interface AtlasProps {
+  /**
+   * Shell layout: when given, the atlas hands its parts to this function instead of drawing its
+   * own three columns (the shell then owns the skip link, the side columns and their folding).
+   */
+  layout?: (parts: AtlasParts) => ReactNode;
   /** Replaces the content of the right column (tabs Classement | Unité | Sélection | Assistant). */
   renderRight?: (ctx: AtlasContext) => ReactNode;
   /** Extra block at the end of the left column (filter tool when outil=filtre). */
@@ -123,6 +141,7 @@ function BusUrlSync({ bus }: { bus: MapBus }) {
 }
 
 export default function Atlas({
+  layout,
   renderRight,
   leftExtra,
   filterView = null,
@@ -342,6 +361,7 @@ export default function Atlas({
   );
   const selected = params.unit && units.some((u) => u.pcode === params.unit) ? params.unit : null;
   const selectedRaw = params.unit; // may belong to another level; the panel still shows it
+  const selectedUnit = selected ? (units.find((u) => u.pcode === selected) ?? null) : null;
 
   // Opening a unit opens the right column (and the Unité tab, unless the assistant tab is active:
   // the unit then becomes the assistant's context).
@@ -421,19 +441,21 @@ export default function Atlas({
 
   // ---- map layers driven by mapBus: highlight, filter, labels ----
   const highlighted = useMemo(() => new Set(mapState.highlighted), [mapState.highlighted]);
+  // The filter table holds provinces only: at other levels the filter leaves the map alone.
+  const filterOn = !!mapState.filter && !!filterView && level === "province";
   const unevaluable = useMemo(
-    () => (mapState.filter && filterView ? new Set(filterView.unevaluable) : new Set<string>()),
-    [mapState.filter, filterView],
+    () => (filterOn && filterView ? new Set(filterView.unevaluable) : new Set<string>()),
+    [filterOn, filterView],
   );
   const dimmed = useMemo(() => {
     const out = new Set<string>();
-    if (mapState.filter && filterView) {
+    if (filterOn && filterView) {
       for (const u of units) if (!filterView.kept.has(u.pcode) && !filterView.unevaluable.has(u.pcode)) out.add(u.pcode);
     } else if (highlighted.size) {
       for (const u of units) if (!highlighted.has(u.pcode)) out.add(u.pcode);
     }
     return out;
-  }, [mapState.filter, filterView, highlighted, units]);
+  }, [filterOn, filterView, highlighted, units]);
   const highlightedHere = useMemo(() => units.filter((u) => highlighted.has(u.pcode)), [units, highlighted]);
   const fitKey = mapState.highlightFit && highlightedHere.length ? `${mapState.rev}:${mapState.highlighted.join(",")}` : null;
   const labels = useMemo(() => {
@@ -449,7 +471,8 @@ export default function Atlas({
 
   // Columns: left open unless gauche=0; right open when droite=1 or a unit is selected.
   const leftOpen = params.left !== "0";
-  const rightOpen = params.right === "1" || !!selectedRaw;
+  // In the shell, the right column belongs to RightTabs (always reachable).
+  const rightOpen = !!layout || params.right === "1" || !!selectedRaw;
   // Narrow screens: settings start folded so the ranking follows the map and the strip.
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Column entry motion is enabled by the first fold or unfold (never plays on first load).
@@ -583,26 +606,277 @@ export default function Atlas({
       ? t("indicateur.non_publie_titre", { indicateur: unpublished.label, niveau: levelsWord.toLowerCase() })
       : t("carte.titre_vide");
 
+  const masthead = (
+    <header className={s.masthead}>
+      <h1>{t("titre")}</h1>
+      <span className={s.sub}>{t("sous_titre")}</span>
+      <span className={s.spacer} />
+      {demo && (
+        <span className={s.demo} role="status">
+          <strong>{t("demo.titre")}</strong>
+          {t("demo.texte")}
+        </span>
+      )}
+      <Link className={s.headLink} href="/methode">
+        {t("lien.methode")}
+      </Link>
+    </header>
+  );
+  const contextNode = (
+    <>
+      <div className={s.block}>
+        <UnitSearch units={units} level={level} onSelect={select} />
+      </div>
+      <Controls
+        indicators={indicators}
+        levelIndicators={levelIndicators}
+        indicator={indicator}
+        unpublished={unpublished}
+        suggestion={suggestion}
+        level={level}
+        levelOptions={levelOptions}
+        region13Available={region13Available}
+        level13Unavailable={level13Unavailable}
+        onIndicator={(id) => {
+          setPlaying(false);
+          set({ ind: id, year: null });
+        }}
+        onLevel={(l) => {
+          setPlaying(false);
+          set({ level: l, unit: null });
+        }}
+      />
+      {leftExtra ? <div className={s.block}>{leftExtra}</div> : null}
+      <div className={s.block}>
+        <dl className={s.meta}>
+          {indicator && (
+            <>
+              <dt>{t("meta.source")}</dt>
+              <dd>{indicator.source}</dd>
+            </>
+          )}
+          {indicator && year != null && (
+            <>
+              <dt>{t("meta.couverture")}</dt>
+              <dd>
+                {t("meta.couverture_texte", {
+                  n: covered,
+                  total: units.length,
+                  niveau: levelsWord.toLowerCase(),
+                  annee: schoolYear(year),
+                })}
+              </dd>
+            </>
+          )}
+        </dl>
+        {error && (
+          <p className={s.error} role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    </>
+  );
+  const centreNode = (
+    <main className={s.centre}>
+      <div className={s.mapHead}>
+        <div className={s.titleRow}>
+          <h2 className={s.mapTitle}>{mapTitle}</h2>
+          <div className={s.tools}>
+            {forecastYear != null && lastObserved != null && (
+              <div className={s.segmented} role="group" aria-label={t("bascule.aria")}>
+                <button
+                  type="button"
+                  {...tc.attrs("annee.observee", { annee: schoolYear(lastObserved) })}
+                  aria-pressed={!isForecastView}
+                  onClick={() => {
+                    setPlaying(false);
+                    set({ year: String(lastObserved) });
+                  }}
+                >
+                  {tc("annee.observee", { annee: schoolYear(lastObserved) })}
+                </button>
+                <button
+                  type="button"
+                  {...tc.attrs("annee.prevue", { annee: schoolYear(forecastYear) })}
+                  aria-pressed={isForecastView}
+                  onClick={() => {
+                    setPlaying(false);
+                    set({ year: String(forecastYear) });
+                  }}
+                >
+                  {tc("annee.prevue", { annee: schoolYear(forecastYear) })}
+                </button>
+              </div>
+            )}
+            <button type="button" className={s.tool} onClick={copyLink} aria-live="polite">
+              {copied ? tc("action.lien_copie") : tc("action.copier_lien")}
+            </button>
+            <button type="button" className={s.tool} onClick={downloadCsv} disabled={!indicator || ranked.length === 0}>
+              {t("action.csv")}
+            </button>
+          </div>
+        </div>
+        {top3.length > 0 && (
+          <div className={s.top}>
+            <p className={s.topText}>
+              {t(neutral ? "top.neutre" : isForecastView ? "top.prevision" : "top.touchees", {
+                niveau: levelsWord,
+                annee: schoolYear(year),
+              })}
+              {"\u00a0: "}
+              {top3.map((r, i) => (
+                <span key={r.pcode}>
+                  <button
+                    type="button"
+                    className={s.topLink}
+                    onClick={() => select(r.pcode)}
+                    onMouseEnter={() => setHovered(r.pcode)}
+                    onMouseLeave={() => setHovered(null)}
+                  >
+                    {r.name}
+                  </button>{" "}
+                  <span className={s.topValue}>{fmt(r.value, indicator?.unit)}</span>
+                  {r.row.is_estimated ? (
+                    <>
+                      {" "}
+                      <span className="badge-estime">{tc("mention.estimee")}</span>
+                    </>
+                  ) : null}
+                  {i < top3.length - 1 ? ", " : ""}
+                </span>
+              ))}
+            </p>
+            {!rightOpen && (
+              <button type="button" className={`${s.button} ${s.wideOnly}`} onClick={() => set({ droite: "1" })}>
+                {t("top.voir_classement")}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      <div className={s.map} id="atlas-carte" tabIndex={-1}>
+        <ChoroplethMap
+          geo={geo}
+          level={level}
+          indicator={indicator}
+          year={year}
+          valueByPcode={valueByPcode}
+          classes={classes}
+          selected={selected}
+          onSelect={select}
+          onAddToBasket={addToBasket}
+          hovered={hovered}
+          onHover={setHovered}
+          forecastYear={forecastYear}
+          forecastRows={forecastValues ?? undefined}
+          highlighted={highlighted}
+          dimmed={dimmed}
+          unevaluable={unevaluable}
+          fitKey={fitKey}
+          fitTo={highlightedHere.map((u) => u.pcode)}
+          labels={labels}
+          showFlagged={showFlagged}
+          padLeft={legendW ? legendW + 16 : 0}
+        />
+        {(highlightedHere.length > 0 || mapState.basket.length > 0) && (
+          <div className={s.chips}>
+            {highlightedHere.length > 0 && (
+              <p className={s.chip} role="status">
+                <span>
+                  {mapState.highlightLabel
+                    ? t("selection.chip_label", { label: mapState.highlightLabel, count: highlightedHere.length })
+                    : t("selection.chip", { count: highlightedHere.length, niveau: levelsWord.toLowerCase() })}
+                </span>
+                <button type="button" onClick={() => bus.apply({ type: "clear", cible: "highlight" })}>
+                  {tc("action.effacer")}
+                </button>
+              </p>
+            )}
+            {mapState.basket.length > 0 && (
+              <p className={s.chip}>
+                <span>{tc("selection.panier", { count: mapState.basket.length })}</span>
+                <button type="button" onClick={() => bus.apply({ type: "set_onglet", onglet: "selection" })}>
+                  {t("selection.voir")}
+                </button>
+              </p>
+            )}
+          </div>
+        )}
+        <div className={s.legendOverlay} ref={legendRef}>
+          <Legend
+            indicator={indicator}
+            classes={classes}
+            hasEstimated={hasEstimated}
+            hasFlagged={hasFlagged && !showFlagged}
+            hasUnevaluable={unevaluable.size > 0}
+            hasDimmed={dimmed.size > 0}
+          />
+        </div>
+        {loading && <p className={s.mapStatus}>{t("carte.chargement")}</p>}
+      </div>
+      <div className={s.strip}>
+        <YearStrip
+          years={years.filter((y) => !forecastYears.has(y) || y === forecastYear)}
+          forecastYears={forecastYears}
+          year={year}
+          onChange={setYear}
+          playing={playing}
+          onPlayingChange={setPlaying}
+          geo={geo}
+          level={level}
+          rowsByYear={rowsByYear}
+          classesFor={classesFor}
+          showFlagged={showFlagged}
+          hasFlagged={hasFlagged}
+          onShowFlagged={(v) => set({ signalees: v ? "1" : null })}
+        />
+        <p className={s.attribution}>{t("attribution")}</p>
+      </div>
+    </main>
+  );
+  const atlasCtx: AtlasContext = {
+    indicator,
+    level,
+    year,
+    lastObserved,
+    forecastYear,
+    isForecastView,
+    unit: selectedRaw,
+    ranked,
+    select,
+    rankingNode,
+    unitNode,
+    unitName: selectedUnit?.name ?? null,
+    unitRegion: selectedUnit?.adm1_name ?? null,
+  };
+  const rightNode = renderRight ? renderRight(atlasCtx) : (unitNode ?? rankingNode);
+
+  if (layout) {
+    return (
+      <>
+        {syncUrl ? <BusUrlSync bus={bus} /> : null}
+        {layout({
+          page: (
+            <div className={s.inShell}>
+              {masthead}
+              {centreNode}
+            </div>
+          ),
+          context: <div className={s.shellContext}>{contextNode}</div>,
+          right: rightNode,
+        })}
+      </>
+    );
+  }
+
   return (
     <div className={s.shell}>
       {syncUrl ? <BusUrlSync bus={bus} /> : null}
       <a className="skip-link" href="#atlas-carte">
         {tc("evitement.carte")}
       </a>
-      <header className={s.masthead}>
-        <h1>{t("titre")}</h1>
-        <span className={s.sub}>{t("sous_titre")}</span>
-        <span className={s.spacer} />
-        {demo && (
-          <span className={s.demo} role="status">
-            <strong>{t("demo.titre")}</strong>
-            {t("demo.texte")}
-          </span>
-        )}
-        <Link className={s.headLink} href="/methode">
-          {t("lien.methode")}
-        </Link>
-      </header>
+      {masthead}
 
       <div className={bodyClass}>
         {/* ---------- left column: settings, search, coverage ---------- */}
@@ -627,217 +901,12 @@ export default function Atlas({
             <span>{t("reglages.titre")}</span>
           </button>
           <div id="left-content" className={s.colBody}>
-            <div className={s.block}>
-              <UnitSearch units={units} level={level} onSelect={select} />
-            </div>
-            <Controls
-              indicators={indicators}
-              levelIndicators={levelIndicators}
-              indicator={indicator}
-              unpublished={unpublished}
-              suggestion={suggestion}
-              level={level}
-              levelOptions={levelOptions}
-              region13Available={region13Available}
-              level13Unavailable={level13Unavailable}
-              onIndicator={(id) => {
-                setPlaying(false);
-                set({ ind: id, year: null });
-              }}
-              onLevel={(l) => {
-                setPlaying(false);
-                set({ level: l, unit: null });
-              }}
-            />
-            {leftExtra ? <div className={s.block}>{leftExtra}</div> : null}
-            <div className={s.block}>
-              <dl className={s.meta}>
-                {indicator && (
-                  <>
-                    <dt>{t("meta.source")}</dt>
-                    <dd>{indicator.source}</dd>
-                  </>
-                )}
-                {indicator && year != null && (
-                  <>
-                    <dt>{t("meta.couverture")}</dt>
-                    <dd>
-                      {t("meta.couverture_texte", {
-                        n: covered,
-                        total: units.length,
-                        niveau: levelsWord.toLowerCase(),
-                        annee: schoolYear(year),
-                      })}
-                    </dd>
-                  </>
-                )}
-              </dl>
-              {error && (
-                <p className={s.error} role="alert">
-                  {error}
-                </p>
-              )}
-            </div>
+            {contextNode}
           </div>
         </aside>
 
         {/* ---------- centre: title, toggle, top 3, map, year strip ---------- */}
-        <main className={s.centre}>
-          <div className={s.mapHead}>
-            <div className={s.titleRow}>
-              <h2 className={s.mapTitle}>{mapTitle}</h2>
-              <div className={s.tools}>
-                {forecastYear != null && lastObserved != null && (
-                  <div className={s.segmented} role="group" aria-label={t("bascule.aria")}>
-                    <button
-                      type="button"
-                      {...tc.attrs("annee.observee", { annee: schoolYear(lastObserved) })}
-                      aria-pressed={!isForecastView}
-                      onClick={() => {
-                        setPlaying(false);
-                        set({ year: String(lastObserved) });
-                      }}
-                    >
-                      {tc("annee.observee", { annee: schoolYear(lastObserved) })}
-                    </button>
-                    <button
-                      type="button"
-                      {...tc.attrs("annee.prevue", { annee: schoolYear(forecastYear) })}
-                      aria-pressed={isForecastView}
-                      onClick={() => {
-                        setPlaying(false);
-                        set({ year: String(forecastYear) });
-                      }}
-                    >
-                      {tc("annee.prevue", { annee: schoolYear(forecastYear) })}
-                    </button>
-                  </div>
-                )}
-                <button type="button" className={s.tool} onClick={copyLink} aria-live="polite">
-                  {copied ? tc("action.lien_copie") : tc("action.copier_lien")}
-                </button>
-                <button type="button" className={s.tool} onClick={downloadCsv} disabled={!indicator || ranked.length === 0}>
-                  {t("action.csv")}
-                </button>
-              </div>
-            </div>
-            {top3.length > 0 && (
-              <div className={s.top}>
-                <p className={s.topText}>
-                  {t(neutral ? "top.neutre" : isForecastView ? "top.prevision" : "top.touchees", {
-                    niveau: levelsWord,
-                    annee: schoolYear(year),
-                  })}
-                  {"\u00a0: "}
-                  {top3.map((r, i) => (
-                    <span key={r.pcode}>
-                      <button
-                        type="button"
-                        className={s.topLink}
-                        onClick={() => select(r.pcode)}
-                        onMouseEnter={() => setHovered(r.pcode)}
-                        onMouseLeave={() => setHovered(null)}
-                      >
-                        {r.name}
-                      </button>{" "}
-                      <span className={s.topValue}>{fmt(r.value, indicator?.unit)}</span>
-                      {r.row.is_estimated ? (
-                        <>
-                          {" "}
-                          <span className="badge-estime">{tc("mention.estimee")}</span>
-                        </>
-                      ) : null}
-                      {i < top3.length - 1 ? ", " : ""}
-                    </span>
-                  ))}
-                </p>
-                {!rightOpen && (
-                  <button type="button" className={`${s.button} ${s.wideOnly}`} onClick={() => set({ droite: "1" })}>
-                    {t("top.voir_classement")}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-          <div className={s.map} id="atlas-carte" tabIndex={-1}>
-            <ChoroplethMap
-              geo={geo}
-              level={level}
-              indicator={indicator}
-              year={year}
-              valueByPcode={valueByPcode}
-              classes={classes}
-              selected={selected}
-              onSelect={select}
-              onAddToBasket={addToBasket}
-              hovered={hovered}
-              onHover={setHovered}
-              forecastYear={forecastYear}
-              forecastRows={forecastValues ?? undefined}
-              highlighted={highlighted}
-              dimmed={dimmed}
-              unevaluable={unevaluable}
-              fitKey={fitKey}
-              fitTo={highlightedHere.map((u) => u.pcode)}
-              labels={labels}
-              showFlagged={showFlagged}
-              padLeft={legendW ? legendW + 16 : 0}
-            />
-            {(highlightedHere.length > 0 || mapState.basket.length > 0) && (
-              <div className={s.chips}>
-                {highlightedHere.length > 0 && (
-                  <p className={s.chip} role="status">
-                    <span>
-                      {mapState.highlightLabel
-                        ? t("selection.chip_label", { label: mapState.highlightLabel, count: highlightedHere.length })
-                        : t("selection.chip", { count: highlightedHere.length, niveau: levelsWord.toLowerCase() })}
-                    </span>
-                    <button type="button" onClick={() => bus.apply({ type: "clear", cible: "highlight" })}>
-                      {tc("action.effacer")}
-                    </button>
-                  </p>
-                )}
-                {mapState.basket.length > 0 && (
-                  <p className={s.chip}>
-                    <span>{tc("selection.panier", { count: mapState.basket.length })}</span>
-                    <button type="button" onClick={() => bus.apply({ type: "set_onglet", onglet: "selection" })}>
-                      {t("selection.voir")}
-                    </button>
-                  </p>
-                )}
-              </div>
-            )}
-            <div className={s.legendOverlay} ref={legendRef}>
-              <Legend
-                indicator={indicator}
-                classes={classes}
-                hasEstimated={hasEstimated}
-                hasFlagged={hasFlagged && !showFlagged}
-                hasUnevaluable={unevaluable.size > 0}
-                hasDimmed={dimmed.size > 0}
-              />
-            </div>
-            {loading && <p className={s.mapStatus}>{t("carte.chargement")}</p>}
-          </div>
-          <div className={s.strip}>
-            <YearStrip
-              years={years.filter((y) => !forecastYears.has(y) || y === forecastYear)}
-              forecastYears={forecastYears}
-              year={year}
-              onChange={setYear}
-              playing={playing}
-              onPlayingChange={setPlaying}
-              geo={geo}
-              level={level}
-              rowsByYear={rowsByYear}
-              classesFor={classesFor}
-              showFlagged={showFlagged}
-              hasFlagged={hasFlagged}
-              onShowFlagged={(v) => set({ signalees: v ? "1" : null })}
-            />
-            <p className={s.attribution}>{t("attribution")}</p>
-          </div>
-        </main>
+        {centreNode}
 
         {/* ---------- right column: ranking, or the unit panel (or the shell's tabs) ---------- */}
         <aside className={s.right} aria-label={selectedRaw ? t("droite.unite") : t("droite.classement")}>
@@ -864,21 +933,7 @@ export default function Atlas({
             <span>{t("droite.classement")}</span>
           </button>
           <div id="right-content" className={s.colBody}>
-            {renderRight
-              ? renderRight({
-                  indicator,
-                  level,
-                  year,
-                  lastObserved,
-                  forecastYear,
-                  isForecastView,
-                  unit: selectedRaw,
-                  ranked,
-                  select,
-                  rankingNode,
-                  unitNode,
-                })
-              : (unitNode ?? rankingNode)}
+            {rightNode}
           </div>
         </aside>
       </div>
