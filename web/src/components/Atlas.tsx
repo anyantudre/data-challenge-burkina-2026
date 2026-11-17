@@ -261,10 +261,20 @@ export default function Atlas() {
     for (const r of rankUnits(units, rows, indicator)) m.set(r.pcode, { rank: r.rank, risk: r.row.risk_class ?? null });
     return m;
   }, [forecastReady, forecastYear, rowsByYear, units, indicator]);
-  const selectedRank = useMemo(() => {
-    const r = selectedRaw ? ranked.find((x) => x.pcode === selectedRaw) : undefined;
-    return r ? { rank: r.rank, n: units.length } : null;
-  }, [ranked, selectedRaw, units.length]);
+  // Observed rank of the selected unit for every observed year: the panel shows the rank of the
+  // year it displays, which is not the atlas year when that year is a forecast or has no value.
+  // `n` counts the units with a value, as in the printable sheet.
+  const selectedRanks = useMemo(() => {
+    const m = new Map<number, { rank: number; n: number }>();
+    if (!selectedRaw) return m;
+    for (const [y, rows] of rowsByYear) {
+      if (forecastYears.has(y)) continue;
+      const list = rankUnits(units, rows, indicator);
+      const r = list.find((x) => x.pcode === selectedRaw);
+      if (r) m.set(y, { rank: r.rank, n: list.length });
+    }
+    return m;
+  }, [rowsByYear, forecastYears, units, indicator, selectedRaw]);
 
   // Columns: left open unless gauche=0; right open when droite=1 or a unit is selected.
   const leftOpen = params.left !== "0";
@@ -528,7 +538,7 @@ export default function Atlas() {
                 year={year}
                 onBack={backToRanking}
                 onSource={noteSource}
-                rank={selectedRank}
+                ranks={selectedRanks}
               />
             ) : (
               <Ranking

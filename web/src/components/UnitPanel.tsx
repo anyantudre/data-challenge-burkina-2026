@@ -31,8 +31,8 @@ export interface UnitPanelProps {
   /** Back to the ranking (closes the panel, keeps the column open). */
   onBack: () => void;
   onSource: (src: Source) => void;
-  /** Observed rank of this unit for the year shown, when it has a value. */
-  rank: { rank: number; n: number } | null;
+  /** Observed rank of this unit by school year (units with a value at that level), when it has one. */
+  ranks: Map<number, { rank: number; n: number }>;
 }
 
 type State =
@@ -59,7 +59,7 @@ function Ordinal({ n }: { n: number }) {
   );
 }
 
-export default function UnitPanel({ pcode, indicator, year, onBack, onSource, rank }: UnitPanelProps) {
+export default function UnitPanel({ pcode, indicator, year, onBack, onSource, ranks }: UnitPanelProps) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -122,7 +122,7 @@ export default function UnitPanel({ pcode, indicator, year, onBack, onSource, ra
     );
   }
 
-  return <Loaded card={state.card} source={state.source} indicator={indicator} year={year} rank={rank} titleRef={titleRef} />;
+  return <Loaded card={state.card} source={state.source} indicator={indicator} year={year} ranks={ranks} titleRef={titleRef} />;
 }
 
 function Loaded({
@@ -130,14 +130,14 @@ function Loaded({
   source,
   indicator,
   year,
-  rank,
+  ranks,
   titleRef,
 }: {
   card: UnitCard;
   source: Source;
   indicator: Indicator | null;
   year: number | null;
-  rank: { rank: number; n: number } | null;
+  ranks: Map<number, { rank: number; n: number }>;
   titleRef: RefObject<HTMLHeadingElement | null>;
 }) {
   const unit = indicator?.unit ?? "";
@@ -154,6 +154,7 @@ function Loaded({
     null;
   const prev = ref ? observed.find((p) => p.year === ref.year - 1) : undefined;
   const delta = ref?.value != null && prev?.value != null ? ref.value - prev.value : null;
+  const rank = ref ? (ranks.get(ref.year) ?? null) : null;
 
   // Model slots: the school year after the last observed one.
   const fcYear = forecasts[0]?.year ?? (lastObs != null ? lastObs + 1 : year != null ? year + 1 : null);
@@ -246,7 +247,7 @@ function Loaded({
               <div>
                 <span className={s.k}>Rang observé</span>
                 <span className={s.v}>
-                  {rank && ref?.year === year ? (
+                  {rank ? (
                     <>
                       <Ordinal n={rank.rank} /> <small>sur {rank.n}</small>
                     </>
