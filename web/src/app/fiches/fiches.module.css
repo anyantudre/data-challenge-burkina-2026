@@ -16,6 +16,49 @@
   line-height: 1.5;
 }
 
+/* entry to the printable list of provinces, first link of the page */
+.liste {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 560px;
+  min-height: 56px;
+  margin-top: 20px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  color: var(--ink);
+  text-decoration: none;
+}
+.liste:hover {
+  background: var(--tint-accent);
+}
+.liste:hover .listeTitle {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.liste:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.listeIcon {
+  flex: none;
+  color: var(--accent-ink);
+}
+.listeText {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.listeTitle {
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+.listeHelp {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
 .search {
   margin-top: 24px;
   max-width: 460px;
@@ -105,7 +148,13 @@
   border-bottom: 1px solid var(--rule);
 }
 
+.row {
+  display: flex;
+  align-items: stretch;
+}
 .link {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -125,9 +174,23 @@
   flex: 1 1 auto;
   font-size: 16px;
 }
+/* Speaker link (Mooré): its own 44 x 44 target beside the name, never inside the fiche link. */
 .audio {
+  flex: none;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
   color: var(--accent-ink);
+}
+.audio:hover {
+  background: var(--tint);
+}
+.audio:focus-visible,
+.link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 .go {
   flex: none;
@@ -136,12 +199,18 @@
 
 .note {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin: 28px 0 0;
-  color: var(--muted);
-  font-size: 13px;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 72ch;
+  margin: 12px 0 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.noteIcon {
+  flex: none;
+  margin-top: 3px;
+  color: var(--accent-ink);
 }
 
 .empty {

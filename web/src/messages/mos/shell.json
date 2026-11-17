@@ -35,16 +35,14 @@
   "fiches.titre": "Porvẽes la reezõ-rãmb kankamse",
   "fiches.intro": "Seb-vãoog b sẽn tõe n yiis ned kam fãa pʋgẽ : neb nins sẽn basd-b tʋʋmã, 2024/25 sẽn na n yɩ to-to, la yɛl nins sẽn be a pʋgẽ wã. Sebrã gʋlsa ne farend goama.",
   "fiches.recherche": "Bao porvẽns bɩ reezõ",
-  "fiches.recherche_aide": "Ka tar zẽng-n-taar ye, ka tar bedr-bedr me ye, wala makre  Yatenga",
+  "fiches.recherche_aide": "Ka tar zẽng-n-taar ye, ka tar bedr-bedr me ye, wala makre «\u00a0Yatenga\u00a0»",
   "fiches.provinces": "Porvẽens rãmba",
   "fiches.regions": "Zĩisi",
   "fiches.region_de": "{nom} soolmẽ",
-  "fiches.ouvrir": "Fɩke {nom}",
   "fiches.audio": "Moorã koɛɛg-koɛɛga",
   "fiches.resultats_one": "{count} pɛɛlga",
-  "fiches.aucune": "Sebr ka be n zems ne  {q}  ye.",
+  "fiches.aucune": "Sebr ka be n zems ne «\u00a0{q}\u00a0» ye.",
   "fiches.compte": "{provinces} porvẽnsã sẽn be {regions} reezõ wã pʋgẽ",
-  "fiches.legende_audio": "Goam-goam yel-bũndã wilgda koɛɛg-koɛɛg sẽn be moore.",
   "onglets.unite_vide": "Yãk-y zĩig sẽn be kartã zugu, baoosgẽ wã, bɩ zĩiga ning pʋgẽ sẽn na yɩl n wilg a seb-vãoogã ka.",
   "selection.outils": "Tʋʋm-teoogo"
 }

@@ -137,8 +137,72 @@
   line-height: 1.25;
   margin-bottom: 10px;
 }
-.doc section > p {
+.doc section > p,
+.anchor > p {
   margin: 0 0 12px;
+}
+.anchor {
+  scroll-margin-top: 12px;
+}
+
+/* back to the atlas, first link of the content */
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: -10px 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.doc .back:hover {
+  text-decoration: underline;
+}
+.backIco {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* conclusion for decision makers, before any table */
+.conclusion {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--rule);
+  background: var(--tint-accent);
+}
+.conclusion p {
+  margin: 0 0 8px;
+}
+.conclusion p:last-child {
+  margin-bottom: 0;
+}
+
+/* comparison of the candidates, folded */
+.details {
+  margin: 4px 0 12px;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+.details > summary {
+  display: list-item;
+  padding: 10px 0;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  cursor: pointer;
+}
+.details > summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.details[open] > summary {
+  margin-bottom: 4px;
 }
 
 /* definitions: term above, text below (reads well in a single column) */

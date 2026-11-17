@@ -154,13 +154,14 @@
   height: auto;
 }
 .locUnit {
-  fill: var(--tint);
+  /* medium grey country, the unit in the darkest blue of the ramp (5.9:1 between them) */
+  fill: #c3c8ce;
   stroke: #fff;
   stroke-width: 0.6;
 }
 .locOn {
-  fill: var(--accent);
-  stroke: var(--accent-ink);
+  fill: #1f4466;
+  stroke: #fff;
   stroke-width: 0.8;
 }
 .loc figcaption {
@@ -283,6 +284,12 @@
   font-size: 15px;
   font-weight: 600;
 }
+.slotSub {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
 .slotWait .slotV {
   font-size: 11.5px;
   font-weight: 400;
@@ -384,7 +391,8 @@
   border-top: 2px solid var(--accent);
 }
 .kDash {
-  border-top: 1.6px dashed var(--ink-2);
+  /* colour set inline (PALETTE[2]); solid: dashes are kept for the forecast */
+  border-top-width: 1.6px;
 }
 .kHatch {
   display: inline-block;
@@ -425,9 +433,12 @@
   stroke-width: 1.8;
 }
 .ln2 {
-  stroke: var(--ink-2);
-  stroke-width: 1.4;
-  stroke-dasharray: 4 3;
+  stroke-width: 1.6;
+}
+.endLabel {
+  font-size: 9.5px;
+  font-weight: 600;
+  fill: var(--accent-ink);
 }
 .lnFc {
   stroke: var(--accent);
@@ -439,7 +450,6 @@
 }
 .dot2 {
   fill: #fff;
-  stroke: var(--ink-2);
   stroke-width: 1.2;
 }
 .dotFc {

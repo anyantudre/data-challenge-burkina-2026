@@ -1,11 +1,12 @@
 "use client";
 // Index of the printable fiches: 47 provinces grouped by region, then the 17 regions, with an
-// accent-insensitive search and a speaker mark when a Mooré audio summary exists.
+// accent-insensitive search. In Mooré, a speaker link beside each name opens the unit in the atlas,
+// where its audio summary plays; one sentence above the list carries the mentions.
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/shell/icons";
 import { api, ApiError } from "@/lib/api";
-import { useT } from "@/lib/i18n";
+import { useLang, useT } from "@/lib/i18n";
 import m from "./fiches.module.css";
 
 interface Unit {
@@ -39,6 +40,7 @@ async function pool<T>(items: T[], n: number, fn: (x: T) => Promise<void>) {
 export default function FichesIndex() {
   const t = useT("shell");
   const tc = useT("common");
+  const { lang } = useLang();
   const [provinces, setProvinces] = useState<Unit[] | null>(null);
   const [regions, setRegions] = useState<Unit[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -70,12 +72,14 @@ export default function FichesIndex() {
     return () => ctrl.abort();
   }, [attempt]);
 
-  // Speaker marks: one HEAD request per unit, a few at a time, after the list is drawn.
+  // Audio summaries: in Mooré one HEAD request per unit (a speaker link each), a few at a time,
+  // after the list is drawn; in French a single request decides whether to mention them.
   useEffect(() => {
     if (!provinces || !regions) return;
     const ctrl = new AbortController();
     const found = new Set<string>();
-    const all = [...provinces, ...regions].map((u) => u.pcode);
+    const units = [...provinces, ...regions].map((u) => u.pcode);
+    const all = lang === "mos" ? units : units.slice(0, 1);
     void pool(all, 6, async (pcode) => {
       if (ctrl.signal.aborted) return;
       if (await api.hasAudio(pcode, ctrl.signal)) found.add(pcode);
@@ -83,7 +87,7 @@ export default function FichesIndex() {
       if (!ctrl.signal.aborted) setAudio(new Set(found));
     });
     return () => ctrl.abort();
-  }, [provinces, regions]);
+  }, [provinces, regions, lang]);
 
   const needle = fold(q);
   const match = (u: Unit) => !needle || fold(u.name).includes(needle) || fold(u.regionName ?? "").includes(needle);
@@ -104,24 +108,25 @@ export default function FichesIndex() {
   const count = shownGroups.reduce((n, g) => n + g.units.length, 0) + shownRegions.length;
   const loading = !error && (!provinces || !regions);
 
-  const item = (u: Unit) => {
-    const hasAudio = audio.has(u.pcode);
+  // The language follows every link (the fiche stays in French, its back link and the atlas do not).
+  const langQs = lang === "fr" ? "" : `?lang=${lang}`;
+  const item = (u: Unit, level: "province" | "region") => {
+    // In Mooré, a speaker link beside the name opens the unit in the atlas, where the player is.
+    const audioHref =
+      lang === "mos" && audio.has(u.pcode)
+        ? `/?${new URLSearchParams({ lang, unit: u.pcode, onglet: "unite", ...(level === "region" ? { level } : {}) }).toString()}#resume-audio`
+        : null;
     return (
-      <li key={u.pcode}>
-        <Link
-          className={m.link}
-          href={`/fiche/${encodeURIComponent(u.pcode)}`}
-          aria-label={t("fiches.ouvrir", { nom: u.name })}
-        >
+      <li key={u.pcode} className={m.row}>
+        <Link className={m.link} href={`/fiche/${encodeURIComponent(u.pcode)}${langQs}`}>
           <span className={m.name}>{u.name}</span>
-          {hasAudio ? (
-            <span className={m.audio} title={t("fiches.audio_detail")}>
-              <Icon name="audio" size={18} />
-              <span className="visually-hidden">{t("fiches.audio")}</span>
-            </span>
-          ) : null}
           <Icon name="chevron" size={16} className={m.go} />
         </Link>
+        {audioHref ? (
+          <Link className={m.audio} href={audioHref} aria-label={t("fiches.audio_lien", { nom: u.name })} {...t.attrs("fiches.audio_lien", { nom: u.name })}>
+            <Icon name="audio" size={20} />
+          </Link>
+        ) : null}
       </li>
     );
   };
@@ -131,6 +136,36 @@ export default function FichesIndex() {
       <header className={m.head}>
         <h1 {...t.attrs("fiches.titre")}>{t("fiches.titre")}</h1>
         <p className={m.lead}>{t("fiches.intro")}</p>
+        <Link className={m.liste} href={`/rapport${langQs}`}>
+          <Icon name="fiches" size={22} className={m.listeIcon} />
+          <span className={m.listeText}>
+            <span className={m.listeTitle} {...t.attrs("fiches.liste_lien")}>
+              {t("fiches.liste_lien")}
+            </span>
+            <span className={m.listeHelp} {...t.attrs("fiches.liste_aide")}>
+              {t("fiches.liste_aide")}
+            </span>
+          </span>
+          <Icon name="chevron" size={16} className={m.go} />
+        </Link>
+        {audio.size ? (
+          <p className={m.note}>
+            <Icon name="audio" size={18} className={m.noteIcon} />
+            <span>
+              <b {...t.attrs("fiches.audio")}>{t("fiches.audio")}</b>
+              {"\u00a0: "}
+              <span {...t.attrs(lang === "mos" ? "fiches.audio_ouvre" : "fiches.audio_atlas")}>
+                {t(lang === "mos" ? "fiches.audio_ouvre" : "fiches.audio_atlas")}
+              </span>{" "}
+              <span className="badge-mt" {...tc.attrs("mention.voix")}>
+                {tc("mention.voix")}
+              </span>{" "}
+              <span className="badge-mt" {...tc.attrs("mention.mt")}>
+                {tc("mention.mt")}
+              </span>
+            </span>
+          </p>
+        ) : null}
         <div className={m.search}>
           <label htmlFor="fiches-q" className={m.searchLabel}>
             {t("fiches.recherche")}
@@ -179,7 +214,7 @@ export default function FichesIndex() {
           {shownGroups.map((g) => (
             <section key={g.pcode} className={m.group} aria-labelledby={`g-${g.pcode}`}>
               <h3 id={`g-${g.pcode}`}>{t("fiches.region_de", { nom: g.name })}</h3>
-              <ul className={m.list}>{g.units.map(item)}</ul>
+              <ul className={m.list}>{g.units.map((u) => item(u, "province"))}</ul>
             </section>
           ))}
         </div>
@@ -192,15 +227,8 @@ export default function FichesIndex() {
         hidden={!loading && !error && !shownRegions.length}
       >
         <h2 id="h-regions">{t("fiches.regions")}</h2>
-        <ul className={`${m.list} ${m.cols}`}>{shownRegions.map(item)}</ul>
+        <ul className={`${m.list} ${m.cols}`}>{shownRegions.map((u) => item(u, "region"))}</ul>
       </section>
-
-      {audio.size ? (
-        <p className={m.note}>
-          <Icon name="audio" size={16} /> {t("fiches.legende_audio")}{" "}
-          <span className="badge-mt">{tc("mention.voix")}</span> <span className="badge-mt">{tc("mention.mt")}</span>
-        </p>
-      ) : null}
     </div>
   );
 }
