@@ -2,6 +2,10 @@
 
 Taux à une décimale, arrondis comme dans l'atlas ; erreurs des modèles à deux décimales, en points de pourcentage.
 
+La solution est un atlas en ligne (https://atlas-decrochage.onrender.com) servi par une API qui lit l'entrepôt en lecture seule. La partie 5.4 en montre les écrans.
+
+![Architecture globale : des sources à l'entrepôt, au modèle, à l'API et à l'atlas](../schemas/04_architecture_globale.png)
+
 ## 5.1 Comparaison des six modèles
 
 La MAE de backtest, qui a servi au choix, porte sur les filles, les garçons et l'ensemble, pour 2020/21 à 2022/23. Les colonnes de test portent sur l'ensemble seul, pour l'année 2023/24 gardée de côté (45 anciennes provinces).
@@ -58,7 +62,18 @@ L'intervalle à 80 %, calibré sur 2020/21 à 2022/23, contient la valeur réell
 
 Sur les 45 anciennes provinces : 5 en risque très élevé, 13 élevé, 27 modéré, aucune faible (Kadiogo, 5,1 %, et Zondoma, 10,0 %, sont aux limites). Dans le découpage 2025, 7 provinces sont en risque très élevé. Le taux prévu médian est de 8,8 %. La Yagha est en tête chez les filles (40,1 %) comme chez les garçons (35,5 %).
 
-## 5.4 Limites
+## 5.4 L'atlas en images
+
+| | |
+|---|---|
+| ![Prévision 2024/25](../img/prevision-province.png) | ![Décider : matrice taux et volume](../img/decider-matrice.png) |
+| **Prévision 2024/25.** La Yagha sélectionnée : taux prévu, intervalle à 80 %, classe de risque et rang probable. | **Décider.** Taux prévu contre nombre d'abandons attendus, pour choisir où agir en premier. |
+| ![Assistant](../img/assistant.png) | ![Interface en mooré](../img/interface-moore.png) |
+| **Assistant.** La réponse montre ses étapes, cite ses sources et met la carte en surbrillance. | **Mooré.** L'interface traduite automatiquement, avec son bandeau d'avertissement. |
+
+Dans l'atlas, le rang se lit sur le taux affiché, arrondi à une décimale : deux provinces au même taux affiché partagent leur rang, comme les deux provinces issues de la Tapoa (3e ex aequo sur 47).
+
+## 5.5 Limites
 
 - **Intervalles larges** : environ 25 points pour une province médiane, jusqu'à 100 % pour la Yagha. Le rang est plus fiable que le taux. La même incertitude vaut pour toutes les provinces.
 - **Réaction lente** : Kossin, Koulpélogo et Bam, surestimées en 2023/24, restent dans les 15 premières en 2024/25.
@@ -66,6 +81,8 @@ Sur les 45 anciennes provinces : 5 en risque très élevé, 13 élevé, 27 modé
 - **Taux publiés, sans contexte** : le modèle prévoit ce que la DGESS publiera et ne lit pas l'insécurité. Il ne peut pas anticiper un choc nouveau.
 
 <!-- SOURCES DES CHIFFRES
+- Atlas et API en lecture seule : README.md, Architecture globale ; render.yaml. Captures : docs/img/ (images des données réelles servies par l'API, README.md, Démo).
+- Rang sur le taux arrondi, ex aequo : api/main.py, _ranks (_round1) ; API locale GET /units/BF6001 et /units/BF6002 : fiche.rank = 3, tie = true, n = 47.
 Arrondi des taux : règle _round1 de api/main.py (une décimale, demi supérieur), appliquée aux valeurs des parquets.
 Scores : data/gold/modele_evaluation.json (arrondis à 2 décimales).
 - MAE backtest : clé selection_mae_backtest (persistance 16.540, moyenne_province 12.927, mediane_province 12.734, ridge 16.201, gbm 17.814, gbm_robuste 15.303). Porte sur F, G et T : pipeline/model/entrainement.py, run(), metriques(bt[TARGET], bt["yhat"]) sur toutes les lignes du backtest. Années 2020 à 2022 : clé annees_backtest.
