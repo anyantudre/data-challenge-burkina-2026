@@ -12,7 +12,7 @@ Dans le découpage 2025, 7 provinces sont en risque très élevé (20 % et plus)
 
 Les filles et les garçons suivent la même géographie : la Yagha est en tête pour les deux.
 
-Le taux publié compte les fermetures d'écoles pour insécurité comme abandons. Dans ces provinces, un taux élevé peut donc signaler aussi bien des enfants qui quittent l'école que des écoles qui ne peuvent plus ouvrir. [À VÉRIFIER : part des fermetures d'écoles dans ces taux, province par province.]
+Le taux publié compte les fermetures d'écoles pour insécurité comme abandons. Dans ces provinces, un taux élevé peut donc signaler aussi bien des enfants qui quittent l'école que des écoles qui ne peuvent plus ouvrir. Les annuaires ne séparent pas ces deux causes : la part des fermetures dans chaque taux n'est pas connue.
 
 ## Comment l'anticiper avec l'outil
 
@@ -23,7 +23,7 @@ Le taux d'une année n'est publié qu'un an après. L'outil donne une estimation
 3. **Expliquer.** La fiche de chaque province résume en langage simple la situation et la prévision. Elle s'imprime, et une version audio en mooré la rend accessible sans lecture.
 4. **Mettre à jour.** Chaque nouvel annuaire DGESS s'ajoute à l'historique. La chaîne se relance et la prévision suivante se calcule de la même façon.
 
-Carte en ligne : [LIEN À COMPLÉTER]
+Carte en ligne : https://atlas-decrochage.onrender.com
 
 ## À qui il sert
 
@@ -49,11 +49,13 @@ Carte en ligne : [LIEN À COMPLÉTER]
 - Année 2024/25 : data/gold/modele_evaluation.json, clé annee_prevision = [2024] ; convention : docs/dictionnaire_donnees.md, ligne 5.
 - Rangs, taux prévus arrondis à une décimale par la règle _round1 de api/main.py (Yagha 37.48 donne 37,5 ; Loroum 27.89 donne 27,9 ; Tapoa 27.25 donne 27,3), positions Soum 4e, Séno 5e, Oudalan 7e, Kompienga 10e, Namentenga 6e, Koulpélogo 8e, Kossin 9e : data/gold/forecast_province.parquet, sexe = "T", annee = 2024, colonne value triée ; noms et régions : data/gold/livraison_v3/dim_province, colonnes province_nom, region13_nom.
 - "quatre anciennes provinces du Sahel" : dim_province, region13_nom = "Sahel" (Oudalan, Séno, Soum, Yagha : 4 lignes).
-- 7 provinces 2025 en très élevé : règle api/main.py (_round1, RISK_CLASSES) appliquée à forecast_province.parquet sexe = "T", provinces_2025 de dim_province (Tapoa et Soum comptent 2 chacune). Calcul du rédacteur, à recontrôler contre l'API.
+- 7 provinces 2025 en très élevé : règle api/main.py (_round1, RISK_CLASSES) appliquée à forecast_province.parquet sexe = "T", provinces_2025 de dim_province (Tapoa et Soum comptent 2 chacune). Confirmé par l'API locale : GET /units/{pcode}, fiche.risk_class = très élevé pour Yagha, Loroum, Séno, Gobnangou, Dyamongou, Djelgodji, Karo-Peli (Gobnangou et Dyamongou ex aequo au rang 3, tie = true).
 - Reprise de la prévision par les provinces issues du Soum et de la Tapoa : dbt/models/marts/fct_indicator.sql (passage au découpage 2025).
 - Yagha en tête pour F et G : forecast_province.parquet, sexe = "F" (40,05) et "G" (35,47).
+- Les annuaires ne séparent pas fermetures et départs d'élèves : docs/sources/dgess_annuaires.md (tableau des taux : promotion, redoublement, abandon seulement).
 - Fermetures comptées comme abandons, taux qui seraient négatifs publiés à 0 : data/gold/livraison_v3/LISEZ-MOI.txt, "Points d'attention".
 - Seuils des classes : api/main.py, RISK_CLASSES.
+- Adresse de l'atlas : render.yaml, CORS_ORIGINS.
 - Intervalle à 80 % : modele_evaluation.json, intervalle_prevision.niveau = 0.8.
 - Intervalle de rang, prévision instable (au moins deux années atypiques) : web/src/app/methode/ModelSection.tsx, dernier paragraphe de la section Incertitude.
 - "7 des 10" : modele_evaluation.json, test.mediane_province, ligne sexe = "T", rappel_top10 = 0.7.

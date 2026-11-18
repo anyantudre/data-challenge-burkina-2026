@@ -18,7 +18,7 @@ Le taux d'abandon publié par la DGESS (annuaires statistiques du primaire), sur
 
 ## Ce que l'équipe livre
 
-1. **Un atlas en ligne.** Une carte des provinces et des régions, dans le découpage d'avant 2025 (13 régions) et dans celui de 2025 (17 régions, 47 provinces). Elle montre les taux observés, la prévision avec son intervalle, le rang de chaque province et sa classe de risque. Lien : [LIEN À COMPLÉTER].
+1. **Un atlas en ligne.** Une carte des provinces et des régions, dans le découpage d'avant 2025 (13 régions) et dans celui de 2025 (17 régions, 47 provinces). Elle montre les taux observés, la prévision avec son intervalle, le rang de chaque province et sa classe de risque. L'interface existe en français et en mooré (traduction automatique, signalée par un bandeau). Lien : https://atlas-decrochage.onrender.com.
 2. **Une prévision par province** pour l'année scolaire 2024/25, la première année dont le taux n'est pas encore publié. Chaque prévision a un intervalle à 80 %. La méthode et sa fiabilité sont décrites en parties 4 et 5.
 3. **Des fiches par province**, imprimables, qui résument la situation et la prévision en langage simple, avec une version audio en mooré pour les lecteurs qui ne lisent pas le français.
 
@@ -34,5 +34,6 @@ La partie 6 dit où le risque est le plus fort et comment utiliser ces outils po
 - "intervalle à 80 %" : data/gold/modele_evaluation.json, clé intervalle_prevision.niveau = 0.8.
 - Taux publié un an plus tard (annuaire t+1) : data/gold/livraison_v3/LISEZ-MOI.txt, "CONVENTION D'ANNÉE".
 - Fermetures comptées comme abandons : data/gold/livraison_v3/LISEZ-MOI.txt, "Points d'attention".
+- Adresse de l'atlas : render.yaml, CORS_ORIGINS (site statique atlas-decrochage). Interface en mooré par traduction automatique, bandeau : README.md, Fonctionnalités ; web/src/messages/mos/.
 - Fiches audio en mooré, bascule 13/17 régions : pipeline/fiches/audio_moore.py ; niveau region13 de l'API (docs/api-contract.md).
 -->
