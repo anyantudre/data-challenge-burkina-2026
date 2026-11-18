@@ -1,4 +1,5 @@
 // Observed ranking of units for one indicator, level and year (where to act first).
+import { round1 } from "./classify";
 import type { Indicator, UnitProperties, ValueRow } from "./types";
 
 export interface RankedUnit {
@@ -38,7 +39,9 @@ export function isNeutral(indicator: Indicator | null): boolean {
 
 /**
  * Units with a value for `year`, worst first (highest first for neutral indicators). "Worst" follows `higher_is_worse`
- * (dropout: higher is worse). Ties share the same rank (1, 2, 2, 4).
+ * (dropout: higher is worse). Ties share the same rank (1, 2, 2, 4), read on the value rounded to
+ * one decimal as the atlas displays it (round1, like the API's _ranks): two units shown at « 27,3 % »
+ * share their rank even when the stored rates differ.
  */
 export function rankUnits(
   units: UnitProperties[],
@@ -55,7 +58,7 @@ export function rankUnits(
   const out: RankedUnit[] = [];
   list.forEach(({ u, row }, i) => {
     const prev = out[i - 1];
-    const rank = prev && prev.value === row.value ? prev.rank : i + 1;
+    const rank = prev && round1(prev.value) === round1(row.value!) ? prev.rank : i + 1;
     out.push({ pcode: u.pcode, name: u.name, parent: u.adm1_name ?? null, value: row.value!, rank, tie: false, row });
   });
   const count = new Map<number, number>();

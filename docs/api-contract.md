@@ -1,9 +1,9 @@
-# API contract (v0)
+# API contract
 
 Base URL in development: `http://localhost:8000`. All responses are JSON. Codes use the HDX COD-AB v03 pcodes (`BF62` region, `BF6201` province, `BF620101` commune).
 
 ## `GET /health`
-`{"status": "ok", "version": "0.1.0"}`
+`{"status": "ok", "version": "0.2.0"}`
 
 ## `GET /geo/{level}`
 `level` is `region`, `province` or `commune`. Returns a GeoJSON FeatureCollection. Each feature has `properties.pcode`, `properties.name` and the parent codes (`adm1_pcode`, `adm1_name`, `adm2_pcode`, `adm2_name` when relevant).
@@ -13,9 +13,9 @@ List of available indicators.
 
 ```json
 [
-  {"id": "pop_density", "label": "Densité de population", "unit": "hab./km²",
-   "levels": ["region", "province", "commune"], "years": [2024],
-   "source": "COD-PS, HDX", "higher_is_worse": false}
+  {"id": "density_5_14", "label": "Densité des 5 à 14 ans", "unit": "hab./km²",
+   "levels": ["province", "region"], "years": [2023, 2024],
+   "source": "COD-PS 2023-2024 et COD-AB v03, HDX", "higher_is_worse": false}
 ]
 ```
 
@@ -24,9 +24,9 @@ One row per unit and year. `lo` and `hi` are the bounds of the prediction interv
 
 ```json
 {
-  "indicator": "pop_density", "level": "province",
+  "indicator": "density_5_14", "level": "province",
   "rows": [
-    {"pcode": "BF6201", "year": 2024, "value": 41.2, "lo": null, "hi": null, "kind": "observed", "is_estimated": false, "note": null}
+    {"pcode": "BF6201", "year": 2024, "value": 21.08, "lo": null, "hi": null, "kind": "observed", "is_estimated": false, "note": null}
   ]
 }
 ```
@@ -39,7 +39,7 @@ Card for one unit: identity, parents, and every indicator series available for i
   "pcode": "BF6201", "name": "Balé", "level": "province",
   "parents": [{"level": "region", "pcode": "BF62", "name": "Bankui"}],
   "former": {"province": "Balé", "region": "Boucle du Mouhoun"},
-  "series": {"pop_density": [{"year": 2024, "value": 41.2, "lo": null, "hi": null, "kind": "observed"}]}
+  "series": {"density_5_14": [{"year": 2024, "value": 21.08, "lo": null, "hi": null, "kind": "observed"}]}
 }
 ```
 
@@ -56,9 +56,10 @@ The 13 former regions (before the August 2025 reform). Their HDX codes overlap w
 
 ### Unit card extras
 `GET /units/{pcode}` also returns, when available:
-- `"audio": {"lang": "mos", "url": "/audio/BF6201.mp3", "text_fr": "...", "text_mos": "..."}`
-  (static file served by the API under `/audio/`); absent when no audio exists yet.
-- `"fiche": {"risk_class": "élevé", "rank": 7, "n": 47, "year": 2024}` for units that have a forecast of `abandon_primaire` (provinces and regions): risk class of the forecast rate and rank among the units of the same level (highest rate first, ties share the rank); `null` otherwise.
+- `"audio": {"lang": "mos", "url": "/audio/BF6201.mp3?v=3f2a9c1d0b7e", "text_fr": "...", "text_mos": "..."}`
+  (static file served by the API under `/audio/`; `?v=` changes when the file is regenerated, so a
+  browser never replays an older recording); absent when no audio exists yet.
+- `"fiche": {"risk_class": "élevé", "rank": 7, "tie": false, "n": 47, "year": 2024}` for units that have a forecast of `abandon_primaire` (provinces and regions): risk class of the forecast rate and rank among the units of the same level (highest displayed rate first, read on the value rounded to one decimal; ties share the rank and `tie` is `true`); `null` otherwise.
 
 ## v2 additions (16 Nov 2026)
 

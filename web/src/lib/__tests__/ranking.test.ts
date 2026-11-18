@@ -47,6 +47,21 @@ describe("rankUnits", () => {
     ]);
   });
 
+  it("ranks on the displayed value: 27.25 and 27.3 both show 27,3 and share the rank", () => {
+    const close = new Map<string, ValueRow>([
+      ["BF01", row("BF01", 27.3)],
+      ["BF02", row("BF02", 27.25)],
+      ["BF03", row("BF03", 9.04)],
+      ["BF04", row("BF04", 9.0)],
+    ]);
+    expect(rankUnits(units, close, ind).map((r) => [r.pcode, r.rank, r.tie])).toEqual([
+      ["BF01", 1, true],
+      ["BF02", 1, true],
+      ["BF03", 3, true],
+      ["BF04", 3, true],
+    ]);
+  });
+
   it("counts the ranked units as denominator", () => {
     expect(rankIndex(ranked).n).toBe(4);
     expect(units.length).toBe(5);

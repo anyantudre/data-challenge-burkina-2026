@@ -1,6 +1,7 @@
 """Build the five challenge-platform deposits (01_collecte to 05_interpretation).
 
     python -m pipeline.export_depots --equipe E07 --version 1
+    python -m pipeline.export_depots --equipe E07 --version 2 --ajout-04 DIR --ajout-05 DIR
 
 writes depots/v1/ with one zip per stage, each holding files named
 EQUIPE_ETAPE_DEFI_ROLE_description_vN.ext and a LISEZ-MOI.txt, plus MANIFESTE_DEPOT.csv
@@ -15,6 +16,13 @@ it the build refuses to run. Hidden-note markers are recognised by fingerprint
 (pipeline/common/clean.py).
 
 Raw files supplied by the organisers are never re-shipped: they are listed with their hash.
+
+Stage 05 is computed from the warehouse with the rules of the API (api/main.py): forecast ranking
+of the provinces with risk class, probable rank, estimated, flagged and unstable marks; observed
+ranking of the last observed year; regional aggregates. Files made outside the pipeline (analyses,
+notebooks, figures) join stage 04 or 05 with --ajout-04 / --ajout-05: each file is renamed to the
+convention, scanned like the others and listed in the manifest. --donnees points at another data/
+folder (a copy of the main checkout, for example).
 """
 
 from __future__ import annotations
@@ -24,6 +32,7 @@ import csv
 import hashlib
 import io
 import json
+import math
 import os
 import re
 import shutil
@@ -47,7 +56,7 @@ RAW = DATA / "raw" / "challenge"
 PACK = RAW / "datapack" / "extract" / "DataPack_DCB_2026"
 PACK_MANIFEST = PACK / "00_Documentation_et_Referentiels" / "manifeste_telechargements.csv"
 DOCS = ROOT / "docs"
-ANALYSIS = ROOT / "analysis"
+MODEL_CODE = ROOT / "pipeline" / "model"
 OUT_ROOT = ROOT / "depots"
 
 DEFI = "D1"
@@ -115,6 +124,7 @@ class Stage:
     desc: str
     items: list[Item] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    lecture: list[str] = field(default_factory=list)  # how to read the files (LISEZ-MOI)
 
     @property
     def folder(self) -> str:
@@ -122,6 +132,17 @@ class Stage:
 
 
 # --------------------------------------------------------------------------- helpers
+
+def use_data(data: Path) -> None:
+    """Read every input (bronze, raw files of the organisers, silver, gold, warehouse) from `data`."""
+    global DATA, BRONZE, SILVER, GOLD, WAREHOUSE, RAW, PACK, PACK_MANIFEST
+    DATA = Path(data)
+    BRONZE, SILVER, GOLD = DATA / "bronze", DATA / "silver", DATA / "gold"
+    WAREHOUSE = DATA / "warehouse.duckdb"
+    RAW = DATA / "raw" / "challenge"
+    PACK = RAW / "datapack" / "extract" / "DataPack_DCB_2026"
+    PACK_MANIFEST = PACK / "00_Documentation_et_Referentiels" / "manifeste_telechargements.csv"
+
 
 def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
@@ -183,11 +204,12 @@ def scan_path(path: Path, words: tuple[str, ...] | None = None) -> list[str]:
 def bronze_manifest() -> pd.DataFrame:
     """Every bronze file (from the manifests), plus the organisers' raw files (hash only)."""
     rows = []
+    bronze_dirs = sorted(p for p in BRONZE.iterdir() if p.is_dir()) if BRONZE.is_dir() else []
     for m in sorted(BRONZE.glob("*/manifest.json")):
         for rec in json.loads(m.read_text(encoding="utf-8")).values():
             rows.append({k: rec.get(k) for k in ("source", "file", "url", "licence", "sha256", "bytes", "fetched_at")})
     # bronze folders without manifest (AlphaEarth exports from Earth Engine)
-    for folder in sorted(p for p in BRONZE.iterdir() if p.is_dir() and not (p / "manifest.json").exists()):
+    for folder in (p for p in bronze_dirs if not (p / "manifest.json").exists()):
         for f in sorted(x for x in folder.iterdir() if x.is_file()):
             rows.append({
                 "source": folder.name, "file": f.name,
@@ -197,15 +219,16 @@ def bronze_manifest() -> pd.DataFrame:
                 "sha256": sha256_file(f), "bytes": f.stat().st_size,
                 "fetched_at": pd.Timestamp(f.stat().st_mtime, unit="s", tz="UTC").isoformat(timespec="seconds"),
             })
-    df = pd.DataFrame(rows)
-    seen = set(df["sha256"]) if len(df) else set()
+    cols = ["source", "file", "url", "licence", "sha256", "bytes", "fetched_at"]
+    df = pd.DataFrame(rows, columns=cols)
+    seen = set(df["sha256"])
 
     pack_urls = {}
     if PACK_MANIFEST.exists():
         pm = pd.read_csv(PACK_MANIFEST, sep=";", encoding="utf-8-sig", dtype=str)
         pack_urls = dict(zip(pm["fichier"], pm["url"]))
     raw = []
-    candidates = [p for p in RAW.glob("*") if p.is_file()] + list(RAW.glob("datapack/*.zip"))
+    candidates = ([p for p in RAW.glob("*") if p.is_file()] + list(RAW.glob("datapack/*.zip"))) if RAW.is_dir() else []
     for d in ("data/01_Education_MENAPLN_DGESS/CNS_DGESS/Annuaires", "01_Education_MENAPLN_DGESS/CNS_DGESS/Annuaires"):
         for num in (521, 522, 523, 524, 525, 526, 529, 530):  # yearbooks read by the pipeline
             candidates += sorted((PACK / d).glob(f"CNS{num}_*"))
@@ -227,7 +250,7 @@ def bronze_manifest() -> pd.DataFrame:
             "sha256": digest, "bytes": f.stat().st_size,
             "fetched_at": pd.Timestamp(f.stat().st_mtime, unit="s", tz="UTC").isoformat(timespec="seconds"),
         })
-    out = pd.concat([df, pd.DataFrame(raw)], ignore_index=True) if raw else df
+    out = pd.concat([df, pd.DataFrame(raw, columns=cols)], ignore_index=True) if raw else df
     org = out["licence"].fillna("").str.contains("concours", case=False)
     out["redistribue_dans_depot"] = "non"
     out["origine"] = org.map({True: "organisateurs (non redistribué, hash seulement)", False: "source publique externe"})
@@ -266,6 +289,8 @@ def build_collecte(st: Stage, ctx: dict) -> None:
 
 
 # --------------------------------------------------------------------------- 02 nettoyage
+
+MODEL_OUTPUTS = {"forecast_province"}  # silver copies of model outputs, left out of stage 02
 
 def quality_report(con: duckdb.DuckDBPyConnection, silver: Path) -> pd.DataFrame:
     rows: list[dict] = []
@@ -397,7 +422,8 @@ def redacted_journal(src: Path, target: Path) -> int:
 def build_nettoyage(st: Stage, ctx: dict) -> None:
     e, v, tmp, con, silver = ctx["equipe"], ctx["version"], ctx["tmp"], ctx["con"], ctx["silver"]
     mem = duckdb.connect()
-    parquets = sorted(silver.glob("*.parquet"))
+    # The model forecast is not cleaned data: it ships with the model (stage 04), never here.
+    parquets = sorted(f for f in silver.glob("*.parquet") if f.stem not in MODEL_OUTPUTS)
     if not parquets:
         st.notes.append("Aucune table silver trouvée (data/silver/*.parquet) : relancer `make ingest`.")
     for f in parquets:
@@ -548,36 +574,98 @@ def build_transformation(st: Stage, ctx: dict) -> None:
 
 # --------------------------------------------------------------------------- 04 / 05 analyse and interpretation
 
-SCIENCE_HINTS = ("model", "modele", "forecast", "prevision", "shap", "backtest", "metri", "fiabilite", "validation")
 SKIP_PARTS = {"__pycache__", ".ipynb_checkpoints", ".git", ".venv", "node_modules"}
+EXTRA_STAGES = ("04", "05")
 
 
-def _analysis_files(analysis: Path) -> list[Path]:
-    if not analysis.exists():
-        return []
-    return sorted(p for p in analysis.rglob("*") if p.is_file() and not (set(p.relative_to(analysis).parts) & SKIP_PARTS)
-                  and not p.name.startswith("."))
+def _extra_files(folder: Path) -> list[Path]:
+    """Files of a folder given with --ajout-04 / --ajout-05 (hidden files and caches left out)."""
+    if not folder.is_dir():
+        raise DepotError(f"dossier d'ajout introuvable : {folder}")
+    return sorted(p for p in folder.rglob("*") if p.is_file()
+                  and not (set(p.relative_to(folder).parts) & SKIP_PARTS)
+                  and not any(part.startswith(".") for part in p.relative_to(folder).parts))
 
 
-def _is_interpretation(rel: Path) -> bool:
-    return any("interpretation" in slug(part) for part in rel.parts)
+def _unique(tmp: Path, name: str) -> str:
+    """`name`, or the same name with -2, -3... before _vN when a file of the stage already has it."""
+    if not (tmp / name).exists():
+        return name
+    stem, _, rest = name.rpartition("_v")
+    k = 2
+    while (tmp / f"{stem}-{k}_v{rest}").exists():
+        k += 1
+    return f"{stem}-{k}_v{rest}"
 
 
-def _add_analysis_file(st: Stage, ctx: dict, f: Path, rel: Path) -> None:
+def add_extras(st: Stage, ctx: dict) -> None:
+    """Files made outside the pipeline for this stage: renamed to the convention (role scientist),
+    parquet exported as CSV, then scanned and listed in the manifest like every other file."""
     e, v, tmp = ctx["equipe"], ctx["version"], ctx["tmp"]
-    key = slug(rel.with_suffix("").as_posix())
-    role = "scientist" if f.suffix.lower() in {".py", ".ipynb", ".r", ".pkl", ".joblib"} or any(h in key for h in SCIENCE_HINTS) else "analyst"
-    if f.suffix.lower() == ".parquet":
-        n = file_name(e, st, role, key, v, "csv")
+    for folder in ctx.get("extras", {}).get(st.num, []):
+        folder = Path(folder)
+        for f in _extra_files(folder):
+            rel = f.relative_to(folder)
+            parquet = f.suffix.lower() == ".parquet"
+            ext = "csv" if parquet else (f.suffix.lstrip(".").lower() or "txt")
+            n = _unique(tmp, file_name(e, st, "scientist", rel.with_suffix("").as_posix(), v, ext))
+            if parquet:
+                mem = duckdb.connect()
+                copy_csv(mem, f"select * from read_parquet('{_q(f)}')", tmp / n)
+                mem.close()
+                how = "Export CSV (';', UTF-8) du fichier Parquet fourni, renommé selon la convention"
+            else:
+                shutil.copyfile(f, tmp / n)
+                how = "Copie du fichier fourni, renommée selon la convention"
+            st.items.append(Item(n, tmp / n, f"Fichier d'analyse ajouté à l'étape {st.num} (« {rel.as_posix()} »).",
+                                 "Travaux de modélisation et d'analyse sur les tables de l'entrepôt", how + "."))
+
+
+def _copy_model_file(st: Stage, ctx: dict, src: Path, desc: str, what: str, how: str) -> bool:
+    """Copy a model output under a scientist name (parquet exported as CSV); False when absent."""
+    if not src.exists():
+        return False
+    e, v, tmp = ctx["equipe"], ctx["version"], ctx["tmp"]
+    if src.suffix == ".parquet":
+        n = file_name(e, st, "scientist", desc, v, "csv")
         mem = duckdb.connect()
-        copy_csv(mem, f"select * from read_parquet('{_q(f)}')", tmp / n)
+        copy_csv(mem, f"select * from read_parquet('{_q(src)}')", tmp / n)
         mem.close()
-        how = f"Export CSV (';', UTF-8) de analysis/{rel.as_posix()}"
     else:
-        n = file_name(e, st, role, key, v, f.suffix.lstrip(".") or "txt")
-        shutil.copyfile(f, tmp / n)
-        how = f"Copie de analysis/{rel.as_posix()}"
-    st.items.append(Item(n, tmp / n, f"Sortie d'analyse `{rel.as_posix()}`.", "Tables gold de l'entrepôt", how))
+        n = file_name(e, st, "scientist", desc, v, src.suffix)
+        shutil.copyfile(src, tmp / n)
+    st.items.append(Item(n, tmp / n, what, "Modèle entraîné sur feat_province_annee", how))
+    return True
+
+
+def test_predictions(gold: Path) -> tuple[pd.DataFrame | None, str]:
+    """Predictions of the retained model on the test year: predictions_test.parquet when the
+    training wrote it, else the test points of residus_backtest.json (same model, same year)."""
+    pq = gold / "predictions_test.parquet"
+    if pq.exists():
+        return pd.read_parquet(pq), "Export CSV de data/gold/predictions_test.parquet (pipeline/model/entrainement.py)."
+    res = gold / "residus_backtest.json"
+    if res.exists():
+        r = json.loads(res.read_text(encoding="utf-8"))
+        pts = pd.DataFrame(r.get("points_test") or [])
+        if len(pts):
+            pts.insert(0, "modele", r.get("modele"))
+            pts["ecart_prevu_moins_observe"] = (pts["prevu"] - pts["observe"]).round(2)
+            return pts, ("Points de test de data/gold/residus_backtest.json (pipeline/model/exporter_residus.py) : "
+                         "taux observé et taux prévu par le modèle retenu, par ancienne province et sexe.")
+    return None, ""
+
+
+test_predictions.__test__ = False  # not a pytest test, despite its name
+
+
+def _first_line(f: Path) -> str:
+    """First line of the module docstring, without its final dot."""
+    for line in f.read_text(encoding="utf-8").splitlines():
+        t = line.strip().strip('"').strip()
+        if t:
+            return t.rstrip(".")
+    return f.stem
 
 
 def build_analyse(st: Stage, ctx: dict) -> None:
@@ -597,31 +685,285 @@ def build_analyse(st: Stage, ctx: dict) -> None:
         copy_csv(con, "select * from feat_province_annee", tmp / n)
         st.items.append(Item(n, tmp / n, what, src, "Modèle dbt dbt/models/marts/feat_province_annee.sql ; export CSV (';', UTF-8)."))
     else:
-        st.notes.append("Table feat_province_annee absente : non incluse.")
-    fc = gold / "forecast_province.parquet"
-    if fc.exists():
-        n = file_name(e, st, "scientist", "previsions-province", v, "csv")
-        mem = duckdb.connect()
-        copy_csv(mem, f"select * from read_parquet('{_q(fc)}')", tmp / n)
-        mem.close()
-        st.items.append(Item(n, tmp / n, "Prévisions du modèle par province, année et sexe, avec intervalle (lo, hi) et nom du modèle.",
-                             "Modèle entraîné sur feat_province_annee", "Export CSV de data/gold/forecast_province.parquet."))
+        st.notes.append("Table feat_province_annee absente : relancer `make build`.")
+
+    # code of the model
+    for f in sorted(MODEL_CODE.glob("*.py")):
+        if f.name == "__init__.py":
+            continue
+        n = file_name(e, st, "scientist", f"code-modele-{f.stem}", v, "py")
+        shutil.copyfile(f, tmp / n)
+        st.items.append(Item(n, tmp / n, f"Code du modèle, pipeline/model/{f.name} : {_first_line(f)}.",
+                             "Code du projet", f"Copie de pipeline/model/{f.name}."))
+
+    # evaluation, residuals, test predictions, forecast
+    if not _copy_model_file(st, ctx, gold / "modele_evaluation.json", "modele-evaluation",
+                            "Évaluation du modèle : candidats, erreur moyenne du backtest glissant (sélection), scores sur "
+                            "l'année de test 2023/24 par sexe (MAE, RMSE, biais, Spearman, rappel du top 10), intervalle "
+                            "de prévision à 80 %.",
+                            "Écrit par pipeline/model/entrainement.py (`make model`)."):
+        st.notes.append("data/gold/modele_evaluation.json absent : relancer `make model`.")
+    if not _copy_model_file(st, ctx, gold / "residus_backtest.json", "residus-backtest",
+                            "Quantiles des résidus du backtest (échelle log1p), d'où viennent l'intervalle de prévision "
+                            "et les rangs probables ; points de l'année de test.",
+                            "Écrit par pipeline/model/exporter_residus.py (`make residus`)."):
+        st.notes.append("data/gold/residus_backtest.json absent : relancer `make residus`.")
+    preds, how = test_predictions(gold)
+    if preds is not None:
+        n = file_name(e, st, "scientist", "predictions-test-2023-24", v, "csv")
+        preds.to_csv(tmp / n, sep=";", index=False, encoding="utf-8")
+        st.items.append(Item(n, tmp / n, "Prédictions du modèle retenu sur l'année de test 2023/24 : taux observé, "
+                             "taux prévu et écart, par ancienne province et sexe.",
+                             "Modèle entraîné sur feat_province_annee", how))
     else:
-        st.notes.append("Prévisions (data/gold/forecast_province.parquet) pas encore produites : à venir dans une version suivante.")
-    files = [f for f in _analysis_files(ctx["analysis"]) if not _is_interpretation(f.relative_to(ctx["analysis"]))]
-    for f in files:
-        _add_analysis_file(st, ctx, f, f.relative_to(ctx["analysis"]))
-    if not files:
-        st.notes.append("Dossier analysis/ absent ou vide : indicateurs, graphiques et code du modèle à venir dans une version suivante.")
+        st.notes.append("Prédictions de l'année de test absentes : relancer `make model` puis `make residus`.")
+    if not _copy_model_file(st, ctx, gold / "forecast_province.parquet", "previsions-province",
+                            "Prévisions du modèle par ancienne province, année et sexe, avec intervalle à 80 % (lo, hi) "
+                            "et nom du modèle.",
+                            "Export CSV de data/gold/forecast_province.parquet (`make model`)."):
+        st.notes.append("data/gold/forecast_province.parquet absent : relancer `make model`.")
+    add_extras(st, ctx)
+
+
+# ---- probable rank: the same draws as web/src/lib/uncertainty.ts (rankRanges), so that the deposit
+# gives the interval the atlas shows (1000 draws, seed 20242025, residuals of residus_backtest.json).
+
+DRAWS = 1000
+SEED = 20242025
+_M32 = 0xFFFFFFFF
+
+
+def _mulberry32(seed: int):
+    """mulberry32 of the atlas, on unsigned 32-bit integers: same seed, same draws."""
+    a = seed & _M32
+
+    def rand() -> float:
+        nonlocal a
+        a = (a + 0x6D2B79F5) & _M32
+        t = a
+        t = ((t ^ (t >> 15)) * (t | 1)) & _M32
+        t ^= (t + (((t ^ (t >> 7)) * (t | 61)) & _M32)) & _M32
+        return ((t ^ (t >> 14)) & _M32) / 4294967296
+
+    return rand
+
+
+def _quantile_at(probs: list[float], qs: list[float], u: float) -> float:
+    n = min(len(probs), len(qs))
+    if n == 0:
+        return 0.0
+    if u <= probs[0]:
+        return qs[0]
+    if u >= probs[n - 1]:
+        return qs[n - 1]
+    i = 1
+    while i < n - 1 and probs[i] < u:
+        i += 1
+    p0, p1 = probs[i - 1], probs[i]
+    t = (u - p0) / (p1 - p0) if p1 > p0 else 0.0
+    return qs[i - 1] + t * (qs[i] - qs[i - 1])
+
+
+def _fallback_quantiles(value: float, lo: float, hi: float) -> tuple[list[float], list[float]]:
+    q_lo = math.log1p(max(0.0, lo)) - math.log1p(value)
+    q_hi = math.log1p(max(0.0, hi)) - math.log1p(value)
+    s_lo, s_hi = (0 - q_lo) / 0.4, (q_hi - 0) / 0.4
+    return [0, 0.1, 0.5, 0.9, 1], [q_lo - 0.1 * s_lo, q_lo, 0, q_hi, q_hi + 0.1 * s_hi]
+
+
+def _competition_ranks(values: list[float]) -> list[int]:
+    order = sorted(range(len(values)), key=lambda i: -values[i])
+    ranks = [0] * len(values)
+    for k, i in enumerate(order):
+        ranks[i] = ranks[order[k - 1]] if k > 0 and values[i] == values[order[k - 1]] else k + 1
+    return ranks
+
+
+def rank_ranges(items: list[dict], residuals: dict | None, round1, draws: int = DRAWS,
+                seed: int = SEED) -> dict[str, tuple[int, int]]:
+    """pcode -> (p10, p90) of the drawn ranks, widened to contain the rank of the displayed value.
+    `items` (pcode, value, lo, hi, group) in pcode order, as the atlas draws them."""
+    if not items:
+        return {}
+    probs, qs = (residuals or {}).get("probs") or [], (residuals or {}).get("quantiles") or []
+    usable = ((residuals or {}).get("echelle") in (None, "log1p") and len(probs) >= 2 and len(probs) == len(qs)
+              and all(math.isfinite(x) for x in [*probs, *qs]))
+    shared = (probs, qs) if usable else None
+    group_of = [it["group"] or f"#{it['pcode']}" for it in items]
+    groups = list(dict.fromkeys(group_of))
+    g_index = {g: i for i, g in enumerate(groups)}
+    own = [None if shared or it["lo"] is None or it["hi"] is None else _fallback_quantiles(it["value"], it["lo"], it["hi"])
+           for it in items]
+    point = _competition_ranks([round1(it["value"]) for it in items])
+    drawn: list[list[int]] = [[] for _ in items]
+    rand = _mulberry32(seed)
+    for _ in range(max(1, draws)):
+        u = [rand() for _ in groups]
+        sim = []
+        for i, it in enumerate(items):
+            q = shared or own[i]
+            r = _quantile_at(q[0], q[1], u[g_index[group_of[i]]]) if q else 0.0
+            sim.append(min(100.0, max(0.0, math.expm1(math.log1p(it["value"]) + r))))
+        for i, rk in enumerate(_competition_ranks(sim)):
+            drawn[i].append(rk)
+
+    def pct(s: list[int], p: float) -> int:  # Math.round of the atlas: half up
+        return s[min(len(s) - 1, max(0, math.floor((len(s) - 1) * p + 0.5)))]
+
+    out = {}
+    for i, it in enumerate(items):
+        s = sorted(drawn[i])
+        out[it["pcode"]] = (min(pct(s, 0.1), point[i]), max(pct(s, 0.9), point[i]))
+    return out
+
+
+def _api(warehouse: Path, gold: Path):
+    """api.main read on `warehouse`: its notes, risk classes, flags and ranks are the rules of the
+    atlas, reused here rather than written twice."""
+    os.environ.setdefault("AUDIO_DIR", str(gold / "audio"))
+    from api import main as api
+
+    api.WAREHOUSE = warehouse
+    return api
+
+
+def _school_year(y: int) -> str:
+    return f"{y}/{str(y + 1)[2:]}"
+
+
+def _name_key(name: str | None) -> str:
+    return unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode().lower()
+
+
+def _r4(x: float | None) -> float | None:
+    return None if x is None else round(x, 4)
+
+
+def interpretation_tables(warehouse: Path, gold: Path) -> dict[str, pd.DataFrame]:
+    """Forecast ranking of the provinces, observed ranking of the last observed year, regional
+    aggregates; every rule (notes, risk class, flags, ranks on the displayed value) from api.main."""
+    api = _api(warehouse, gold)
+    previous = api.WAREHOUSE
+    try:
+        return _interpretation_tables(api, gold)
+    finally:
+        api.WAREHOUSE = previous
+
+
+def _interpretation_tables(api, gold: Path) -> dict[str, pd.DataFrame]:
+    ind = api.DROPOUT_PREFIX
+    units = {u["pcode"]: u for u in api._query("select * from dim_unit")}
+    rows = api.indicator_values(ind, "province")["rows"]
+    fc_year = max((r["year"] for r in rows if r["kind"] == "forecast"), default=None)
+    obs_year = max((r["year"] for r in rows if r["kind"] == "observed" and r["value"] is not None), default=None)
+    res_path = gold / "residus_backtest.json"
+    residuals = json.loads(res_path.read_text(encoding="utf-8")) if res_path.exists() else None
+    name = lambda p: units.get(p, {}).get("name")  # noqa: E731
+
+    def base(r: dict) -> dict:
+        u = units.get(r["pcode"], {})
+        return {"pcode": r["pcode"], "province": u.get("name"), "region": u.get("region_name"),
+                "ancienne_province": u.get("former_province_name"), "annee": r["year"],
+                "annee_scolaire": _school_year(r["year"])}
+
+    out: dict[str, pd.DataFrame] = {"annees": pd.DataFrame([{"prevision": fc_year, "observe": obs_year}])}
+
+    # forecast ranking of the provinces (2025 division)
+    fc = sorted((r for r in rows if r["kind"] == "forecast" and r["year"] == fc_year and r["value"] is not None),
+                key=lambda r: (-r["value"], _name_key(name(r["pcode"]))))
+    ranks = api._ranks([r["value"] for r in fc])
+    items = sorted(({"pcode": r["pcode"], "value": r["value"], "lo": r["lo"], "hi": r["hi"],
+                     "group": f"est:{r['value']!r}:{r['lo']!r}:{r['hi']!r}" if r["is_estimated"] else None} for r in fc),
+                   key=lambda it: it["pcode"])
+    ranges = rank_ranges(items, residuals, api._round1)
+    out["previsions"] = pd.DataFrame([{
+        "rang": rk, "rang_probable_bas": ranges[r["pcode"]][0], "rang_probable_haut": ranges[r["pcode"]][1],
+        "sur": len(fc), **base(r), "taux_prevu": _r4(r["value"]), "taux_affiche": api._round1(r["value"]),
+        "borne_basse_80": _r4(r["lo"]), "borne_haute_80": _r4(r["hi"]),
+        "classe_risque": r["risk_class"], "estimee": bool(r["is_estimated"]),
+        "annees_signalees": " ".join(_school_year(y) for y in r.get("annees_signalees", [])),
+        "instable": bool(r.get("instable")),
+    } for r, rk in zip(fc, ranks)])
+
+    # observed ranking: a value with a note goes after the ranked ones, without a rank (as the atlas)
+    obs = sorted((r for r in rows if r["kind"] == "observed" and r["year"] == obs_year and r["value"] is not None),
+                 key=lambda r: (-r["value"], _name_key(name(r["pcode"]))))
+    kept = [r for r in obs if not r.get("note")]
+    flagged = [r for r in obs if r.get("note")]
+    pairs = [*zip(kept, api._ranks([r["value"] for r in kept])), *((r, None) for r in flagged)]
+    out["observe"] = pd.DataFrame([{
+        "rang": rk, "sur": len(kept), **base(r), "taux_observe": _r4(r["value"]), "taux_affiche": api._round1(r["value"]),
+        "classe_risque": api._risk(ind, r["value"], "forecast"), "estimee": bool(r["is_estimated"]),
+        "signalee": bool(r.get("note")), "note": r.get("note") or "",
+    } for r, rk in pairs])
+    out["observe"]["rang"] = out["observe"]["rang"].astype("Int64")
+
+    # regional aggregates: 17 regions (2025) and 13 former regions
+    reg = []
+    for level, label in (("region", "region 2025"), ("region13", "ancienne region")):
+        lrows = api.indicator_values(ind, level)["rows"]
+        for kind, year in (("observed", obs_year), ("forecast", fc_year)):
+            sel = sorted((r for r in lrows if r["kind"] == kind and r["year"] == year and r["value"] is not None),
+                         key=lambda r: -r["value"])
+            ranked = [r for r in sel if kind == "forecast" or not r.get("note")]
+            rk = dict(zip((r["pcode"] for r in ranked), api._ranks([r["value"] for r in ranked])))
+            for r in sel:
+                reg.append({"niveau": label, "type": "prevision" if kind == "forecast" else "observe",
+                            "rang": rk.get(r["pcode"]), "sur": len(ranked), "pcode": r["pcode"], "region": name(r["pcode"]),
+                            "annee": year, "annee_scolaire": _school_year(year), "taux": _r4(r["value"]),
+                            "taux_affiche": api._round1(r["value"]), "borne_basse_80": _r4(r["lo"]),
+                            "borne_haute_80": _r4(r["hi"]), "classe_risque": api._risk(ind, r["value"], "forecast"),
+                            "instable": bool(r.get("instable")) if kind == "forecast" else None,
+                            "note": r.get("note") or ""})
+    out["regions"] = pd.DataFrame(reg)
+    out["regions"]["rang"] = out["regions"]["rang"].astype("Int64")
+    return out
+
+
+READING_05 = [
+    "Taux d'abandon du primaire (CP1 à CM1), en %. annee = année de début de l'année scolaire.",
+    "Intervalle (borne_basse_80, borne_haute_80) : intervalle de prévision à 80 %.",
+    "classe_risque : lue sur le taux affiché à une décimale ; faible (moins de 5), modéré (5 à 10), "
+    "élevé (10 à 20), très élevé (20 et plus).",
+    "rang : 1 = taux le plus élevé ; deux unités au même taux affiché partagent le rang.",
+    "rang_probable_bas / rang_probable_haut : 10e et 90e centiles des rangs de 1000 tirages (graine 20242025) "
+    "qui ajoutent aux prévisions les résidus du backtest (residus_backtest.json) ; mêmes tirages que l'atlas.",
+    "estimee : province créée en 2025, qui reçoit la valeur de son ancienne province.",
+    "signalee / note : valeur observée accompagnée d'une note (taux publié à 0, taux de 50 % et plus, taux de "
+    "moins de 1 % juste après un 0 ; pour une région, une de ses provinces signalée). Elle n'entre pas dans "
+    "le classement observé.",
+    "instable : au moins deux années signalées dans la série ; la prévision est alors un repère fragile.",
+    "Les classements et les règles sont ceux de l'API de l'atlas (api/main.py).",
+]
 
 
 def build_interpretation(st: Stage, ctx: dict) -> None:
-    files = [f for f in _analysis_files(ctx["analysis"]) if _is_interpretation(f.relative_to(ctx["analysis"]))]
-    for f in files:
-        _add_analysis_file(st, ctx, f, f.relative_to(ctx["analysis"]))
-    if not files:
-        st.notes.append("Aucune sortie d'interprétation (fichiers sous analysis/ dont le chemin contient « interpretation ») : "
-                        "carte du risque, classement des provinces et réponse au défi à venir dans une version suivante.")
+    e, v, tmp, con = ctx["equipe"], ctx["version"], ctx["tmp"], ctx["con"]
+    if con is None:
+        st.notes.append("Entrepôt absent : classements non calculés (relancer `make build`, puis `make model`).")
+    else:
+        t = interpretation_tables(ctx["warehouse"], ctx["gold"])
+        fy, oy = int(t["annees"].prevision[0]), int(t["annees"].observe[0])
+        src = "Entrepôt data/warehouse.duckdb (fct_indicator, dim_unit) et data/gold/residus_backtest.json"
+        how = ("Calculé par pipeline/export_depots.py (interpretation_tables) avec les règles de l'API de l'atlas "
+               "(api/main.py) : notes, classes de risque, signalements, rangs sur la valeur affichée.")
+        for key, desc, what in (
+            ("previsions", f"classement-previsions-provinces-{_school_year(fy)}",
+             f"Classement des {len(t['previsions'])} provinces (découpage 2025) par taux d'abandon prévu en {_school_year(fy)} : "
+             "rang, rang probable, taux prévu et affiché, intervalle à 80 %, classe de risque, province estimée, "
+             "années signalées, prévision instable."),
+            ("observe", f"classement-observe-provinces-{_school_year(oy)}",
+             f"Classement des provinces par taux d'abandon observé en {_school_year(oy)} ; les valeurs signalées "
+             "sont listées à la fin, sans rang."),
+            ("regions", "agregats-regions",
+             f"Taux d'abandon des 17 régions (2025) et des 13 anciennes régions : observé en {_school_year(oy)}, "
+             f"prévu en {_school_year(fy)}, rang, classe de risque, note."),
+        ):
+            n = file_name(e, st, "analyst", desc, v, "csv")
+            t[key].to_csv(tmp / n, sep=";", index=False, encoding="utf-8")
+            st.items.append(Item(n, tmp / n, what, src, how))
+        st.lecture += READING_05
+    add_extras(st, ctx)
 
 
 # --------------------------------------------------------------------------- assembly
@@ -638,7 +980,7 @@ STAGE_TITLES = {
     "01": "Collecte : données brutes référencées et plan du parcours des données",
     "02": "Nettoyage : données propres, journal de nettoyage et rapport qualité",
     "03": "Transformation : schéma en étoile, dictionnaire des variables et tables finales",
-    "04": "Analyse : table de modélisation, prévisions et analyses",
+    "04": "Analyse : table de modélisation, code et évaluation du modèle, prévisions et analyses",
     "05": "Interprétation : risque de décrochage par province et réponse au défi",
 }
 
@@ -663,13 +1005,17 @@ def lisez_moi(st: Stage, ctx: dict, zip_name: str) -> str:
         lines.append("- (aucun fichier de données dans cette version)")
     for it in st.items:
         lines += [f"- {it.name}", f"    Contenu : {it.what}", f"    Source : {it.source}", f"    Production : {it.how}"]
+    if st.lecture:
+        lines += ["", "Lecture des colonnes"] + [f"- {n}" for n in st.lecture]
     if st.notes:
         lines += ["", "Absent de cette version"] + [f"- {n}" for n in st.notes]
     lines += [
         "",
         "Pour régénérer",
         "1. make build        (bronze -> silver -> entrepôt dbt, tests compris)",
-        f"2. python -m pipeline.export_depots --equipe {ctx['equipe']} --version {ctx['version']}",
+        "2. make model && make forecast && make transform-forecast && make residus   (modèle, prévision servie, résidus)",
+        f"3. python -m pipeline.export_depots --equipe {ctx['equipe']} --version {ctx['version']}"
+        " [--ajout-04 DOSSIER] [--ajout-05 DOSSIER]",
         "Le script refuse de produire un dépôt qui contient un nom d'équipe ou de membre, un nom de fichier",
         "avec espace ou accent, ou un fichier de plus de 45 Mo.",
         "",
@@ -689,9 +1035,22 @@ def validate_names(names: list[str]) -> list[str]:
     return errors
 
 
-def build(equipe: str, version: int, out_root: Path = OUT_ROOT, warehouse: Path = WAREHOUSE, silver: Path = SILVER,
-          gold: Path = GOLD, analysis: Path = ANALYSIS) -> dict:
-    """Build depots/v<version>/ and return a summary. Raises DepotError on any rule violation."""
+def build(equipe: str, version: int, out_root: Path = OUT_ROOT, warehouse: Path | None = None,
+          silver: Path | None = None, gold: Path | None = None,
+          extras: dict[str, list[Path]] | None = None) -> dict:
+    """Build depots/v<version>/ and return a summary. Raises DepotError on any rule violation.
+
+    `extras`: stage number ("04" or "05") -> folders whose files join that stage's zip."""
+    warehouse = WAREHOUSE if warehouse is None else warehouse
+    silver = SILVER if silver is None else silver
+    gold = GOLD if gold is None else gold
+    extras = {k: [Path(d) for d in v] for k, v in (extras or {}).items() if v}
+    if set(extras) - set(EXTRA_STAGES):
+        raise DepotError(f"ajouts possibles aux étapes {', '.join(EXTRA_STAGES)} seulement")
+    for folders in extras.values():
+        for d in folders:
+            if not d.is_dir():
+                raise DepotError(f"dossier d'ajout introuvable : {d}")
     if not TEAM_RE.match(equipe):
         raise DepotError(f"code équipe invalide : {equipe!r} (attendu : 2 à 8 lettres majuscules ou chiffres, ex. E07)")
     words = forbidden_words()
@@ -718,7 +1077,7 @@ def build(equipe: str, version: int, out_root: Path = OUT_ROOT, warehouse: Path 
             tmp = work / st.folder
             tmp.mkdir()
             ctx = {"equipe": equipe, "version": version, "tmp": tmp, "con": con, "warehouse": warehouse,
-                   "silver": silver, "gold": gold, "analysis": analysis}
+                   "silver": silver, "gold": gold, "extras": extras}
             builder(st, ctx)
             stages.append(st)
         if len(stages) > MAX_ZIPS:
@@ -788,9 +1147,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--equipe", required=True, help="code équipe (ex. E07)")
     ap.add_argument("--version", type=int, required=True, help="numéro de version (1, 2, ...)")
     ap.add_argument("--out", type=Path, default=OUT_ROOT, help="dossier racine (défaut : depots/)")
+    ap.add_argument("--donnees", type=Path, default=None,
+                    help="dossier data/ à lire (défaut : data/ du dépôt), en lecture seule")
+    ap.add_argument("--ajout-04", type=Path, action="append", default=[], metavar="DOSSIER",
+                    help="fichiers d'analyse à joindre au zip 04 (renommés selon la convention ; répétable)")
+    ap.add_argument("--ajout-05", type=Path, action="append", default=[], metavar="DOSSIER",
+                    help="fichiers d'interprétation à joindre au zip 05 (renommés selon la convention ; répétable)")
     a = ap.parse_args(argv)
+    if a.donnees is not None:
+        use_data(a.donnees)
     try:
-        summary = build(a.equipe, a.version, a.out)
+        summary = build(a.equipe, a.version, a.out, extras={"04": a.ajout_04, "05": a.ajout_05})
     except DepotError as err:
         print(f"ERREUR : {err}", file=sys.stderr)
         return 1

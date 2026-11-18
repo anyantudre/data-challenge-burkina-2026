@@ -70,7 +70,7 @@ Stock national d'établissements fermés lu dans le texte : 2 923 (nov. 2021), 3
 - Les tableaux OCR sont très dégradés (lignes coupées, chiffres collés, « O0 » pour 00) : on garde peu de lignes province pour 2022-2024. Utiliser le stock national du texte et les lignes `controle_ok = True`.
 - Mai 2023 et mai 2025 : aucune valeur sûre (texte OCR désordonné).
 - À partir d'octobre 2023, les tableaux ne donnent que les fermetures **du mois** ; le stock n'existe qu'au niveau national, dans le texte. Depuis mars 2024 (DGESS), les rapports ne publient plus les fermetures, seulement les réouvertures et délocalisations.
-- Erreurs d'impression gardées telles quelles et signalées : Cascades, décembre 2021 (« 2 775 élèves dont 5 589 filles ») ; somme des régions du texte ≠ national en décembre 2021 (élèves) et mars 2022 (écart de 2 établissements).
+- Valeurs non retenues par les contrôles de cohérence, gardées telles quelles et signalées : Cascades, décembre 2021 (« 2 775 élèves dont 5 589 filles ») ; somme des régions du texte ≠ national en décembre 2021 (élèves) et mars 2022 (écart de 2 établissements).
 - Le stock rouvert de janvier 2024 lu dans ce rapport (1 288) diffère de celui que cite le rapport de février 2024 pour fin janvier (1 195).
 - Les colonnes élèves sont supposées dans l'ordre Filles, Garçons, Total (vrai pour tous les en-têtes lus) ; en 2026 l'ordre est Garçons, Filles : ces tableaux ont leur propre lecteur.
 

@@ -1,6 +1,6 @@
 # web : atlas du risque de décrochage scolaire
 
-Front Next.js (App Router, TypeScript) de la plateforme. Carte choroplèthe Leaflet par région (découpage 2025 ou 13 régions d'avant 2025), province ou commune, curseur d'années (observé / prévision), volet d'unité avec série, intervalle de prévision et résumé audio, fiche imprimable A4 par unité. Le contrat d'API (v0 et ajouts v1) est dans `../docs/api-contract.md`.
+Front Next.js (App Router, TypeScript) de la plateforme. Carte choroplèthe Leaflet par région (découpage 2025 ou 13 régions d'avant 2025), province ou commune, curseur d'années (observé / prévision), volet d'unité avec série, intervalle de prévision et résumé audio, fiche imprimable A4 par unité. Le contrat d'API est dans `../docs/api-contract.md`.
 
 ## Lancer
 
@@ -48,7 +48,7 @@ Hors développement (`next build`, export statique), le repli est coupé : aucun
 
 ## Coquille et navigation
 
-`src/components/shell/` porte la coquille commune aux pages (lot coquille) :
+`src/components/shell/` porte la coquille commune aux pages :
 
 - `AppShell` : rail de navigation à gauche (56 px replié, 288 px déplié ; en colonne à partir de 1280 px, en surcouche de 1024 à 1279 px), colonne centrale, colonne droite facultative, barre basse de 5 entrées sous 1024 px. État déplié dans l'URL (`nav=1`) et en préférence locale (écrans larges seulement). Échap ferme la surcouche ou le tiroir et rend le focus au bouton qui l'a ouvert. Lien d'évitement, bannière « Traduction automatique » en mooré, ligne d'état du réveil de l'API.
 - `SideNav` et `navTree.ts` : arbre Atlas, Décider, Assistant, Fiches, Méthode ; une section dépliable par bouton, flèches haut et bas, droite et gauche, Début et Fin ; `aria-current` calculé depuis l'URL et le bus de carte.
@@ -63,16 +63,17 @@ Le front ne contient aucune donnée : il se construit depuis git en site statiqu
 
 1. Paquet de service (depuis la racine du dépôt, données construites) :
    ```bash
-   python scripts/export_serving.py           # data/serving/, jamais dans git
+   make corpus                                # corpus de l'assistant, exigé par l'étape suivante
+   make serve-bundle                          # = python scripts/export_serving.py -> data/serving/, jamais dans git
    ```
-   Il contient `serving.duckdb` (fct_indicator, dim_unit, dim_indicator), les GeoJSON, les audios mooré complets, les deux résumés du modèle, le corpus de l'assistant s'il existe, `SHA256SUMS` et `manifest.json`. Le script refuse le paquet si un fichier contient un marqueur de note cachée ou un nom de `DEPOT_MOTS_INTERDITS`. `python scripts/export_serving.py --scan web/out` fait le même contrôle sur l'export statique.
+   Il contient `serving.duckdb` (fct_indicator, dim_unit, dim_indicator), les GeoJSON, les audios mooré complets, les deux résumés du modèle, le corpus de l'assistant (sans lui, le script s'arrête), `SHA256SUMS` et `manifest.json`. Le script refuse le paquet si un fichier contient un marqueur de note cachée ou un nom de `DEPOT_MOTS_INTERDITS`. `python scripts/export_serving.py --scan web/out` fait le même contrôle sur l'export statique.
 2. Image de l'API :
    ```bash
    docker build -f Dockerfile.api -t atlas-api .
    docker run --rm -p 8000:8000 -e CORS_ORIGINS=http://localhost:3000 atlas-api
    curl http://localhost:8000/health
    ```
-   Puis `docker tag` et `docker push` vers le registre privé (identifiants du registre déclarés dans l'hébergeur, jamais dans le dépôt). Les clés (`ANTHROPIC_API_KEY`, `GEMINI_API_KEY` seulement avec facturation, `GROQ_API_KEY`) sont des variables d'environnement du service, `AGENT_PROVIDERS=anthropic,gemini,groq` et `AGENT_GEMINI=1` en ligne, `MOORE_MT_URL` vide.
+   Puis `docker tag` et `docker push` vers le registre privé (identifiants du registre déclarés dans l'hébergeur, jamais dans le dépôt). Les clés (`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`) sont des variables d'environnement du service. Le secours Gemini passe par l'offre gratuite de Google, qui peut se servir des échanges pour améliorer ses produits ; la page Méthode le dit aux lecteurs. Réglages en ligne : `AGENT_PROVIDERS=anthropic,gemini,groq`, `AGENT_GEMINI=1`, `MOORE_MT_URL` vide.
 3. Front statique :
    ```bash
    STATIC_EXPORT=1 NEXT_PUBLIC_API_URL=https://<api> NEXT_PUBLIC_DEMO_FALLBACK=0 npm run build   # web/out
@@ -85,12 +86,12 @@ Le service gratuit s'endort après un moment sans visite : le premier appel peut
 
 ## Organisation
 
-- `src/app/` : layout (polices Source Serif 4 et Source Sans 3), page.
+- `src/app/` : layout (polices Unbounded pour les titres et Onest pour le texte, sous-ensembles avec les lettres du mooré), pages.
 - `src/components/Atlas.tsx` : état de la vue (paramètres d'URL `ind`, `level`, `year`, `unit`), caches GeoJSON par niveau et valeurs par indicateur × niveau.
 - `src/components/ChoroplethMap.tsx` : carte Leaflet chargée par `next/dynamic` sans SSR ; la géométrie est montée une fois par niveau, les changements d'année ou d'indicateur ne font que recolorer.
-- `src/components/YearSlider.tsx`, `Legend.tsx`, `UnitDrawer.tsx`, `AudioSummary.tsx` : curseur, légende, volet d'unité (Recharts), lecteur audio.
+- `src/components/YearStrip.tsx`, `Legend.tsx`, `UnitPanel.tsx`, `AudioSummary.tsx` : bande des années, légende, volet d'unité, lecteur audio.
 - `src/app/fiche/[pcode]/` et `src/components/fiche/` : fiche imprimable.
 - `src/lib/indicators.ts` : choix de l'indicateur le plus proche selon le niveau, indicateurs clés de la fiche ; `src/lib/series.ts` : lignes de graphique observé / prévision / intervalle.
-- `src/lib/classify.ts` : 5 classes par quantiles, calculées sur toutes les années de l'indicateur (au niveau affiché) pour que les couleurs restent comparables d'une année à l'autre. Le curseur ne propose que les années présentes à ce niveau.
+- `src/lib/classify.ts` : taux d'abandon en 4 classes de risque fixes (moins de 5 %, 5 à 10, 10 à 20, 20 et plus, lues sur la valeur affichée à une décimale), les mêmes pour les années observées et la prévision ; autres indicateurs en 5 classes par quantiles des valeurs observées de toutes les années (au niveau affiché), pour que les couleurs restent comparables d'une année à l'autre. La bande des années ne propose que les années présentes à ce niveau.
 
 Les unités sans valeur sont hachurées (« pas de donnée »). Les valeurs `is_estimated` (provinces créées en 2025, réparties depuis l'ancien découpage) ont un contour pointillé et une note dans l'infobulle et la fiche.

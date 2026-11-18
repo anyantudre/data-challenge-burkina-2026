@@ -162,14 +162,26 @@
   color: var(--rule-strong);
   cursor: default;
 }
+/* Narrow maps: smaller buttons, closer to the corner, so they cover less of the east. */
+@media (max-width: 767.98px) {
+  .tools {
+    top: 8px;
+    right: 8px;
+  }
+  .tool {
+    width: 36px;
+    height: 36px;
+  }
+}
 /* Touch phones zoom with two fingers: only the fit button stays, so the east is not covered. */
 @media (pointer: coarse) and (max-width: 767.98px) {
   .zoomOnly {
     display: none;
   }
-  .tools {
-    top: 10px;
-    right: 10px;
+  /* The one button left keeps a full touch target. */
+  .tool {
+    width: 44px;
+    height: 44px;
   }
 }
 

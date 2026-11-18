@@ -832,7 +832,8 @@ function Layer(props: ChoroplethMapProps) {
         .filter((r): r is FitRect => !!r && r.x1 > 0 && r.x0 < W && r.y1 > 0 && r.y0 < H);
       const zoomEl = el.querySelector("[data-map-tools]");
       const soft = zoomEl ? [rectIn(zoomEl, box)].filter((r): r is FitRect => !!r) : [];
-      covered.current = hard;
+      // Labels keep clear of the legend and of the zoom buttons (a name under the buttons is cut).
+      covered.current = [...hard, ...soft];
       if (!autoFit.current || !bounds || !shape || W === 0 || H === 0) return;
       fitting.current = true;
       if (focus) {
@@ -852,7 +853,9 @@ function Layer(props: ChoroplethMapProps) {
           gap: 10,
           hard,
           soft,
-          softLoss: 0.2,
+          // Narrow maps (phones): the buttons sit over the east of the country (Yagha, Gnagna);
+          // clearing them is worth more zoom there than on a wide map.
+          softLoss: W < 600 ? 0.6 : 0.2,
           // Never against one edge with the legend on the other side: up to 0.3 of zoom for 24 px.
           side: 24,
           sideLoss: 0.3,
@@ -1047,6 +1050,10 @@ function Layer(props: ChoroplethMapProps) {
   // ---- permanent labels (selected, highlighted, top of the ranking) ----
   // Labels are placed in order of priority; one that would overlap a placed label is left out,
   // and every label stays inside the map box. Below 600 px of map only the first is drawn.
+  // Estimated twins (provinces split in 2025 that carry the same value, such as Djelgodji and
+  // Karo-Peli) are placed as one group: both labels or neither, never one twin alone, which would
+  // read as the only unit at that rate. Groups come in rank order, so when two groups compete for
+  // the same room the higher-ranked one keeps its labels. The selected unit is always its own group.
   const labelKey = (props.labels ?? []).filter((p) => byPcode.has(p)).join(",");
   useEffect(() => {
     if (!labelKey) return;
@@ -1071,38 +1078,57 @@ function Layer(props: ChoroplethMapProps) {
       const row = live.current.props.valueByPcode.get(pcode);
       const hidden = !live.current.props.showFlagged && row?.kind === "observed" && !!row.note;
       const value = row?.value != null && !hidden ? fmt(row.value, live.current.props.indicator?.unit) : "";
-      return { pcode, name: f.properties.name, value, center };
+      const twin = row?.is_estimated && row.value != null && pcode !== selected ? `est:${row.value}` : null;
+      return { pcode, name: f.properties.name, value, center, twin };
     });
+    const groups: (typeof items)[] = [];
+    for (const it of items) {
+      const g = it.twin ? groups.find((x) => x[0].twin === it.twin) : undefined;
+      if (g) g.push(it);
+      else groups.push([it]);
+    }
     const draw = () => {
       group.clearLayers();
       const size = map.getSize();
       const max = size.x < 600 ? 1 : items.length;
       const placed: FitRect[] = [];
       const overlaps = (box: FitRect, b: FitRect) => box.x0 < b.x1 && b.x0 < box.x1 && box.y0 < b.y1 && b.y0 < box.y1;
-      for (const it of items) {
-        if (placed.length >= max && it.pcode !== selected) continue;
-        const sel = it.pcode === selected;
-        const w = labelWidth(it.value ? `${it.name} ${it.value}` : it.name, sel);
-        const h = sel ? 22 : 20;
-        const pt = map.latLngToContainerPoint(it.center);
-        // Inside the box with a margin: shift the label back from the edges.
-        const cx = Math.min(Math.max(pt.x, w / 2 + 8), size.x - w / 2 - 8);
-        const cy = Math.min(Math.max(pt.y, h / 2 + 8), size.y - h / 2 - 8);
-        const box = { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2 };
-        // Never under the legend, never over another label.
-        if (covered.current.some((b) => overlaps(box, b)) || placed.some((b) => overlaps(box, b))) continue;
-        placed.push(box);
-        const at = map.containerPointToLatLng(L.point(cx, cy));
-        L.marker(at, {
-          pane: "labels",
-          interactive: false,
-          keyboard: false,
-          icon: L.divIcon({
-            className: s.labelIcon,
-            html: `<span class="${s.label} ${sel ? s.labelSel : ""}">${esc(it.name)}${it.value ? ` <span class="${s.labelValue}">${esc(it.value)}</span>` : ""}</span>`,
-            iconSize: [0, 0],
-          }),
-        }).addTo(group);
+      let shown = 0;
+      for (const grp of groups) {
+        if (shown >= max && grp[0].pcode !== selected) continue;
+        const boxes = grp.map((it) => {
+          const sel = it.pcode === selected;
+          const w = labelWidth(it.value ? `${it.name} ${it.value}` : it.name, sel);
+          const h = sel ? 22 : 20;
+          const pt = map.latLngToContainerPoint(it.center);
+          // Inside the box with a margin: shift the label back from the edges.
+          const cx = Math.min(Math.max(pt.x, w / 2 + 8), size.x - w / 2 - 8);
+          const cy = Math.min(Math.max(pt.y, h / 2 + 8), size.y - h / 2 - 8);
+          return { it, sel, cx, cy, box: { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2 } };
+        });
+        // Never under the legend, never over another label, twins not over each other.
+        const blocked = boxes.some(
+          (b, i) =>
+            covered.current.some((c) => overlaps(b.box, c)) ||
+            placed.some((c) => overlaps(b.box, c)) ||
+            boxes.some((o, j) => j < i && overlaps(b.box, o.box)),
+        );
+        if (blocked) continue;
+        shown++;
+        for (const { it, sel, cx, cy, box } of boxes) {
+          placed.push(box);
+          const at = map.containerPointToLatLng(L.point(cx, cy));
+          L.marker(at, {
+            pane: "labels",
+            interactive: false,
+            keyboard: false,
+            icon: L.divIcon({
+              className: s.labelIcon,
+              html: `<span class="${s.label} ${sel ? s.labelSel : ""}">${esc(it.name)}${it.value ? ` <span class="${s.labelValue}">${esc(it.value)}</span>` : ""}</span>`,
+              iconSize: [0, 0],
+            }),
+          }).addTo(group);
+        }
       }
     };
     draw();

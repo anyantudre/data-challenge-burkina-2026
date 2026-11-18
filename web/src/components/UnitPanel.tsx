@@ -455,14 +455,26 @@ function Loaded({
             </div>
           ) : null}
           <div>
-            <dt>{forecast?.range ? t("unite.classement_incertain") : t("unite.rang_prevu")}</dt>
+            {/* Same wording as the printable fiche: forecast rank (tie marked), then the probable rank. */}
+            <dt>{t("unite.rang_prevu")}</dt>
             <dd>
-              {forecast?.range ? (
-                t("unite.entre_rangs", { lo: ordinal(forecast.range.lo), hi: ordinal(forecast.range.hi), n: fcRank?.n ?? "" })
-              ) : fcRank ? (
+              {fcRank ? (
                 <>
-                  <Ordinal n={fcRank.rank} /> <small>{t("rang.sur", { n: fcRank.n })}</small>
-                  {fcRank.tie ? <small className={s.tie}> {t("rang.ex_aequo")}</small> : null}
+                  <Ordinal n={fcRank.rank} />{" "}
+                  <small>
+                    {t("rang.sur", { n: fcRank.n })}
+                    {!fcRank.tie && forecast?.range ? "," : null}
+                  </small>
+                  {fcRank.tie ? (
+                    <small className={s.tie}>
+                      {" "}
+                      {t("rang.ex_aequo")}
+                      {forecast?.range ? "," : null}
+                    </small>
+                  ) : null}
+                  {forecast?.range ? (
+                    <small> {t("rang.probable", { lo: ordinal(forecast.range.lo), hi: ordinal(forecast.range.hi) })}</small>
+                  ) : null}
                   {gender ? <small className={s.tie}> ({t("unite.rang_indicatif")})</small> : null}
                 </>
               ) : (

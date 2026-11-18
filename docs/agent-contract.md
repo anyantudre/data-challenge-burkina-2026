@@ -14,8 +14,8 @@ Sources de vérité :
 `python scripts/check_agent_contract.py` compare les deux côtés (énumérations, limites, noms de
 champs, version), valide les exemples et vérifie que ce document est à jour ;
 `tests/test_agent_contract.py` l'appelle. Après un changement de `schemas.py` :
-`python scripts/check_agent_contract.py --write`. Tout changement du contrat passe par
-l'orchestrateur : un lot ne modifie ni `schemas.py` ni `agentTypes.ts` de lui-même.
+`python scripts/check_agent_contract.py --write`. Un changement du contrat modifie `schemas.py` et
+`agentTypes.ts` ensemble, jamais l'un sans l'autre.
 
 ## Conventions
 
@@ -210,19 +210,20 @@ Les valeurs invalides lues dans l'URL sont ignorées.
   en mooré) et `t.get(clé)`.
 - Langue : paramètre d'URL `lang`, sinon `localStorage` (`atlas.lang`, lecture protégée), sinon
   `fr`. `setLang` écrit les deux.
-- Messages plats par espace de noms, un fichier par lot : `web/src/messages/fr/common.json` (socle),
-  `shell.json` (coquille), `atlas.json`, `decision.json`, `assistant.json`. Les fichiers existent
-  vides dès le socle ; chaque lot remplit le sien.
+- Messages plats par espace de noms, un fichier par partie de l'interface :
+  `web/src/messages/fr/common.json` (commun), `shell.json` (coquille), `atlas.json`,
+  `decision.json`, `assistant.json`, `fiche.json`, `methode.json`.
 - Variables `{nom}` ; pluriel par `clé_one` et `clé_other` selon `count` (règle française : 0 et 1
   au singulier). Les nombres arrivent déjà formatés.
 - Repli clé par clé sur le français ; une clé absente partout s'affiche telle quelle (avertissement
   en développement).
-- Mooré : `web/src/messages/mos/*.json`, générés par le lot mooré. Branchement dans
-  `web/src/messages/catalog.ts` (objet `MOS`) pendant la fenêtre d'intégration.
+- Mooré : `web/src/messages/mos/*.json`, générés par traduction automatique
+  (`make ui-mos`, `pipeline/moore/traduire_ui.py`) et branchés dans `web/src/messages/catalog.ts`
+  (objet `MOS`).
 - Un test vitest vérifie que toute clé passée à un traducteur `useT("ns")` existe en français, et
   que les messages ne contiennent ni tiret long ni caractère invisible.
 
-## Jetons CSS ajoutés par le socle
+## Jetons CSS communs
 
 `--rail-w` (56 px), `--nav-w` (288 px), `--aside-w` (400 px), `--hatch` (hachures « pas de
 donnée », identiques à celles de la carte), `--dim-opacity` (0,35, zones estompées),

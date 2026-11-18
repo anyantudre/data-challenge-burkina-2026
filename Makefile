@@ -90,7 +90,7 @@ audio-mt:          ## Mooré translation of the fiches (local GPU, MOORE_PY)
 audio-tts:         ## Mooré synthetic voice of the fiches (local GPU, TTS_PY)
 	$(TTS_PY) -m pipeline.fiches.audio_moore tts
 
-ui-mos:            ## Mooré interface strings (machine translation, not reviewed)
+ui-mos:            ## Mooré interface strings (machine translation)
 	$(MOORE_PY) -m pipeline.moore.traduire_ui
 
 serve-bundle:      ## serving package for the hosted API (never committed)

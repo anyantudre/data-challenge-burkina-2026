@@ -372,10 +372,9 @@ def rank_units(a: S.RankUnitsArgs) -> dict:
     sel = [r for r in rows if r["year"] == year and r["value"] is not None
            and (keep is None or r["pcode"] in keep)]
     sel.sort(key=lambda r: (r["value"], r["pcode"]), reverse=(a.order == "desc"))
-    ranked, prev, rank = [], None, 0
-    for i, r in enumerate(sel):
-        if r["value"] != prev:
-            rank, prev = i + 1, r["value"]
+    ranked = []
+    # Ranks on the displayed value (api.main._ranks), like the atlas and the fiche.
+    for r, rank in zip(sel, M()._ranks([r["value"] for r in sel], descending=(a.order == "desc"))):
         u = all_units.get(r["pcode"], {})
         item = {"rang": rank, "pcode": r["pcode"], "nom": clean(u.get("name")), **point(r)}
         item.pop("annee", None)
@@ -589,11 +588,7 @@ def forecast(a: S.ForecastArgs) -> dict:
     rows = [r for r in ind_rows(m.DROPOUT_PREFIX, a.level) if r["kind"] == "forecast" and r["year"] == y
             and r["value"] is not None]
     rows.sort(key=lambda r: (-r["value"], r["pcode"]))
-    ranks, prev, rank = {}, None, 0
-    for i, r in enumerate(rows):
-        if r["value"] != prev:
-            rank, prev = i + 1, r["value"]
-        ranks[r["pcode"]] = rank
+    ranks = dict(zip((r["pcode"] for r in rows), m._ranks([r["value"] for r in rows])))
     pick = [r for r in rows if not a.pcodes or r["pcode"] in a.pcodes]
     items = []
     for r in pick:
