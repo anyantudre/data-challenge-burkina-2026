@@ -350,12 +350,45 @@ function MiniChart({
       }
     }
     if (lastObs && spec.series.length === 1 && !fcPoint) {
+      // Value of the last point, placed where it does not cross the line that comes into it: above
+      // the point, else below it (when the x axis labels leave room), else right-aligned on the
+      // chart's edge; a label that collides everywhere is left out (the table gives the value).
+      const text = fmt(lastObs.value, spec.unit === "%" ? "%" : undefined);
+      const xv = x(lastObs.year);
       const yv = ys(lastObs.value!);
-      out.push(
-        <text key="lastv" className={f.lastVal} x={x(lastObs.year)} y={yv < m.t + 12 ? yv + 12 : yv - 6} textAnchor="middle">
-          {fmt(lastObs.value, spec.unit === "%" ? "%" : undefined)}
-        </text>,
-      );
+      const w = text.length * 5.6;
+      const pts = observed(main.points).filter(inRange);
+      const prev = pts.length > 1 && years.indexOf(pts[pts.length - 2].year) === years.indexOf(lastObs.year) - 1 ? pts[pts.length - 2] : null;
+      const crosses = (x0: number, x1: number, y0: number, y1: number) => {
+        if (!prev) return false;
+        const ax = x(prev.year);
+        const ay = ys(prev.value!);
+        for (let k = 0; k <= 24; k++) {
+          const px = ax + ((xv - ax) * k) / 24;
+          const py = ay + ((yv - ay) * k) / 24;
+          if (px >= x0 - 1 && px <= x1 + 1 && py >= y0 - 1 && py <= y1 + 1) return true;
+        }
+        return false;
+      };
+      const axisTop = m.t + ih + 4;
+      const spots: { x: number; y: number; anchor: "middle" | "end" }[] = [
+        { x: xv, y: yv - 6, anchor: "middle" },
+        { x: xv, y: yv + 12, anchor: "middle" },
+        { x: W - 1, y: yv - 6, anchor: "end" },
+      ];
+      const spot = spots.find((c) => {
+        const x0 = c.anchor === "middle" ? c.x - w / 2 : c.x - w;
+        const x1 = c.anchor === "middle" ? c.x + w / 2 : c.x;
+        const y0 = c.y - 9;
+        return y0 >= 0 && c.y <= axisTop && x1 <= W && !crosses(x0, x1, y0, c.y + 2);
+      });
+      if (spot) {
+        out.push(
+          <text key="lastv" className={f.lastVal} x={spot.x} y={spot.y} textAnchor={spot.anchor}>
+            {text}
+          </text>,
+        );
+      }
     }
     if (fcPoint && lastObs) {
       // Forecast fan: from the last observed point to the 80 % interval of the forecast year.
@@ -577,7 +610,8 @@ export default function Fiche({ pcode }: { pcode: string }) {
     const med = rank?.median ?? null;
 
     // Forecast rank and risk class come from the API, as in the atlas.
-    const fcRank = card.fiche?.rank != null && card.fiche.n != null ? { rank: card.fiche.rank, n: card.fiche.n } : null;
+    const fcRank =
+      card.fiche?.rank != null && card.fiche.n != null ? { rank: card.fiche.rank, n: card.fiche.n, tie: !!card.fiche.tie } : null;
     const riskClass = card.fiche?.risk_class ?? fc?.risk_class ?? null;
     const unstable = card.fiche?.instable ? (card.fiche.annees_signalees ?? []) : null;
 
@@ -906,6 +940,7 @@ export default function Fiche({ pcode }: { pcode: string }) {
                           <b>
                             <Ord n={view.fcRank.rank} /> {t("rang.sur", { n: view.fcRank.n })}
                           </b>
+                          {view.fcRank.tie ? <> {t("rang.ex_aequo")}</> : null}
                           {card.level === "province" && <ProbableRank pcode={card.pcode} />}.
                         </>
                       ) : (
