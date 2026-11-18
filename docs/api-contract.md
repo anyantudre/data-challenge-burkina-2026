@@ -59,7 +59,7 @@ The 13 former regions (before the August 2025 reform). Their HDX codes overlap w
 - `"audio": {"lang": "mos", "url": "/audio/BF6201.mp3?v=3f2a9c1d0b7e", "text_fr": "...", "text_mos": "..."}`
   (static file served by the API under `/audio/`; `?v=` changes when the file is regenerated, so a
   browser never replays an older recording); absent when no audio exists yet.
-- `"fiche": {"risk_class": "élevé", "rank": 7, "n": 47, "year": 2024}` for units that have a forecast of `abandon_primaire` (provinces and regions): risk class of the forecast rate and rank among the units of the same level (highest rate first, ties share the rank); `null` otherwise.
+- `"fiche": {"risk_class": "élevé", "rank": 7, "tie": false, "n": 47, "year": 2024}` for units that have a forecast of `abandon_primaire` (provinces and regions): risk class of the forecast rate and rank among the units of the same level (highest displayed rate first, read on the value rounded to one decimal; ties share the rank and `tie` is `true`); `null` otherwise.
 
 ## v2 additions (16 Nov 2026)
 

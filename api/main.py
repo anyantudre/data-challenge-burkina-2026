@@ -306,8 +306,9 @@ def _forecast_card(level: str, pcode: str) -> dict | None:
     row = next((r for r in rows if r["pcode"] == pcode), None)
     if row is None:
         return None
+    tie = sum(1 for r in rows if r["rank"] == row["rank"]) > 1
     return {"risk_class": _risk(DROPOUT_PREFIX, row["value"], "forecast"), "rank": row["rank"],
-            "n": row["n"], "year": row["year"]}
+            "tie": tie, "n": row["n"], "year": row["year"]}
 
 
 @lru_cache(maxsize=4)

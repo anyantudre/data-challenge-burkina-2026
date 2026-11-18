@@ -88,6 +88,8 @@ export interface UnitAudio {
 export interface UnitFiche {
   risk_class: string;
   rank?: number | null;
+  /** true when another unit of the level shares this rank (same displayed rate). */
+  tie?: boolean;
   n?: number | null;
   /** School year of the forecast the rank and class refer to. */
   year?: number | null;

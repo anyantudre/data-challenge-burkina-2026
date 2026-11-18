@@ -46,6 +46,7 @@
   "bande.mediane_classees": "{annee}, {n} classées",
   "bande.pas_de_taux": "Pas de taux d'abandon publié pour cette unité.",
   "rang.sur": "sur {n}",
+  "rang.ex_aequo": "(ex aequo)",
   "prevision.titre": "Prévision du taux d'abandon, {annee}",
   "prevision.risque": "risque {classe}",
   "prevision.intervalle": "Intervalle de prévision à 80\u00a0%\u00a0:",

@@ -107,6 +107,11 @@ def test_unit_card_has_forecast_rank_when_forecasts_exist():
     assert card["fiche"]["rank"] == 1
     assert card["fiche"]["n"] == len({r["pcode"] for r in fc})
     assert card["fiche"]["risk_class"] == top["risk_class"]
+    # tie: another unit shows the same rate (rounded to one decimal)
+    from api.main import _round1
+
+    shown = _round1(top["value"])
+    assert card["fiche"]["tie"] == (sum(1 for r in fc if _round1(r["value"]) == shown) > 1)
 
 
 def test_implausible_completion_rates_carry_a_note():
