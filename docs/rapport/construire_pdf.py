@@ -37,15 +37,13 @@ CHROME_WINDOWS = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
 LIEN = "https://atlas-decrochage.onrender.com"
 CAPTURE_COUVERTURE = "../../img/prevision-province.png"
 
-# Largeur des figures (fraction de la largeur pleine, marge comprise) et légendes des tableaux.
-LARGEUR_FIGURE = {
-    "01_pipeline_donnees.png": 0.92,
-    "03_science_donnees.png": 0.50,
-    "04_architecture_globale.png": 0.52,
-    "fig_modeles.png": 0.78,
-    "fig_erreur_province.png": 0.56,
-    "fig_classement_2024.png": 0.56,
+# Figures : toute la largeur, marge comprise ; hauteur plafonnée (fraction de la hauteur de texte).
+HAUTEUR_MAX_FIGURE = {
+    "fig_modeles.png": 0.33,
+    "fig_erreur_province.png": 0.26,
+    "fig_classement_2024.png": 0.42,
 }
+CAPTURES = "../img/"  # captures d'écran de l'atlas : un filet fin autour de l'image
 LEGENDE_TABLEAU = {
     "Source": "Sources utilisées.",
     "Rôle": "Découpage dans le temps de la table de travail.",
@@ -56,9 +54,9 @@ LEGENDE_TABLEAU = {
 
 EN_BREF = r"""
 \begin{itemize}
-\item \textbf{Où.} Pour 2024/25, le risque d'abandon au primaire est le plus fort au nord et à l'est : Yagha (37,5\,\% prévu), Loroum (27,9\,\%), Tapoa (27,3\,\%). Dans le découpage 2025, 7 provinces sont en risque très élevé.
-\item \textbf{Comment.} Six modèles comparés par backtest ; la médiane des taux passés de la province l'emporte. Sur l'année 2023/24 gardée de côté : erreur absolue moyenne de 4,12 points, 7 des 10 provinces les plus touchées retrouvées.
-\item \textbf{Pour qui.} Un atlas en français et en mooré, des fiches imprimables par province et leur version audio en mooré, mis à jour à chaque nouvel annuaire.
+\item \textbf{Où.} Pour 2024/25, le risque d'abandon au primaire est le plus fort au nord et à l'est, avec la Yagha (37,5\,\% prévu), Loroum (27,9\,\%), Tapoa (27,3\,\%). Dans le découpage 2025, 7 provinces sont en risque très élevé.
+\item \textbf{Comment.} Six modèles sont comparés par backtest. Le modèle retenu prend la médiane des taux passés de la province. Sur l'année 2023/24 gardée de côté, son erreur absolue moyenne est de 4,12 points et il retrouve 7 des 10 provinces les plus touchées.
+\item \textbf{Pour qui.} Les services de l'éducation, les partenaires et les communautés disposent d'un atlas en français et en mooré, de fiches imprimables par province et de leur version audio en mooré. Le tout est mis à jour à chaque nouvel annuaire.
 \end{itemize}
 """
 
@@ -81,8 +79,10 @@ PREAMBULE = r"""
 \usepackage[hidelinks]{hyperref}
 \graphicspath{{./}}
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{4pt}
-\linespread{1.06}
+\renewcommand{\topfraction}{0.9}\renewcommand{\bottomfraction}{0.8}\renewcommand{\textfraction}{0.08}\renewcommand{\floatpagefraction}{0.75}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}\setlength{\floatsep}{10pt plus 2pt minus 2pt}
+\setlength{\parskip}{3pt}
+\linespread{1.04}
 \definecolor{ink}{HTML}{161616}
 \definecolor{mute}{HTML}{5E5E5E}
 \definecolor{acc}{HTML}{1F4F8A}
@@ -118,10 +118,12 @@ PREAMBULE = r"""
   {\avantsous\fontsize{11}{13.5}\selectfont\bfseries}
   {\llap{\makebox[36mm][l]{\sffamily\small\mdseries\color{mute}\thesubsection}}}{0pt}{}
 \titlespacing*{\subsection}{0pt}{9pt}{3pt}
-\titlecontents{section}[0pt]{\addvspace{6pt}\fontsize{10.5}{13}\selectfont\bfseries}
-  {\makebox[9mm][l]{\sffamily\mdseries\color{acc}\thecontentslabel}}{}{\hfill\sffamily\mdseries\contentspage}
-\titlecontents{subsection}[9mm]{\addvspace{1pt}}
-  {\makebox[9mm][l]{\sffamily\small\color{mute}\thecontentslabel}}{}{\titlerule*[0.7pc]{.}\sffamily\small\contentspage}
+\newcommand{\pointilles}{\nobreak\hspace{1em plus 1fill}\nobreak}
+\newcommand{\pagetoc}[1]{\makebox[7mm][r]{\sffamily\small\mdseries\color{ink}#1}}
+\titlecontents{section}[9mm]{\addvspace{6pt}\fontsize{10.5}{13}\selectfont\bfseries}
+  {\contentslabel[{\sffamily\mdseries\color{acc}\thecontentslabel}]{9mm}}{}{\pointilles\pagetoc{\thecontentspage}}
+\titlecontents{subsection}[18mm]{\addvspace{1pt}\small}
+  {\contentslabel[{\sffamily\color{mute}\thecontentslabel}]{9mm}}{}{\pointilles\pagetoc{\thecontentspage}}
 """
 
 COUVERTURE_COMMUNE = r"""
@@ -257,15 +259,18 @@ class Convertisseur:
         self.tableau = 0
 
     def figure_tex(self, legende: str, chemin: str) -> str:
+        """Figure flottante sur toute la largeur (marge comprise), légende numérotée dessous."""
         self.figure += 1
         nom = Path(chemin).name
-        largeur = LARGEUR_FIGURE.get(nom, 0.8)
-        chemin_build = "../" + chemin  # build/ est un niveau sous docs/rapport/
-        # image et légende dans une même boîte : jamais séparées par un saut de page
-        return (r"\par\vspace{4pt}\pleine{\begin{minipage}{\linewidth}\centering"
-                rf"\includegraphics[width={largeur:.2f}\linewidth]{{{chemin_build}}}\par"
-                r"\vspace{3pt}{\raggedright\sffamily\footnotesize\textbf{Figure " + str(self.figure) + ".} "
-                + en_ligne(legende) + r"\par}\end{minipage}}\vspace{4pt}" + "\n")
+        hauteur = HAUTEUR_MAX_FIGURE.get(nom, 0.80)
+        image = (rf"\includegraphics[width=\linewidth,height={hauteur:.2f}\textheight,keepaspectratio]"
+                 rf"{{../{chemin}}}")  # build/ est un niveau sous docs/rapport/
+        if chemin.startswith(CAPTURES):
+            image = (r"{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fcolorbox{filet}{white}{"
+                     + image.replace(r"width=\linewidth", r"width=\dimexpr\linewidth-0.8pt") + "}}")
+        return (r"\begin{figure}[!htbp]\pleine{\centering " + image + r"\par"
+                r"\vspace{4pt}{\raggedright\sffamily\footnotesize\textbf{Figure " + str(self.figure) + ".} "
+                + en_ligne(legende) + r"\par}}\end{figure}" + "\n")
 
     def grille_captures(self, lignes: list[list[str]]) -> str:
         """Tableau Markdown d'images (2 colonnes) : images sur une ligne, légendes sur la suivante."""
@@ -329,6 +334,8 @@ class Convertisseur:
         if large:
             sortie.append(r"\end{adjustwidth}")
         sortie.append(r"\vspace{3pt}")
+        if cle == "Source":  # grand tableau flottant : pas de blanc en bas de page
+            sortie = [r"\begin{table}[!tbp]"] + sortie[1:-1] + [r"\end{table}"]
         return "\n".join(x for x in sortie if x) + "\n"
 
     def convertir(self, texte: str) -> str:
@@ -353,8 +360,8 @@ class Convertisseur:
             if m:
                 cmd = "section" if len(m.group(1)) == 1 else "subsection"
                 suite = next((l.strip() for l in lignes[i + 1:] if l.strip()), "")
-                if suite.startswith(("![", "|")):  # pas de titre orphelin au-dessus d'une figure ou d'un tableau
-                    sortie.append(r"\needspace{%d\baselineskip}" % (24 if suite.startswith("![") else 14))
+                if suite.startswith("|"):  # pas de titre orphelin au-dessus d'un tableau
+                    sortie.append(r"\needspace{14\baselineskip}")
                 sortie.append(rf"\{cmd}{{{en_ligne(m.group(2))}}}" + "\n")
                 i += 1
                 continue
