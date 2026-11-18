@@ -1,26 +1,24 @@
 # 1. Le défi
 
-## 1.1 La question
+## 1.1 Question posée
 
-Le Défi 1 du Data Challenge Burkina 2026 pose la question : « Où le risque de décrochage est-il le plus fort, par région, et comment l'anticiper ? »
+Le Défi 1 du Data Challenge Burkina 2026 demande : « Où le risque de décrochage est-il le plus fort, par région, et comment l'anticiper ? »
 
-Nous y répondons au niveau le plus fin que permettent les données publiques, la province. Une moyenne régionale cache de grands écarts : dans une même région, une province peut être très touchée et sa voisine beaucoup moins.
+Nous répondons au niveau le plus fin que permettent les données publiques, la province. Une moyenne régionale cache de grands écarts. Dans une même région, une province peut être très touchée et sa voisine beaucoup moins.
 
-## 1.2 L'enjeu
+## 1.2 Enjeu
 
-Les fermetures d'écoles liées à l'insécurité ont fait bondir l'abandon dans certaines provinces, et les annuaires les comptent comme abandons. Les moyens d'agir (visites, appui aux écoles, accueil des élèves déplacés) sont limités. Il faut savoir où les envoyer en premier, et le savoir à la rentrée.
+Les fermetures d'écoles liées à l'insécurité ont fait bondir l'abandon dans certaines provinces, et les annuaires les comptent comme abandons. Les moyens d'agir sont limités (visites, appui aux écoles, accueil des élèves déplacés). Il faut savoir où les envoyer en premier, dès la rentrée.
 
-Or le taux d'abandon d'une année n'est publié qu'un an plus tard, dans l'annuaire suivant de la DGESS. Au moment de décider, on ne connaît que le passé. Il faut donc une prévision, avec son incertitude.
+Le taux d'abandon d'une année ne paraît qu'un an plus tard, dans l'annuaire suivant de la DGESS. Au moment de décider, on ne connaît que le passé. Il faut donc une prévision, avec son incertitude.
 
-## 1.3 Ce que nous mesurons et ce que nous livrons
+## 1.3 Mesure et livrables
 
 Nous suivons le taux d'abandon publié par la DGESS dans les annuaires statistiques du primaire, sur le cycle CP1 à CM1, par province, par année scolaire et par sexe (filles, garçons, ensemble). La partie 4 précise la cible et la convention d'année.
 
-1. **Un atlas en ligne** : https://atlas-decrochage.onrender.com. La carte couvre les provinces et les régions dans le découpage d'avant 2025 (13 régions) et dans celui de 2025 (17 régions, 47 provinces). Elle montre les taux observés, la prévision avec son intervalle, le rang de chaque province et sa classe de risque. L'interface existe en français et en mooré ; la version mooré est une traduction automatique, signalée par un bandeau.
+1. **Un atlas en ligne**, https://atlas-decrochage.onrender.com. La carte couvre les provinces et les régions dans le découpage d'avant 2025 (13 régions) et dans celui de 2025 (17 régions, 47 provinces). Elle montre les taux observés, la prévision et son intervalle, le rang de chaque province et sa classe de risque. L'interface existe en français et en mooré. La version mooré est une traduction automatique, signalée par un bandeau.
 2. **Une prévision par province** pour l'année scolaire 2024/25, la première dont le taux n'est pas encore publié, avec un intervalle à 80 %.
 3. **Des fiches par province**, imprimables, qui résument la situation et la prévision en langage simple. Une version audio en mooré sert ceux qui ne lisent pas le français.
-
-La partie 6 dit où le risque est le plus fort et comment utiliser ces outils pour l'anticiper.
 
 <!-- SOURCES DES CHIFFRES
 - "Défi 1", libellé exact de la question : Document du challenge (PDF des organisateurs, hors dépôt), présentation des défis.

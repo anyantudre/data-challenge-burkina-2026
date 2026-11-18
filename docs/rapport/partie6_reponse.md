@@ -1,42 +1,41 @@
 # 6. Réponse au défi
 
-## 6.1 Où le risque est-il le plus fort ?
+## 6.1 Zones les plus à risque
 
 Pour l'année scolaire 2024/25, le risque d'abandon au primaire est le plus fort **au nord et à l'est du pays**.
 
-- **Le Sahel en premier.** Ses quatre anciennes provinces sont toutes dans les 7 premières : Yagha (1re, 37,5 % prévu), Soum (4e), Séno (5e) et Oudalan (7e).
-- **Le Nord et l'Est ensuite.** Le Loroum (2e, 27,9 %) et la Tapoa (3e, 27,3 %) suivent la Yagha, et la Kompienga (10e) est une deuxième province de l'Est dans le top 10.
-- **Des foyers ailleurs.** Namentenga (Centre-Nord), Koulpélogo (Centre-Est) et Kossin (Boucle du Mouhoun) sont aussi dans les 10 premières.
+- **Le Sahel d'abord.** Ses quatre anciennes provinces sont toutes dans les 7 premières : Yagha (1re, 37,5 % prévu), Soum (4e), Séno (5e) et Oudalan (7e).
+- **Puis le Nord et l'Est.** Le Loroum (2e, 27,9 %) et la Tapoa (3e, 27,3 %) suivent la Yagha. La Kompienga (10e) est une deuxième province de l'Est dans le top 10.
+- **D'autres foyers.** Namentenga (Centre-Nord), Koulpélogo (Centre-Est) et Kossin (Boucle du Mouhoun) sont aussi dans les 10 premières.
 
-Dans le découpage 2025, 7 provinces sont en risque très élevé (20 % et plus) : la Yagha, le Loroum, le Séno, et les deux provinces issues de chacune des anciennes provinces du Soum et de la Tapoa, qui reprennent la prévision de leur province d'origine faute de données propres. Filles et garçons suivent la même géographie, avec la Yagha en tête pour les deux.
+Dans le découpage 2025, 7 provinces sont en risque très élevé (20 % et plus). Ce sont la Yagha, le Loroum, le Séno et les deux provinces issues de chacune des anciennes provinces du Soum et de la Tapoa, qui reprennent la prévision de leur province d'origine faute de données propres. Filles et garçons suivent la même géographie, avec la Yagha en tête pour les deux.
 
-Le taux publié compte les fermetures d'écoles pour insécurité comme abandons. Dans ces provinces, un taux élevé peut donc venir d'enfants qui quittent l'école comme d'écoles qui ne peuvent plus ouvrir. Les annuaires ne séparent pas ces deux causes, et la part des fermetures dans chaque taux n'est pas connue.
+Le taux publié compte les fermetures d'écoles pour insécurité comme abandons. Dans ces provinces, un taux élevé peut donc venir d'enfants qui quittent l'école ou d'écoles qui ne peuvent plus ouvrir. Les annuaires ne séparent pas ces deux causes, et la part des fermetures dans chaque taux n'est pas connue.
 
-## 6.2 Comment l'anticiper avec l'outil
+## 6.2 Anticiper avec l'atlas
 
-L'outil donne dès la rentrée une estimation du taux que l'annuaire publiera un an plus tard.
+Dès la rentrée, l'outil estime le taux que l'annuaire publiera un an plus tard.
+1. **Repérer.** La carte classe chaque province et chaque région (13 ou 17) par taux prévu, avec une classe de risque (faible, modéré, élevé, très élevé).
+2. **Lire l'incertitude.** Chaque prévision a un intervalle à 80 %, et l'atlas montre un intervalle de rang. Une prévision fondée sur une série qui compte au moins deux années atypiques est signalée comme instable. Le rang est plus sûr que le taux exact. Sur l'année de test, le modèle a retrouvé 7 des 10 provinces les plus touchées.
+3. **Expliquer.** La fiche de chaque province résume la situation et la prévision en langage simple. Elle s'imprime, et sa version audio en mooré s'écoute sans savoir lire.
+4. **Mettre à jour.** Chaque nouvel annuaire DGESS s'ajoute à l'historique. On relance la chaîne et la prévision suivante se calcule de la même façon.
 
-1. **Repérer.** La carte classe chaque province et chaque région (13 ou 17) par taux prévu, avec une classe de risque : faible, modéré, élevé, très élevé.
-2. **Lire l'incertitude.** Chaque prévision a un intervalle à 80 %, et l'atlas montre un intervalle de rang. Une prévision fondée sur une série qui compte au moins deux années atypiques est signalée comme instable. Le rang est plus sûr que le taux exact : sur l'année de test, le modèle a retrouvé 7 des 10 provinces les plus touchées.
-3. **Expliquer.** La fiche de chaque province résume la situation et la prévision en langage simple. Elle s'imprime, et sa version audio en mooré se passe de lecture.
-4. **Mettre à jour.** Chaque nouvel annuaire DGESS s'ajoute à l'historique ; on relance la chaîne et la prévision suivante se calcule de la même façon.
+## 6.3 Utilisateurs
 
-## 6.3 À qui il sert
-
-Les services de l'éducation (DGESS, directions régionales et provinciales) y choisissent où envoyer en priorité les visites et les appuis à la rentrée. Les partenaires (ONG, agences, programmes d'urgence éducative) ciblent leurs zones d'intervention avec un critère commun et transparent. Les communautés et les responsables locaux comprennent la situation de leur province grâce aux fiches et à l'audio en mooré.
+Les services de l'éducation (DGESS, directions régionales et provinciales) choisissent où envoyer en priorité les visites et les appuis à la rentrée. Les partenaires (ONG, agences, programmes d'urgence éducative) ciblent leurs zones d'intervention avec un critère commun. Les communautés et les responsables locaux suivent la situation de leur province grâce aux fiches et à l'audio en mooré.
 
 ## 6.4 Limites
 
-- **Réaction lente.** Le modèle retenu suit le niveau habituel de chaque province. Il ne prévoit pas un choc nouveau et réagit lentement à une amélioration : Kossin, Koulpélogo et Bam, très surestimées en 2023/24, restent dans les 15 premières en 2024/25. Leur rang est à vérifier avec les acteurs locaux.
-- **Intervalles larges** : environ 25 points pour une province médiane, jusqu'à 100 % pour la Yagha. Ils disent l'incertitude générale, pas celle de chaque province.
-- **Une seule année de test** : une autre année pourrait changer l'ordre des modèles.
-- **Taux publiés, sans contexte** : le modèle prévoit ce que la DGESS publiera, avec ses conventions (fermetures comptées comme abandons, taux négatifs publiés à 0), et ne lit pas l'insécurité.
+- **Réaction lente.** Le modèle retenu suit le niveau habituel de chaque province. Il ne prévoit pas un choc nouveau et réagit lentement à une amélioration. Kossin, Koulpélogo et Bam, très surestimées en 2023/24, restent dans les 15 premières en 2024/25. Leur rang est à vérifier avec les acteurs locaux.
+- **Intervalles larges.** Ils font environ 25 points pour une province médiane et vont jusqu'à 100 % pour la Yagha. Ils mesurent l'incertitude générale, pas celle de chaque province.
+- **Une seule année de test.** Une autre année pourrait changer l'ordre des modèles.
+- **Taux publiés, sans contexte.** Le modèle prévoit ce que la DGESS publiera, avec ses conventions (fermetures comptées comme abandons, taux négatifs publiés à 0). Il ne lit pas l'insécurité.
 
 ## 6.5 Suites
 
 - **Ajouter les écoles fermées** dès que la date de mesure des chiffres INSD sera établie, en prenant l'année civile qui précède la rentrée. C'est le signal le plus direct d'un choc à venir.
 - **Suivre les rapports mensuels** sur les écoles fermées et rouvertes, pour mettre à jour la prévision en cours d'année.
-- **Rejuger les modèles** à chaque nouvel annuaire : avec plus d'années, un modèle qui lit le contexte pourrait battre la médiane.
+- **Comparer de nouveau les modèles** à chaque nouvel annuaire. Avec plus d'années, un modèle qui lit le contexte pourrait battre la médiane.
 - **Recueillir l'avis du terrain** sur les provinces où prévision et observation divergent le plus.
 
 <!-- SOURCES DES CHIFFRES

@@ -1,16 +1,16 @@
 # 4. Méthode
 
-## 4.1 La cible et le découpage
+## 4.1 Cible et découpage
 
-Nous prévoyons le **taux d'abandon publié par la DGESS** dans les annuaires statistiques du primaire, sur le cycle CP1 à CM1. Le CM2 n'entre pas dans le calcul, car l'annuaire ne publie pas d'abandon pour cette classe. Pour chaque province, année et sexe, les taux des cinq classes sont combinés en une moyenne pondérée par les élèves de chaque classe à la rentrée. Quand les effectifs manquent, nous prenons la moyenne simple (3 lignes sur 135 en 2022, aucune les autres années). Ce taux garde les conventions du producteur : fermetures d'écoles comptées comme abandons, taux négatifs publiés à 0.
+Nous prévoyons le **taux d'abandon publié par la DGESS** dans les annuaires statistiques du primaire, sur le cycle CP1 à CM1. Le CM2 n'entre pas dans le calcul, car l'annuaire ne publie pas d'abandon pour cette classe. Pour chaque province, année et sexe, les taux des cinq classes sont combinés en une moyenne pondérée par les élèves de chaque classe à la rentrée. Quand les effectifs manquent, nous prenons la moyenne simple (3 lignes sur 135 en 2022, aucune les autres années). Ce taux garde les conventions du producteur, avec les fermetures d'écoles comptées comme abandons et les taux négatifs publiés à 0.
 
-**Convention d'année.** `annee` est l'année de début de l'année scolaire : 2024 veut dire 2024/25, l'année pendant laquelle les élèves abandonnent. Le taux de l'année t paraît dans l'annuaire de l'année t+1. Celui de 2024/25 n'est donc pas encore connu : c'est l'année à prévoir.
+**Convention d'année.** `annee` est l'année de début de l'année scolaire. 2024 veut dire 2024/25, l'année pendant laquelle les élèves abandonnent. Le taux de l'année t paraît dans l'annuaire de l'année t+1. Celui de 2024/25 n'est donc pas encore connu, et c'est l'année à prévoir.
 
-**Découpage.** Les taux observés n'existent que dans les **45 anciennes provinces** (13 régions) : le modèle apprend et prévoit dans ce découpage. Le pipeline place ensuite les prévisions sur les 47 provinces de 2025 (partie 3.3). Les 4 provinces issues du Soum et de la Tapoa reprennent la prévision et l'intervalle de leur province d'origine et sont marquées « estimées ». Les régions (17 et 13) sont recalculées à partir des provinces, pondérées par les élèves, sans intervalle.
+**Découpage.** Les taux observés n'existent que dans les **45 anciennes provinces** (13 régions). Le modèle apprend et prévoit dans ce découpage. Le pipeline place ensuite les prévisions sur les 47 provinces de 2025 (partie 3.3). Les 4 provinces issues du Soum et de la Tapoa reprennent la prévision et l'intervalle de leur province d'origine et sont marquées « estimées ». Les régions (17 et 13) sont recalculées à partir des provinces, pondérées par les élèves, sans intervalle.
 
-## 4.2 Le protocole : choisir sans regarder le test
+## 4.2 Protocole de validation
 
-![Science des données : exploration, six modèles comparés par backtest, test sur 2023/24, prévision 2024/25 et son intervalle](../schemas/03_science_donnees.png)
+![Science des données : exploration, six modèles comparés par backtest, test sur 2023/24, prévision 2024/25 et son intervalle.](figures/science_donnees.png)
 
 | Rôle | Années (début de l'année scolaire) |
 |---|---|
@@ -23,9 +23,9 @@ Nous prévoyons le **taux d'abandon publié par la DGESS** dans les annuaires st
 2. **Fiabilité sur l'année de test.** Chaque modèle apprend sur 2016 à 2022 et prévoit 2023. Ce score, rapporté en partie 5, ne sert pas à choisir.
 3. **Prévision.** Le modèle retenu réapprend sur 2016 à 2023 et prévoit 2024.
 
-Nous rapportons la MAE, la RMSE (qui pénalise les grosses erreurs), le biais (positif quand le modèle surestime), la corrélation de rang de Spearman (l'ordre des provinces est-il retrouvé ?) et le **rappel du top 10** : combien des 10 provinces les plus touchées le modèle place aussi dans ses 10 premières.
+Nous rapportons la MAE, la RMSE (qui pénalise les grosses erreurs), le biais (positif quand le modèle surestime), la corrélation de rang de Spearman (ordre des provinces) et le **rappel du top 10**, soit le nombre des 10 provinces les plus touchées que le modèle place dans ses 10 premières.
 
-## 4.3 Les six modèles comparés
+## 4.3 Modèles comparés
 
 | Modèle | Ce qu'il fait |
 |---|---|
@@ -36,40 +36,40 @@ Nous rapportons la MAE, la RMSE (qui pénalise les grosses erreurs), le biais (p
 | `gbm` | Gradient boosting d'arbres sur les mêmes entrées ; il gère lui-même les valeurs manquantes. |
 | `gbm_robuste` | Même gradient boosting, avec une perte en erreur absolue, pour que les années de choc pèsent moins. |
 
-Les 24 variables sont toutes connues à la rentrée de l'année t :
+Les 24 variables sont toutes connues à la rentrée de l'année t.
 
-- historique : abandon en t-1 et en t-2 ; en t-1, abandon recalculé depuis les effectifs, redoublement, part des classes dont l'abandon est publié à 0, promotion du CM1, rapport des effectifs entre t et t-1 ;
-- offre scolaire : élèves, élèves par maître, élèves par salle, écoles, population de 5 à 14 ans ;
-- contexte : déplacés internes, dont enfants, déplacés pour 1 000 enfants de 5 à 14 ans, pauvreté ;
-- satellite : 8 composantes (ae_pc1 à ae_pc8) des images de l'année civile t-1.
+- Historique : abandon en t-1 et en t-2 ; en t-1, abandon recalculé depuis les effectifs, redoublement, part des classes dont l'abandon est publié à 0, promotion du CM1, rapport des effectifs entre t et t-1.
+- Offre scolaire : élèves, élèves par maître, élèves par salle, écoles, population de 5 à 14 ans.
+- Contexte : déplacés internes, dont enfants, déplacés pour 1 000 enfants de 5 à 14 ans, pauvreté.
+- Satellite : 8 composantes (ae_pc1 à ae_pc8) des images de l'année civile t-1.
 
-Les trois premiers modèles servent de références : un modèle plus riche ne vaut la peine que s'il les bat. Toutes les prévisions sont ramenées entre 0 et 100 %.
+Les trois premiers modèles servent de références. Un modèle plus riche ne vaut la peine que s'il les bat. Toutes les prévisions sont ramenées entre 0 et 100 %.
 
-## 4.4 La médiane l'emporte
+## 4.4 Modèle retenu
 
-Le modèle retenu est **`mediane_province`**, avec une MAE de backtest de 12,73 points, la plus faible des six. Les modèles riches font moins bien (ridge 16,20, gbm 17,81, gbm_robuste 15,30). Trois raisons l'expliquent.
+Le modèle retenu est **`mediane_province`**. Sa MAE de backtest, 12,73 points, est la plus faible des six. Les modèles riches font moins bien (ridge 16,20, gbm 17,81, gbm_robuste 15,30), pour trois raisons.
 
-- **Peu de données.** 45 provinces et sept années d'apprentissage ne suffisent pas à un modèle à 24 variables pour apprendre des liens stables.
-- **Des chocs.** Des taux de plus de 50 % existent dès 2017/18 (3 provinces). Ils culminent en 2020/21 (5 provinces) et 2021/22 (9 provinces, jusqu'à 100 %), avec les fermetures d'écoles. Les régressions apprennent ces niveaux extrêmes et surestiment ensuite ; la persistance les recopie l'année suivante.
-- **La médiane résiste aux extrêmes.** Une ou deux années de choc la déplacent à peine. Elle garde le niveau habituel de la province, qui classe mieux les années suivantes.
+- **Peu de données.** Avec 45 provinces et sept années d'apprentissage, un modèle à 24 variables ne peut pas apprendre de liens stables.
+- **Des chocs.** Des taux de plus de 50 % existent dès 2017/18 (3 provinces). Ils culminent en 2020/21 (5 provinces) et 2021/22 (9 provinces, jusqu'à 100 %), avec les fermetures d'écoles. Les régressions apprennent ces niveaux extrêmes et surestiment ensuite. La persistance les recopie l'année suivante.
+- **Une médiane stable.** Une ou deux années de choc la déplacent à peine. Elle garde le niveau habituel de la province, qui classe mieux les années suivantes.
 
-Avec des séries courtes et heurtées, une référence robuste est souvent la meilleure prévision. Nous retenons donc la médiane.
+Sur des séries courtes et heurtées, une référence robuste prévoit souvent mieux que les autres modèles. C'est le cas ici.
 
-## 4.5 L'intervalle de prévision
+## 4.5 Intervalle de prévision
 
-Chaque prévision a un **intervalle à 80 %**, tiré des erreurs du modèle retenu sur le backtest glissant. Nous prenons les quantiles 10 % et 90 % de l'erreur, mesurée sur l'échelle log(1 + taux), et les appliquons à la prévision : l'intervalle s'élargit avec le taux prévu, et ses bornes restent entre 0 et 100 %.
+Chaque prévision a un **intervalle à 80 %**, tiré des erreurs du modèle retenu sur le backtest glissant. Nous prenons les quantiles 10 % et 90 % de l'erreur, mesurée sur l'échelle log(1 + taux), et les appliquons à la prévision. L'intervalle s'élargit donc avec le taux prévu, et ses bornes restent entre 0 et 100 %.
 
-La règle est fixée une fois (les trois années de backtest les plus récentes) et appliquée deux fois, sans réglage : calibrée sur 2020 à 2022 pour mesurer la couverture sur 2023, puis sur 2021 à 2023 pour la prévision 2024. Choisir la construction qui couvre le mieux l'année de test rendrait la couverture annoncée trop belle, et elle ne dirait plus rien d'une année nouvelle. C'est pourquoi nous avons écarté, pendant la mise au point, une variante calibrée sur la seule dernière année : elle avait été choisie après avoir vu l'année de test. Limite : la même paire de quantiles vaut pour toutes les provinces.
+La règle est fixée une fois (les trois années de backtest les plus récentes) et appliquée deux fois, sans réglage. Elle est calibrée sur 2020 à 2022 pour mesurer la couverture sur 2023, puis sur 2021 à 2023 pour la prévision 2024. Une variante calibrée sur la seule dernière année a été écartée, car elle avait été choisie après avoir vu l'année de test. La même paire de quantiles vaut pour toutes les provinces.
 
-## 4.6 Les classes de risque
+## 4.6 Classes de risque
 
-L'atlas range chaque prévision selon le taux prévu, arrondi à une décimale comme il est affiché : **faible** sous 5 %, **modéré** de 5 à moins de 10 %, **élevé** de 10 à moins de 20 %, **très élevé** à 20 % et plus. Ces seuils sont des repères de lecture fixés avec le modèle, pas appris sur les données.
+L'atlas range chaque prévision selon le taux prévu, arrondi à une décimale comme il est affiché : **faible** sous 5 %, **modéré** de 5 à moins de 10 %, **élevé** de 10 à moins de 20 %, **très élevé** à 20 % et plus. Ces seuils sont des repères de lecture fixés avec le modèle. Ils ne sont pas appris sur les données.
 
-## 4.7 Les variables écartées
+## 4.7 Variables écartées
 
-- **Écoles fermées** (`ecoles_fermees`, `part_ecoles_fermees`) : écartées de tous les modèles. L'INSD les publie par année civile. La table de travail les joint déjà avec l'année civile précédente (t-1), seule connue à la rentrée, mais la date exacte de mesure de ces chiffres n'est pas établie. Le détail figure dans `docs/dictionnaire_donnees.md`.
-- **Variables vides au test ou à la prévision** : aucune dans la table utilisée. Une telle variable serait retirée, car le modèle n'en verrait que des valeurs imputées.
-- **Modèle retenu** : `mediane_province` ne lit aucune variable de contexte, seulement l'historique d'abandon de la province.
+- **Écoles fermées** (`ecoles_fermees`, `part_ecoles_fermees`), écartées de tous les modèles. L'INSD les publie par année civile. La table de modélisation les joint déjà avec l'année civile précédente (t-1), seule connue à la rentrée, mais la date exacte de mesure de ces chiffres n'est pas établie. Le détail figure dans `docs/dictionnaire_donnees.md`.
+- **Variables vides au test ou à la prévision.** Il n'y en a aucune dans la table utilisée. Une telle variable serait retirée, car le modèle n'en verrait que des valeurs imputées.
+- **Variables du modèle retenu.** `mediane_province` ne lit aucune variable de contexte, seulement l'historique d'abandon de la province.
 
 <!-- SOURCES DES CHIFFRES
 - Cible CP1 à CM1, pondérée par les élèves : data/gold/livraison_v3/LISEZ-MOI.txt (y_abandon) ; data/gold/livraison_v3/dim_indicator, ligne abandon_primaire, colonne description ; docs/dictionnaire_donnees.md, feat_province_annee, colonne y_abandon.

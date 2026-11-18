@@ -2,7 +2,9 @@
 
 ## 2.1 Sources utilisées
 
-Nous partons des fichiers remis par les organisateurs (fichier principal et Data Pack). Nous n'ajoutons une source extérieure que si elle est publique, sous licence ouverte et utile à une question précise. Chaque fichier lu est copié tel quel dans la couche bronze, avec son adresse d'origine, sa licence et son empreinte SHA-256. Chaque source a sa fiche dans `docs/sources/` (adresse exacte, mode d'extraction, contrôles).
+Nous partons des fichiers remis par les organisateurs (fichier principal et Data Pack). Une source extérieure n'est ajoutée que si elle est publique, sous licence ouverte et utile à une question précise. Chaque fichier lu est copié tel quel dans la couche bronze, avec son adresse d'origine, sa licence et son empreinte SHA-256. Chaque source a sa fiche dans `docs/sources/` (adresse exacte, mode d'extraction, contrôles).
+
+Deux sources sont lues et nettoyées mais restent hors de l'entrepôt : les rapports mensuels de l'éducation en situation d'urgence (ST-ESU, nov. 2021 à févr. 2026) et l'EDS 2021. Les écoles fermées viennent des annuaires de l'INSD, qui citent ces rapports. ACLED n'est pas utilisé, car sa licence restreint l'usage en apprentissage automatique et interdit la redistribution.
 
 | Source | Producteur, publication | Années | Maille | Licence | Usage |
 |---|---|---|---|---|---|
@@ -16,14 +18,13 @@ Nous partons des fichiers remis par les organisateurs (fichier principal et Data
 | Personnes déplacées internes (Data Pack) | CONASUR, via HDX | 46 situations, janv. 2019 à mars 2023 | commune, servie par province | usage réservé au concours | variable de contexte |
 | Profils régionaux de pauvreté (Data Pack) | INSD | 2019 | 34 provinces | usage réservé au concours | variable de contexte |
 
-Deux sources sont lues et nettoyées sans entrer dans l'entrepôt : les rapports mensuels de l'éducation en situation d'urgence (ST-ESU, nov. 2021 à févr. 2026) et l'EDS 2021. Les écoles fermées viennent des annuaires de l'INSD, qui citent ces rapports. Nous n'avons pas pris ACLED : sa licence restreint l'usage en apprentissage automatique et interdit la redistribution.
 
-## 2.2 Limites
+## 2.2 Limites des données
 
-- **Huit années observées.** Les taux d'abandon par province couvrent 2016/17 à 2023/24. Comme l'abandon d'une année paraît dans l'annuaire suivant, aucune valeur n'existe encore pour 2024/25, l'année que nous prévoyons.
-- **Deux découpages.** Toutes les séries publiées sont dans l'ancien découpage (45 provinces, 13 régions), alors que la carte suit celui de 2025 (47 provinces, 17 régions). Le Soum et la Tapoa ont été scindés en deux : leurs quatre nouvelles provinces n'ont pas de série propre et reprennent la valeur de la province d'origine, avec la mention « estimée ».
-- **Conventions du producteur.** Quand le calcul par flux donne un taux négatif, la DGESS publie 0 : c'est le cas de 764 valeurs sur 5 400 (classes CP1 à CM1, 14 %). Les fermetures d'écoles pour insécurité sont comptées comme abandons. Nous gardons ces conventions et calculons à côté, pour contrôle, un taux recalculé qui garde son signe.
-- **Valeurs écartées par les contrôles.** Dans les annuaires de l'INSD, environ 3 100 valeurs figurent deux fois avec des chiffres différents, souvent à cause d'une année d'en-tête répétée ; nous les laissons de côté plutôt que de choisir. Sur 8 901 comparaisons entre la somme des communes et le total imprimé de la province, 552 dépassent 2 % d'écart. Elles sont listées dans le journal de lecture, sans correction.
+- **Huit années observées.** Les taux d'abandon par province couvrent 2016/17 à 2023/24. L'abandon d'une année paraît dans l'annuaire suivant, donc aucune valeur n'existe encore pour 2024/25, l'année prévue.
+- **Deux découpages.** Toutes les séries publiées suivent l'ancien découpage (45 provinces, 13 régions). La carte suit celui de 2025 (47 provinces, 17 régions). Le Soum et la Tapoa ont été scindés en deux. Leurs quatre nouvelles provinces n'ont pas de série propre et reprennent la valeur de la province d'origine, avec la mention « estimée ».
+- **Conventions du producteur.** Quand le calcul par flux donne un taux négatif, la DGESS publie 0. C'est le cas de 764 valeurs sur 5 400 (classes CP1 à CM1, 14 %). Les fermetures d'écoles pour insécurité sont comptées comme abandons. Nous gardons ces conventions et calculons à côté, pour contrôle, un taux recalculé qui garde son signe.
+- **Valeurs écartées.** Dans les annuaires de l'INSD, environ 3 100 valeurs figurent deux fois avec des chiffres différents, souvent à cause d'une année d'en-tête répétée. Nous les laissons de côté plutôt que de choisir. Sur 8 901 comparaisons entre la somme des communes et le total imprimé de la province, 552 dépassent 2 % d'écart. Elles sont listées dans le journal de lecture, sans correction.
 - **Contexte incomplet.** Les déplacés s'arrêtent à la situation de mars 2023. La pauvreté n'a qu'une date (2019) et couvre 34 provinces sur 45. Les écoles fermées sont publiées par année civile, sans date de mesure établie, et restent hors des modèles (partie 4.7).
 - **Populations estimées.** COD-PS et WorldPop sont des projections et des modèles, pas des recensements. Les deux concordent à 1,5 % près au niveau national pour les 5 à 14 ans, mais ne voient sans doute pas les déplacements récents.
 
