@@ -1,26 +1,24 @@
 # 1. Le défi
 
-## La question
+## 1.1 La question
 
-Défi 1 du Data Challenge Burkina 2026 : « Où le risque de décrochage est-il le plus fort, par région, et comment l'anticiper ? »
+Le Défi 1 du Data Challenge Burkina 2026 pose la question : « Où le risque de décrochage est-il le plus fort, par région, et comment l'anticiper ? »
 
-Nous y répondons au niveau le plus fin que les données publiques permettent : la province. Une moyenne régionale cache de grands écarts. Dans une même région, une province peut être très touchée et sa voisine beaucoup moins.
+Nous y répondons au niveau le plus fin que permettent les données publiques, la province. Une moyenne régionale cache de grands écarts : dans une même région, une province peut être très touchée et sa voisine beaucoup moins.
 
-## L'enjeu
+## 1.2 L'enjeu
 
-Au Burkina Faso, les fermetures d'écoles liées à l'insécurité ont fait bondir l'abandon dans certaines provinces. Ces fermetures sont comptées comme abandons dans les annuaires. Les moyens pour agir (visites, appui aux écoles, accueil des élèves déplacés) sont limités. Il faut donc savoir où les envoyer en premier, et le savoir à la rentrée, avant que l'année ne soit perdue.
+Les fermetures d'écoles liées à l'insécurité ont fait bondir l'abandon dans certaines provinces, et les annuaires les comptent comme abandons. Les moyens d'agir (visites, appui aux écoles, accueil des élèves déplacés) sont limités. Il faut savoir où les envoyer en premier, et le savoir à la rentrée.
 
-Or le taux d'abandon d'une année n'est publié qu'un an plus tard, dans l'annuaire suivant de la DGESS. Au moment de décider, on ne connaît que le passé. D'où le besoin d'une prévision, avec son incertitude.
+Or le taux d'abandon d'une année n'est publié qu'un an plus tard, dans l'annuaire suivant de la DGESS. Au moment de décider, on ne connaît que le passé. Il faut donc une prévision, avec son incertitude.
 
-## Ce que nous mesurons
+## 1.3 Ce que nous mesurons et ce que nous livrons
 
-Le taux d'abandon publié par la DGESS (annuaires statistiques du primaire), sur le cycle CP1 à CM1, par province, par année scolaire et par sexe (filles, garçons, ensemble). La partie 4 détaille la cible et la convention d'année.
+Nous suivons le taux d'abandon publié par la DGESS dans les annuaires statistiques du primaire, sur le cycle CP1 à CM1, par province, par année scolaire et par sexe (filles, garçons, ensemble). La partie 4 précise la cible et la convention d'année.
 
-## Ce que l'équipe livre
-
-1. **Un atlas en ligne.** Une carte des provinces et des régions, dans le découpage d'avant 2025 (13 régions) et dans celui de 2025 (17 régions, 47 provinces). Elle montre les taux observés, la prévision avec son intervalle, le rang de chaque province et sa classe de risque. L'interface existe en français et en mooré (traduction automatique, signalée par un bandeau). Lien : https://atlas-decrochage.onrender.com.
-2. **Une prévision par province** pour l'année scolaire 2024/25, la première année dont le taux n'est pas encore publié. Chaque prévision a un intervalle à 80 %. La méthode et sa fiabilité sont décrites en parties 4 et 5.
-3. **Des fiches par province**, imprimables, qui résument la situation et la prévision en langage simple, avec une version audio en mooré pour les lecteurs qui ne lisent pas le français.
+1. **Un atlas en ligne** : https://atlas-decrochage.onrender.com. La carte couvre les provinces et les régions dans le découpage d'avant 2025 (13 régions) et dans celui de 2025 (17 régions, 47 provinces). Elle montre les taux observés, la prévision avec son intervalle, le rang de chaque province et sa classe de risque. L'interface existe en français et en mooré ; la version mooré est une traduction automatique, signalée par un bandeau.
+2. **Une prévision par province** pour l'année scolaire 2024/25, la première dont le taux n'est pas encore publié, avec un intervalle à 80 %.
+3. **Des fiches par province**, imprimables, qui résument la situation et la prévision en langage simple. Une version audio en mooré sert ceux qui ne lisent pas le français.
 
 La partie 6 dit où le risque est le plus fort et comment utiliser ces outils pour l'anticiper.
 
