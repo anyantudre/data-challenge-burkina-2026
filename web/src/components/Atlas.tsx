@@ -18,7 +18,7 @@ import { useT } from "@/lib/i18n";
 import { closestAtLevel, indicatorAtLevel, isForecastable } from "@/lib/indicators";
 import { mapBus as defaultBus, useMapState, useMapUrlSync, type MapBus } from "@/lib/mapBus";
 import { commonLevel } from "@/lib/agent";
-import { isFlagged, isNeutral, rankIndex, rankUnits, type RankedUnit } from "@/lib/ranking";
+import { isFlagged, isNeutral, rankIndex, rankUnits, sharedEstimates, type RankedUnit } from "@/lib/ranking";
 import { LEVELS, type GeoLevel, type Indicator, type IndicatorValues, type Level, type UnitProperties, type ValueRow } from "@/lib/types";
 import Controls from "./Controls";
 import { isTyping, type CommandUnits, type ShellCommand } from "./shell/AppShell";
@@ -624,6 +624,20 @@ export default function Atlas({
     add(selected);
     for (const u of highlightedHere) add(u.pcode);
     for (const r of ranked.filter((x) => !x.unranked).slice(0, LABEL_TOP)) add(r.pcode);
+    // Estimated twins (provinces split in 2025, same value as their former province) are labelled
+    // together or not at all: one name alone would read as the only unit at that rate. A group that
+    // does not fit in LABEL_MAX is dropped, so the higher-ranked labels already in the list stay.
+    for (const g of sharedEstimates(ranked)) {
+      const inList = g.pcodes.filter((p) => out.includes(p));
+      if (!inList.length || inList.length === g.pcodes.length) continue;
+      const missing = g.pcodes.filter((p) => !out.includes(p));
+      if (out.length + missing.length <= LABEL_MAX) {
+        const at = Math.max(...inList.map((p) => out.indexOf(p))) + 1;
+        out.splice(at, 0, ...missing);
+      } else {
+        for (const p of inList) if (p !== selected) out.splice(out.indexOf(p), 1);
+      }
+    }
     return out;
   }, [selected, highlightedHere, ranked]);
 
