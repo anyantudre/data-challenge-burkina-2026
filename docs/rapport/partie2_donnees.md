@@ -6,7 +6,7 @@ Nous partons des fichiers remis par les organisateurs (fichier principal et Data
 
 | Source | Producteur, publication | Années | Maille | Licence | Usage |
 |---|---|---|---|---|---|
-| Fichier principal du challenge (Excel) | DGESS (MEBAPLN), *Données statistiques préscolaire et primaire 2016-2025*, remis le 9 nov. 2026 | 2015/16 à 2024/25 | 13 anciennes régions, national | non précisée ; usage réservé au concours | contrôle des totaux régionaux, indicateurs régionaux de l'atlas |
+| Fichier principal du challenge (Excel) | DGESS (MEBAPLN), *Données statistiques préscolaire et primaire 2016-2025*, publié sur la plateforme le 9 nov. 2026 | 2015/16 à 2024/25 | 13 anciennes régions, national | non précisée ; usage réservé au concours | contrôle des totaux régionaux, indicateurs régionaux de l'atlas |
 | Annuaires statistiques du primaire (PDF, Data Pack) | DGESS (MEBAPLN), CNS 521 à 526, 529 et 530 | annuaires 2017/18 à 2024/25, soit les abandons de 2016/17 à 2023/24 | 45 provinces × classe × sexe | usage réservé au concours | **cible du modèle** (taux d'abandon), effectifs, enseignants, salles, écoles |
 | Annuaires statistiques régionaux 2024 (PDF) | INSD, directions régionales, mai 2026 | 2013/14 à 2023/24 | commune, province | non précisée | indicateurs par commune et par province (effectifs, TBS, achèvement, CEP) |
 | Limites administratives COD-AB v03 | OCHA, via HDX, valides depuis le 1er août 2025 | 2025 | 17 régions, 47 provinces, 351 communes | CC BY-IGO | carte, passage entre ancien et nouveau découpage |

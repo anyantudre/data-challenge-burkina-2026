@@ -1,4 +1,4 @@
-"""Assemble le rapport (rapport.md) à partir des sept parties, puis le PDF (rapport.pdf) avec XeLaTeX.
+"""Assemble le rapport (rapport.md) à partir des sept parties, puis le PDF (rapport.pdf) avec LuaLaTeX.
 
     python docs/rapport/construire_pdf.py                  # couverture A (classique)
     python docs/rapport/construire_pdf.py --couverture B   # bandeau bleu
@@ -6,9 +6,9 @@
     python docs/rapport/construire_pdf.py --apercus DOSSIER  # page 1 des trois couvertures en PNG (100 dpi)
 
 Étapes : parties 1 à 7 -> rapport.md ; Markdown -> LaTeX (convertisseur ci-dessous, sans les
-commentaires HTML des blocs SOURCES DES CHIFFRES) ; XeLaTeX (trois passes pour la table des matières).
+commentaires HTML des blocs SOURCES DES CHIFFRES) ; LuaLaTeX (trois passes pour la table des matières).
 Le logo SVG est converti en PDF vectoriel par Chrome sans tête.
-Dépendances : XeLaTeX (MiKTeX ou TeX Live) avec les polices Source Serif 4 et Source Sans 3,
+Dépendances : LuaLaTeX (MiKTeX ou TeX Live) avec les polices Source Serif 4 et Source Sans 3,
 Chrome, PyMuPDF pour les aperçus.
 """
 
@@ -63,7 +63,11 @@ EN_BREF = r"""
 """
 
 PREAMBULE = r"""
+\DocumentMetadata{tagging=on}
 \documentclass[10pt,a4paper]{article}
+% Real space characters between words, so that a copy of the text keeps its spaces (LuaLaTeX).
+\usepackage{tagpdf}
+\tagpdfsetup{interwordspace=true}
 \usepackage{fontspec}
 \usepackage[french]{babel}
 \setmainfont{Source Serif 4}[Numbers=Lining]
@@ -432,14 +436,14 @@ def logo_pdf(chrome: str) -> Path:
     return cible
 
 
-def xelatex(nom: str) -> Path:
+def lualatex(nom: str) -> Path:
     for _ in range(3):
-        r = subprocess.run(["xelatex", "-interaction=nonstopmode", "-halt-on-error", f"{nom}.tex"],
+        r = subprocess.run(["lualatex", "-interaction=nonstopmode", "-halt-on-error", f"{nom}.tex"],
                            cwd=BUILD, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode:
             journal = (BUILD / f"{nom}.log").read_text(encoding="utf-8", errors="replace")
             erreurs = [l for l in journal.splitlines() if l.startswith("!")][:5]
-            raise SystemExit(f"xelatex a échoué : {erreurs}")
+            raise SystemExit(f"lualatex a échoué : {erreurs}")
     return BUILD / f"{nom}.pdf"
 
 
@@ -450,7 +454,7 @@ def construire(couverture: str, chrome: str) -> Path:
     corps = Convertisseur().convertir(assembler())
     nom = f"rapport_{couverture}"
     (BUILD / f"{nom}.tex").write_text(document(corps, couverture), encoding="utf-8")
-    return xelatex(nom)
+    return lualatex(nom)
 
 
 def main() -> None:

@@ -38,3 +38,4 @@ docs/schemas/directions/
 docs/schemas/src/direction_a_cycle_de_vie.py
 docs/schemas/src/direction_c_etl.py
 docs/schemas/src/direction_d_medallion.py
+docs/rapport/declaration_ia_brouillon.md
