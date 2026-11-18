@@ -8,7 +8,7 @@ services:
     plan: free
     image:
       # Private registry only; the registry credential is created in the Render dashboard.
-      url: REGISTRE_PRIVE/atlas-api:latest
+      url: ghcr.io/OWNER/atlas-api:latest
       creds:
         fromRegistryCreds:
           name: registre-prive
@@ -52,7 +52,7 @@ services:
       - key: STATIC_EXPORT
         value: "1"
       - key: NEXT_PUBLIC_API_URL
-        value: https://atlas-api.onrender.com
+        value: https://atlas-api-luns.onrender.com
       - key: NEXT_PUBLIC_DEMO_FALLBACK
         value: "0"
     headers:
