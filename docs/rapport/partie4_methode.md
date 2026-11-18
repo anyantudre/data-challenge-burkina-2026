@@ -21,6 +21,8 @@ Le pipeline place ensuite les prévisions sur les **47 provinces de 2025** :
 
 ## 4.3 Le protocole : choisir sans regarder le test
 
+![Science des données : exploration, six modèles comparés par backtest, test sur 2023/24, prévision 2024/25 et son intervalle](../schemas/03_science_donnees.png)
+
 La table de travail est découpée dans le temps :
 
 | Rôle | Années (début de l'année scolaire) |
