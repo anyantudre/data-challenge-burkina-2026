@@ -1,29 +1,16 @@
 # 4. Méthode
 
-## 4.1 La cible
+## 4.1 La cible et le découpage
 
-Nous prévoyons le **taux d'abandon publié par la DGESS** dans les annuaires statistiques du primaire, sur le **cycle CP1 à CM1**. Le CM2 n'entre pas dans le calcul : l'annuaire ne publie pas d'abandon pour cette classe. Pour chaque province, année et sexe, les taux des cinq classes sont combinés en une moyenne pondérée par les élèves de chaque classe à la rentrée. Quand les effectifs manquent, on prend la moyenne simple (3 lignes sur 135 en 2022, aucune les autres années).
+Nous prévoyons le **taux d'abandon publié par la DGESS** dans les annuaires statistiques du primaire, sur le cycle CP1 à CM1. Le CM2 n'entre pas dans le calcul, car l'annuaire ne publie pas d'abandon pour cette classe. Pour chaque province, année et sexe, les taux des cinq classes sont combinés en une moyenne pondérée par les élèves de chaque classe à la rentrée. Quand les effectifs manquent, nous prenons la moyenne simple (3 lignes sur 135 en 2022, aucune les autres années). Ce taux garde les conventions du producteur : fermetures d'écoles comptées comme abandons, taux négatifs publiés à 0.
 
-**Convention d'année.** `annee` est l'année de début de l'année scolaire : 2024 veut dire 2024/25. C'est l'année **pendant** laquelle les élèves abandonnent. Le taux de l'année t est publié dans l'annuaire de l'année t+1. Le taux de 2024/25 n'est donc pas encore connu : c'est l'année à prévoir.
+**Convention d'année.** `annee` est l'année de début de l'année scolaire : 2024 veut dire 2024/25, l'année pendant laquelle les élèves abandonnent. Le taux de l'année t paraît dans l'annuaire de l'année t+1. Celui de 2024/25 n'est donc pas encore connu : c'est l'année à prévoir.
 
-Deux particularités du taux publié, à garder en tête :
-- les fermetures d'écoles pour insécurité sont comptées comme abandons ;
-- un taux qui serait négatif (plus d'élèves entrés que sortis) est publié à 0.
+**Découpage.** Les taux observés n'existent que dans les **45 anciennes provinces** (13 régions) : le modèle apprend et prévoit dans ce découpage. Le pipeline place ensuite les prévisions sur les 47 provinces de 2025 (partie 3.3). Les 4 provinces issues du Soum et de la Tapoa reprennent la prévision et l'intervalle de leur province d'origine et sont marquées « estimées ». Les régions (17 et 13) sont recalculées à partir des provinces, pondérées par les élèves, sans intervalle.
 
-## 4.2 Le découpage géographique
-
-Les taux observés n'existent que dans le découpage des annuaires : **45 anciennes provinces**, 13 régions. Le modèle apprend et prévoit donc dans ce découpage.
-
-Le pipeline place ensuite les prévisions sur les **47 provinces de 2025** :
-- les 43 provinces inchangées gardent leur valeur ;
-- les 4 provinces issues du Soum et de la Tapoa reprennent la prévision et l'intervalle de la province d'origine, et sont marquées « estimées » ;
-- les 17 régions de 2025 et les 13 anciennes régions sont recalculées à partir des provinces, pondérées par les élèves, sans intervalle.
-
-## 4.3 Le protocole : choisir sans regarder le test
+## 4.2 Le protocole : choisir sans regarder le test
 
 ![Science des données : exploration, six modèles comparés par backtest, test sur 2023/24, prévision 2024/25 et son intervalle](../schemas/03_science_donnees.png)
-
-La table de travail est découpée dans le temps :
 
 | Rôle | Années (début de l'année scolaire) |
 |---|---|
@@ -32,61 +19,56 @@ La table de travail est découpée dans le temps :
 | Test, gardé de côté | 2023 (2023/24) |
 | Prévision | 2024 (2024/25) |
 
-1. **Sélection par backtest glissant.** Pour chaque année y du backtest, chaque modèle apprend sur les années avant y et prévoit y. On garde au moins deux années pour apprendre. L'erreur absolue moyenne (MAE, en points de pourcentage) sur les trois années désigne le modèle retenu.
-2. **Fiabilité sur l'année de test.** Chaque modèle apprend sur 2016 à 2022 et prévoit 2023. Ce score est rapporté en partie 5. Il ne sert pas à choisir.
+1. **Sélection par backtest glissant.** Pour chaque année y du backtest, chaque modèle apprend sur les années avant y (au moins deux) et prévoit y. L'erreur absolue moyenne (MAE, en points de pourcentage) sur les trois années désigne le modèle retenu.
+2. **Fiabilité sur l'année de test.** Chaque modèle apprend sur 2016 à 2022 et prévoit 2023. Ce score, rapporté en partie 5, ne sert pas à choisir.
 3. **Prévision.** Le modèle retenu réapprend sur 2016 à 2023 et prévoit 2024.
 
-Mesures rapportées : MAE, RMSE (pénalise les grosses erreurs), biais (positif quand le modèle surestime), corrélation de rang de Spearman (l'ordre des provinces est-il retrouvé ?) et **rappel du top 10** (combien des 10 provinces les plus touchées le modèle place aussi dans ses 10 premières).
+Nous rapportons la MAE, la RMSE (qui pénalise les grosses erreurs), le biais (positif quand le modèle surestime), la corrélation de rang de Spearman (l'ordre des provinces est-il retrouvé ?) et le **rappel du top 10** : combien des 10 provinces les plus touchées le modèle place aussi dans ses 10 premières.
 
-## 4.4 Les six modèles comparés
+## 4.3 Les six modèles comparés
 
 | Modèle | Ce qu'il fait |
 |---|---|
-| `persistance` | Reprend le dernier taux connu de la province (année t-1). Sans valeur, prend la moyenne de la province. |
+| `persistance` | Reprend le dernier taux connu de la province (année t-1) ; sans valeur, la moyenne de la province. |
 | `moyenne_province` | Moyenne des taux passés de la province, pour le même sexe. |
 | `mediane_province` | Médiane des taux passés de la province, pour le même sexe. |
-| `ridge` | Régression linéaire pénalisée. Entrées : le sexe et 24 variables (liste ci-dessous). Valeurs manquantes remplacées par la médiane, avec un indicateur de manque. |
+| `ridge` | Régression linéaire pénalisée sur le sexe et 24 variables ; valeurs manquantes remplacées par la médiane, avec un indicateur de manque. |
 | `gbm` | Gradient boosting d'arbres sur les mêmes entrées ; il gère lui-même les valeurs manquantes. |
-| `gbm_robuste` | Même gradient boosting, avec une perte en erreur absolue : les années de choc pèsent moins dans l'apprentissage. |
+| `gbm_robuste` | Même gradient boosting, avec une perte en erreur absolue, pour que les années de choc pèsent moins. |
 
-Les 24 variables, toutes connues à la rentrée de l'année t :
+Les 24 variables sont toutes connues à la rentrée de l'année t :
+
 - historique : abandon en t-1 et en t-2 ; en t-1, abandon recalculé depuis les effectifs, redoublement, part des classes dont l'abandon est publié à 0, promotion du CM1, rapport des effectifs entre t et t-1 ;
 - offre scolaire : élèves, élèves par maître, élèves par salle, écoles, population de 5 à 14 ans ;
 - contexte : déplacés internes, dont enfants, déplacés pour 1 000 enfants de 5 à 14 ans, pauvreté ;
 - satellite : 8 composantes (ae_pc1 à ae_pc8) des images de l'année civile t-1.
 
-Les trois premiers modèles sont des références : un modèle plus riche ne vaut la peine que s'il les bat. Les prévisions sont ramenées entre 0 et 100 %.
+Les trois premiers modèles servent de références : un modèle plus riche ne vaut la peine que s'il les bat. Toutes les prévisions sont ramenées entre 0 et 100 %.
 
-## 4.5 Résultat assumé : la médiane l'emporte
+## 4.4 La médiane l'emporte
 
-Le modèle retenu est **`mediane_province`** : MAE de backtest de 12,73 points, la plus faible des six. Les modèles riches font moins bien (ridge 16,20, gbm 17,81, gbm_robuste 15,30). Nous l'expliquons ainsi :
+Le modèle retenu est **`mediane_province`**, avec une MAE de backtest de 12,73 points, la plus faible des six. Les modèles riches font moins bien (ridge 16,20, gbm 17,81, gbm_robuste 15,30). Trois raisons l'expliquent.
 
-- **Peu de données.** 45 provinces et sept années d'apprentissage. C'est trop peu pour qu'un modèle à 24 variables apprenne des liens stables.
-- **Des chocs.** Des taux de plus de 50 % existent dès 2017/18 (3 provinces). Ils culminent en 2020/21 (5 provinces) et 2021/22 (9 provinces, jusqu'à 100 %), avec les fermetures d'écoles. Les régressions apprennent ces niveaux extrêmes et surestiment ensuite. La persistance les recopie l'année suivante.
-- **La médiane résiste aux extrêmes.** Une ou deux années de choc ne la déplacent presque pas. Elle garde le niveau habituel de la province, qui classe mieux les années suivantes.
+- **Peu de données.** 45 provinces et sept années d'apprentissage ne suffisent pas à un modèle à 24 variables pour apprendre des liens stables.
+- **Des chocs.** Des taux de plus de 50 % existent dès 2017/18 (3 provinces). Ils culminent en 2020/21 (5 provinces) et 2021/22 (9 provinces, jusqu'à 100 %), avec les fermetures d'écoles. Les régressions apprennent ces niveaux extrêmes et surestiment ensuite ; la persistance les recopie l'année suivante.
+- **La médiane résiste aux extrêmes.** Une ou deux années de choc la déplacent à peine. Elle garde le niveau habituel de la province, qui classe mieux les années suivantes.
 
-Avec des séries courtes et heurtées, une référence robuste est souvent la meilleure prévision. Nous l'assumons.
+Avec des séries courtes et heurtées, une référence robuste est souvent la meilleure prévision. Nous retenons donc la médiane.
 
-## 4.6 L'intervalle de prévision
+## 4.5 L'intervalle de prévision
 
-Chaque prévision a un **intervalle à 80 %**, tiré des erreurs du modèle retenu sur le backtest glissant. On prend les quantiles 10 % et 90 % de l'erreur, mesurée sur l'échelle log(1 + taux), puis on les applique à la prévision. L'intervalle s'élargit ainsi avec le taux prévu. Les bornes restent entre 0 et 100 %.
+Chaque prévision a un **intervalle à 80 %**, tiré des erreurs du modèle retenu sur le backtest glissant. Nous prenons les quantiles 10 % et 90 % de l'erreur, mesurée sur l'échelle log(1 + taux), et les appliquons à la prévision : l'intervalle s'élargit avec le taux prévu, et ses bornes restent entre 0 et 100 %.
 
-La règle est fixée une fois : les trois années de backtest les plus récentes. Elle est appliquée deux fois, sans réglage :
-- pour juger l'intervalle sur le test, on calibre sur 2020 à 2022, puis on mesure la couverture sur 2023 ;
-- pour la prévision 2024, on applique la même règle au moment de prévoir, donc sur 2021 à 2023.
+La règle est fixée une fois (les trois années de backtest les plus récentes) et appliquée deux fois, sans réglage : calibrée sur 2020 à 2022 pour mesurer la couverture sur 2023, puis sur 2021 à 2023 pour la prévision 2024. Choisir la construction qui couvre le mieux l'année de test rendrait la couverture annoncée trop belle, et elle ne dirait plus rien d'une année nouvelle. C'est pourquoi nous avons écarté, pendant la mise au point, une variante calibrée sur la seule dernière année : elle avait été choisie après avoir vu l'année de test. Limite : la même paire de quantiles vaut pour toutes les provinces.
 
-Pourquoi cette discipline ? Si l'on essayait plusieurs façons de construire l'intervalle et qu'on gardait celle qui couvre le mieux l'année de test, la couverture annoncée serait trop belle : elle aurait été choisie pour réussir ce test précis. Elle ne dirait plus rien d'une année nouvelle. C'est pourquoi, lors de la mise au point, une variante calibrée sur la seule dernière année a été écartée : elle avait été choisie après avoir vu l'année de test. L'intervalle retenu est calibré en glissant sur les années de backtest.
-
-Limite : la même paire de quantiles vaut pour toutes les provinces.
-
-## 4.7 Les classes de risque
+## 4.6 Les classes de risque
 
 L'atlas range chaque prévision selon le taux prévu, arrondi à une décimale comme il est affiché : **faible** sous 5 %, **modéré** de 5 à moins de 10 %, **élevé** de 10 à moins de 20 %, **très élevé** à 20 % et plus. Ces seuils sont des repères de lecture fixés avec le modèle, pas appris sur les données.
 
-## 4.8 Les variables écartées
+## 4.7 Les variables écartées
 
-- **Écoles fermées** (`ecoles_fermees`, `part_ecoles_fermees`) : écartées de tous les modèles. L'INSD les publie par année civile. La table de travail les joint déjà avec l'année civile précédente (t-1), seule connue à la rentrée, mais la date exacte de mesure de ces chiffres n'est pas confirmée : la variable reste donc hors des modèles. Le détail est dans le dictionnaire de données (`docs/dictionnaire_donnees.md`, table `feat_province_annee`, ligne `ecoles_fermees`).
-- **Variables vides au test ou à la prévision** : aucune dans la table utilisée. Une variable vide au moment de prévoir serait retirée : le modèle ne verrait que des valeurs imputées.
+- **Écoles fermées** (`ecoles_fermees`, `part_ecoles_fermees`) : écartées de tous les modèles. L'INSD les publie par année civile. La table de travail les joint déjà avec l'année civile précédente (t-1), seule connue à la rentrée, mais la date exacte de mesure de ces chiffres n'est pas établie. Le détail figure dans `docs/dictionnaire_donnees.md`.
+- **Variables vides au test ou à la prévision** : aucune dans la table utilisée. Une telle variable serait retirée, car le modèle n'en verrait que des valeurs imputées.
 - **Modèle retenu** : `mediane_province` ne lit aucune variable de contexte, seulement l'historique d'abandon de la province.
 
 <!-- SOURCES DES CHIFFRES

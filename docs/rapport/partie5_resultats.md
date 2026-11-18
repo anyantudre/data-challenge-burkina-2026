@@ -1,12 +1,12 @@
 # 5. Résultats
 
-Taux à une décimale, arrondis comme dans l'atlas ; erreurs des modèles à deux décimales, en points de pourcentage.
-
-La solution est un atlas en ligne (https://atlas-decrochage.onrender.com) servi par une API qui lit l'entrepôt en lecture seule. La partie 5.4 en montre les écrans.
+Les taux sont donnés à une décimale, arrondis comme dans l'atlas ; les erreurs des modèles à deux décimales, en points de pourcentage. La solution est un atlas en ligne (https://atlas-decrochage.onrender.com) servi par une API qui lit l'entrepôt en lecture seule.
 
 ![Architecture globale : des sources à l'entrepôt, au modèle, à l'API et à l'atlas](../schemas/04_architecture_globale.png)
 
 ## 5.1 Comparaison des six modèles
+
+> **Modèle retenu.** `mediane_province` : MAE de 4,12 points sur 2023/24, 7 des 10 provinces les plus touchées retrouvées.
 
 La MAE de backtest, qui a servi au choix, porte sur les filles, les garçons et l'ensemble, pour 2020/21 à 2022/23. Les colonnes de test portent sur l'ensemble seul, pour l'année 2023/24 gardée de côté (45 anciennes provinces).
 
@@ -21,10 +21,10 @@ La MAE de backtest, qui a servi au choix, porte sur les filles, les garçons et 
 
 ![Erreur de backtest et erreur sur l'année de test 2023/24 des six modèles](figures/fig_modeles.png)
 
-- Le modèle choisi sans regarder le test est aussi le meilleur sur le test, pour l'erreur (MAE, RMSE) et pour l'ordre des provinces (Spearman).
-- La moyenne de la province retrouve un peu mieux le top 10 (9 sur 10), mais elle surestime davantage (+4,70 points).
+- Le modèle choisi sans regarder le test est aussi le meilleur sur le test, pour l'erreur (MAE, RMSE) comme pour l'ordre des provinces (Spearman).
+- La moyenne de la province retrouve un peu mieux le top 10 (9 sur 10), mais surestime davantage (+4,70 points).
 - La persistance ne classe pas les provinces (Spearman proche de 0) : elle reporte les chocs d'une année sur l'autre.
-- Les trois régressions surestiment nettement (+7,59 à +9,19 points) et ne retrouvent presque pas l'ordre (partie 4.5).
+- Les trois régressions surestiment nettement (+7,59 à +9,19 points) et retrouvent à peine l'ordre (partie 4.4).
 - Tous les modèles se trompent moins sur 2023/24 que sur le backtest, dont les années comptent les chocs de fermetures d'écoles.
 
 Pour le modèle retenu, l'erreur est proche chez les filles (MAE 3,96, top 10 retrouvé 8 sur 10) et chez les garçons (MAE 4,32, 6 sur 10). Pondérée par les élèves, elle tombe à 2,23 points : le modèle se trompe moins dans les grandes provinces.
@@ -33,11 +33,9 @@ Pour le modèle retenu, l'erreur est proche chez les filles (MAE 3,96, top 10 re
 
 Avec le modèle retenu (ensemble), la moitié des provinces ont une erreur de moins de 2 points, et 33 sur 45 de moins de 5 points. Le modèle surestime dans 28 provinces.
 
-**La Yagha porte la plus grosse erreur** : 47,1 % prévus pour 22,8 % observés, soit +24,3 points. Sa médiane de 2016/17 à 2022/23 est tirée vers le haut par trois années au-dessus de 50 % (53,7 % en 2018/19, 71,0 % en 2019/20, 62,1 % en 2021/22). En 2023/24, le taux redescend : c'est une sortie de crise que la médiane ne voit pas.
-
-Le même schéma vaut pour Kossin (+20,4 points), Koulpélogo (+14,9) et Bam (+14,4). À l'inverse, quand une crise s'aggrave, la médiane réagit lentement et sous-estime : Tapoa (-10,9), Loroum (-10,6), Kénédougou (-10,1). Sur le top 10 observé, trois provinces manquent dans le top 10 prévu : Komandjari, Oudalan et Kénédougou.
-
 ![Les 15 plus grosses erreurs absolues par province sur l'année de test 2023/24, modèle retenu](figures/fig_erreur_province.png)
+
+**La Yagha porte la plus grosse erreur** : 47,1 % prévus pour 22,8 % observés, soit +24,3 points. Sa médiane de 2016/17 à 2022/23 est tirée vers le haut par trois années au-dessus de 50 % (53,7 % en 2018/19, 71,0 % en 2019/20, 62,1 % en 2021/22). En 2023/24, le taux redescend : la médiane ne voit pas cette sortie de crise. Le même schéma vaut pour Kossin (+20,4 points), Koulpélogo (+14,9) et Bam (+14,4). À l'inverse, quand une crise s'aggrave, la médiane réagit lentement et sous-estime : Tapoa (-10,9), Loroum (-10,6), Kénédougou (-10,1). Trois provinces du top 10 observé manquent dans le top 10 prévu : Komandjari, Oudalan et Kénédougou.
 
 L'intervalle à 80 %, calibré sur 2020/21 à 2022/23, contient la valeur réelle de 2023/24 dans 91,1 % des cas (filles, garçons et ensemble) : il est un peu prudent. Sa largeur médiane passe de 33,0 points sur le test à 25,6 points pour la prévision, calibrée sur 2021/22 à 2023/24.
 
@@ -58,27 +56,18 @@ L'intervalle à 80 %, calibré sur 2020/21 à 2022/23, contient la valeur réell
 
 \* Scindée en deux en 2025 : les deux nouvelles provinces reprennent cette prévision.
 
-![Les 15 premières anciennes provinces du classement prévu pour 2024/25, avec intervalles à 80 %](figures/fig_classement_2024.png)
-
-Sur les 45 anciennes provinces : 5 en risque très élevé, 13 élevé, 27 modéré, aucune faible (Kadiogo, 5,1 %, et Zondoma, 10,0 %, sont aux limites). Dans le découpage 2025, 7 provinces sont en risque très élevé. Le taux prévu médian est de 8,8 %. La Yagha est en tête chez les filles (40,1 %) comme chez les garçons (35,5 %).
+Sur les 45 anciennes provinces, 5 sont en risque très élevé, 13 en élevé, 27 en modéré et aucune en faible (Kadiogo, 5,1 %, et Zondoma, 10,0 %, sont aux limites). Dans le découpage 2025, 7 provinces sont en risque très élevé. Le taux prévu médian est de 8,8 %. La Yagha est en tête chez les filles (40,1 %) comme chez les garçons (35,5 %).
 
 ## 5.4 L'atlas en images
 
 | | |
 |---|---|
-| ![Prévision 2024/25](../img/prevision-province.png) | ![Décider : matrice taux et volume](../img/decider-matrice.png) |
-| **Prévision 2024/25.** La Yagha sélectionnée : taux prévu, intervalle à 80 %, classe de risque et rang probable. | **Décider.** Taux prévu contre nombre d'abandons attendus, pour choisir où agir en premier. |
+| ![Accueil](../img/accueil-clair.png) | ![Décider : matrice taux et volume](../img/decider-matrice.png) |
+| **Accueil.** Taux observés en 2023/24 sur les 47 provinces, classement des plus touchées et frise des années jusqu'à la prévision 2024/25. | **Décider.** Taux prévu contre nombre d'abandons attendus, pour choisir où agir en premier. |
 | ![Assistant](../img/assistant.png) | ![Interface en mooré](../img/interface-moore.png) |
 | **Assistant.** La réponse montre ses étapes, cite ses sources et met la carte en surbrillance. | **Mooré.** L'interface traduite automatiquement, avec son bandeau d'avertissement. |
 
-Dans l'atlas, le rang se lit sur le taux affiché, arrondi à une décimale : deux provinces au même taux affiché partagent leur rang, comme les deux provinces issues de la Tapoa (3e ex aequo sur 47).
-
-## 5.5 Limites
-
-- **Intervalles larges** : environ 25 points pour une province médiane, jusqu'à 100 % pour la Yagha. Le rang est plus fiable que le taux. La même incertitude vaut pour toutes les provinces.
-- **Réaction lente** : Kossin, Koulpélogo et Bam, surestimées en 2023/24, restent dans les 15 premières en 2024/25.
-- **Une seule année de test** : une autre année pourrait changer l'ordre des modèles.
-- **Taux publiés, sans contexte** : le modèle prévoit ce que la DGESS publiera et ne lit pas l'insécurité. Il ne peut pas anticiper un choc nouveau.
+La couverture montre l'écran de prévision, la Yagha sélectionnée : taux prévu, intervalle à 80 %, classe de risque et rang probable. Dans l'atlas, le rang se lit sur le taux affiché, arrondi à une décimale : deux provinces au même taux affiché partagent leur rang, comme les deux provinces issues de la Tapoa (3e ex aequo sur 47).
 
 <!-- SOURCES DES CHIFFRES
 - Atlas et API en lecture seule : README.md, Architecture globale ; render.yaml. Captures : docs/img/ (images des données réelles servies par l'API, README.md, Démo).
