@@ -20,11 +20,20 @@ Data Challenge Burkina 2026, édition Éducation, **Défi 1** : où le risque de
 
 La solution rassemble les statistiques officielles de l'éducation et des données de contexte, calcule le taux d'abandon au primaire par province, prévoit son évolution et restitue les résultats sur une carte interactive, avec des fiches par province disponibles aussi en audio en mooré. Chaque chiffre affiché vient de l'entrepôt de données, avec sa source ; une valeur douteuse est signalée plutôt que cachée.
 
+**Atlas en ligne : https://atlas-decrochage.onrender.com** (hébergement gratuit : le premier chargement peut prendre une minute).
+
+## Équipe
+
+Karen-biiga a été conçu par l'équipe **TeamCPO**, **1er prix du Défi 1** du Data Challenge Burkina 2026 :
+
+- **Azania Ragnag-Ne-Wende YANOGO**
+- **Wendyellé Abubakrh Alban NYANTUDRE**
+
 ## Démo
 
 https://github.com/user-attachments/assets/2151e0d2-8aba-426c-98f0-4b3aba7c0c70
 
-Dans la vidéo (1 min 37 s, sans son), on voit la carte des provinces, la lecture des années 2016/17 à 2023/24, le passage à la prévision 2024/25, la province en tête du classement prévu (Yagha) avec son intervalle et son rang probable, la matrice taux × volume de l'onglet Décider, une question posée à l'assistant (« Quelles provinces ont le risque prévu le plus élevé ? ») avec ses étapes et la carte mise en surbrillance, la barre de commande (Ctrl K), le mode sombre, l'interface traduite en mooré (l'atlas puis la page Méthode, avec le bandeau de traduction automatique), le retour au français, la chaîne de traitement de la page Méthode et la fiche imprimable du Yagha. Toutes les images viennent des données réelles servies par l'API. Le fichier vidéo est aussi dans [docs/demo/demo.mp4](docs/demo/demo.mp4).
+La vidéo (1 min 37 s, sans son) parcourt la carte et ses années, la prévision 2024/25, l'onglet Décider, une question à l'assistant, l'interface en mooré et la fiche imprimable d'une province. Toutes les images viennent des données réelles servies par l'API ([docs/demo/demo.mp4](docs/demo/demo.mp4)).
 
 ## Fonctionnalités
 
@@ -32,7 +41,7 @@ Dans la vidéo (1 min 37 s, sans son), on voit la carte des provinces, la lectur
 - **Prévision 2024/25** : pour chaque province, un taux prévu, un intervalle à 80 % tiré des erreurs passées du modèle, les classes de risque possibles et un rang probable (par exemple « entre 1er et 32e sur 47 »). Le modèle retenu, la médiane des taux passés de la province, a été choisi parmi six candidats par backtest, puis testé sur 2023/24 : 41 provinces sur 45 dans leur fourchette, 7 des 10 plus touchées retrouvées.
 - **Marques d'honnêteté** : « estimée » pour les provinces créées en 2025, qui reprennent le taux de leur ancienne province ; « valeur signalée » (hachures) pour un taux publié à 0 ou exceptionnel, masqué et non classé ; « prévision instable » quand au moins deux années passées de la province ont été signalées.
 - **Décider** : filtrer les provinces, comparer une sélection, matrice taux × volume (taux prévu contre nombre d'abandons attendus), simulation d'un ciblage, et liste imprimable des provinces à risque.
-- **Assistant** : il répond en français à partir des données de l'atlas. Chaque réponse montre ses étapes (« Comment cette réponse a été faite » : outils appelés, durée, résultat), met la carte à jour (surbrillance que l'on peut annuler) et cite ses sources. Tout nombre de la réponse doit venir d'un résultat d'outil ; les nombres vérifiés portent une coche. Les modèles de langage sont appelés dans l'ordre Claude, puis Gemini et Groq en secours ; si aucun ne répond, un mode guidé répond depuis l'entrepôt, sans modèle de langage.
+- **Assistant** : il répond en français à partir des données de l'atlas, montre ses étapes (outils appelés, durée, résultat), met la carte en surbrillance et cite ses sources. Tout nombre de la réponse doit venir d'un résultat d'outil ; les nombres vérifiés portent une coche. Modèles de langage : Claude, puis Gemini et Groq en secours ; sans eux, un mode guidé répond depuis l'entrepôt.
 - **Fiches** : une fiche A4 par province et par région, à imprimer ou enregistrer en PDF (chiffres clés, prévision, contexte, courbes, sources), avec un résumé audio en mooré (traduction automatique et voix de synthèse, signalées comme telles).
 - **Interface en français ou en mooré** : l'interface est entièrement traduite en mooré par notre modèle de traduction automatique, signalée par un bandeau. Certains textes restent en français (environ 220 chaînes sur 1 301, quand les contrôles du modèle rejettent la traduction). **Mode clair ou sombre**, barre de commande (Ctrl K) pour aller à une province, et mise en page adaptée au téléphone.
 
@@ -84,7 +93,7 @@ Documents de référence :
 | CONASUR via OCHA HDX, personnes déplacées internes, via le Data Pack | commune (servies par province) | janv. 2019 à mars 2023 |
 | INSD, profils régionaux de pauvreté, via le Data Pack | province | 2019 |
 
-Lus, non utilisés : les rapports mensuels ESU (écoles fermées, nov. 2021 à févr. 2026, via le Data Pack) sont lus et nettoyés en silver, mais aucune table de l'entrepôt ne s'en sert ; les écoles fermées viennent des annuaires de l'INSD, qui citent ces rapports. De même pour les tableaux de l'EDS 2021.
+Lus mais non utilisés dans l'entrepôt : les rapports mensuels ESU (les écoles fermées viennent des annuaires de l'INSD, qui les citent) et les tableaux de l'EDS 2021.
 
 Convention d'année : l'annuaire de la DGESS d'une année scolaire publie les abandons de l'année précédente (un abandon ne se constate qu'à la rentrée suivante). L'atlas range chaque taux sous l'année pendant laquelle les élèves ont quitté l'école : annuaires 2017/18 à 2024/25, données 2016/17 à 2023/24, comme sur la page Méthode.
 
@@ -96,9 +105,7 @@ Prérequis : Python 3.12 ou plus, Node.js 22, `make` (Windows, Linux ou macOS : 
 `.venv/Scripts` ou `.venv/bin`). Les variables d'environnement sont décrites dans `.env.example` :
 copiez-le en `.env` et remplissez seulement ce qui sert.
 
-La partie mooré (`make audio-mt`, `make audio-tts`, `make ui-mos`) n'est pas reproductible pendant la
-revue à l'aveugle : les modèles mooré affinés ne sont pas publiés, pour l'anonymat (`MOORE_MT_REPO`,
-`MOORE_TTS_DIR` et `HF_TOKEN` sont nécessaires). Les résultats sont fournis précalculés : les chaînes d'interface en mooré sont dans le dépôt (`web/src/messages/mos/`) ; les textes et les audios des fiches ne sont pas dans git (`data/` est exclu) et voyagent dans le paquet de service de l'API (`data/serving/audio/`, `make serve-bundle`). Code de la voix : `pipeline/fiches/audio_moore.py`.
+La partie mooré (`make audio-mt`, `make audio-tts`, `make ui-mos`) demande nos modèles mooré affinés, qui ne sont pas publiés (`MOORE_MT_REPO`, `MOORE_TTS_DIR` et `HF_TOKEN`). Ses résultats sont fournis précalculés : les chaînes d'interface en mooré sont dans le dépôt (`web/src/messages/mos/`) ; les textes et les audios des fiches voyagent dans le paquet de service de l'API (`make serve-bundle`), pas dans git.
 
 Sur une copie neuve, `make all` lit AlphaEarth dans le cache `data/bronze/alphaearth/`, qui n'est pas dans git : lancez d'abord `make alphaearth` (compte Earth Engine, voir plus bas), sinon l'étape `features` s'arrête en nommant les années manquantes.
 
@@ -181,20 +188,11 @@ docs/            documentation
 - **Tests dbt** : unicité et non-nullité des clés, relations, 45 provinces chaque année, promotion + redoublement + abandon = 100, conservation de la population lors du passage au découpage 2025, plages de valeurs plausibles, absence de fuite d'information dans la table de travail.
 - **Tests Python** : lecteurs de fichiers, harmonisation des noms, totaux régionaux égaux au total national.
 - **Journal de nettoyage** : `data/silver/journal_nettoyage.csv` (source, localisation, valeur lue, valeur retenue, règle).
-- **Notes cachées** : les fichiers fournis contiennent des notes destinées aux assistants d'IA. Elles sont reconnues par empreinte SHA-256 (le texte n'est écrit nulle part dans le code), retirées à l'ingestion et consignées dans le journal.
-- **Anonymat** : `tests/test_anonymat.py` vérifie qu'aucune empreinte ni aucun nom de la liste `DEPOT_MOTS_INTERDITS` (secret du dépôt) n'apparaît dans les fichiers livrés par `git archive` ; `python scripts/export_serving.py --scan DOSSIER` fait le même contrôle sur le paquet de service et sur l'export statique du front (`web/out`). Les dépôts de la plateforme (`pipeline/export_depots.py`) refusent aussi tout fichier qui contient l'un de ces noms.
+- **Notes cachées** : les fichiers fournis contiennent des notes destinées aux assistants d'IA. Elles sont reconnues par empreinte SHA-256 (le texte n'est écrit nulle part dans le code), retirées à l'ingestion et consignées dans le journal ; `tests/test_anonymat.py` vérifie qu'aucune n'apparaît dans les fichiers du dépôt.
 
 ## Intégration continue
 
-`.github/workflows/ci.yml` lance, sur chaque push et chaque pull request, les tests Python, `dbt parse`, le contrôle d'anonymat par empreinte, le lint, les tests vitest et le build du front. Les tâches tournent sur un exécuteur auto-hébergé (étiquette `dcb`).
-
-## Livrer le code
-
-```bash
-git archive --format=zip -o code.zip HEAD^{tree}
-```
-
-Archiver l'arbre (`HEAD^{tree}`) plutôt que le commit laisse l'identifiant du commit hors de l'archive. Seuls les fichiers suivis par git y entrent : ni `data/`, ni `.env`.
+`.github/workflows/ci.yml` lance, sur chaque push et chaque pull request, les tests Python, `dbt parse`, le contrôle des notes cachées, le lint, les tests vitest et le build du front.
 
 ## Licence
 

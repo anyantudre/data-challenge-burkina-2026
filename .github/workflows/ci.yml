@@ -7,11 +7,9 @@ on:
 
 jobs:
   python:
-    runs-on: [self-hosted, linux, x64, dcb]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # No "cache: pip": on this self-hosted runner pip's cache already stays on disk between runs,
-      # and uploading it to GitHub (5 GB at about 2 MB/s) ran past the job limit.
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -21,16 +19,13 @@ jobs:
       - name: dbt parse
         working-directory: dbt
         run: dbt parse --profiles-dir .
-      # Blind review: no hidden-note marker (recognised by SHA-256 fingerprint, pipeline/common/clean.py)
-      # and no team or member name in the files that git archive ships. The names come from a
-      # repository secret, never written in the code or in this file.
-      - name: Anonymity of the code archive (fingerprints)
-        env:
-          DEPOT_MOTS_INTERDITS: ${{ secrets.DEPOT_MOTS_INTERDITS }}
+      # No hidden-note marker of the provided files (recognised by SHA-256 fingerprint,
+      # pipeline/common/clean.py) in the tracked files.
+      - name: Hidden notes (fingerprints)
         run: python -m pytest -q tests/test_anonymat.py
 
   web:
-    runs-on: [self-hosted, linux, x64, dcb]
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: web
